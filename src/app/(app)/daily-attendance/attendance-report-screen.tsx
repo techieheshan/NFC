@@ -125,7 +125,7 @@ export function AttendanceReportScreen({
           </ul>
 
           <p className="text-muted-foreground text-xs">
-            Total = Paid + Not paid + Overdue + Free. Overdue means this month and
+            The large Not paid counts Not paid and Overdue together. Total = Paid + Not paid + Overdue + Free. Overdue means this month and
             last month are both unpaid. Free enrolments generate no payment row, so
             they are counted separately rather than as debtors.
             {unreconciled > 0 && (

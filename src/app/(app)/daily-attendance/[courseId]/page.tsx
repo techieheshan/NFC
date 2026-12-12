@@ -67,7 +67,7 @@ export default async function ClassAttendancePage({
 
       <div className="space-y-1.5">
         <MonthStateBoxes counts={report.counts} />
-        <p className="text-muted-foreground text-xs">Payments: {report.monthLabel}.</p>
+        <p className="text-muted-foreground text-xs">Payments: {report.monthLabel}. The large Not paid counts Not paid and Overdue together.</p>
       </div>
 
       {report.students.length === 0 ? (
