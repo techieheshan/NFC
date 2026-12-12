@@ -79,16 +79,16 @@ export default async function PaymentDetailsPage({
           </div>
           <Button type="submit" className="h-12 px-5">Show</Button>
         </form>
-        <form method="get" action={PD_ROUTE} className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1 space-y-1.5">
+        <form method="get" action={PD_ROUTE} className="grid grid-cols-2 items-end gap-2">
+          <div className="min-w-0 space-y-1.5">
             <label htmlFor="pd-from" className="block text-sm font-medium">From</label>
-            <input id="pd-from" name="from" type="date" className={FIELD} defaultValue={range.from} />
+            <input id="pd-from" name="from" type="date" className={`${FIELD} px-2`} defaultValue={range.from} />
           </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <label htmlFor="pd-to" className="block text-sm font-medium">To</label>
-            <input id="pd-to" name="to" type="date" className={FIELD} defaultValue={range.to} />
+            <input id="pd-to" name="to" type="date" className={`${FIELD} px-2`} defaultValue={range.to} />
           </div>
-          <Button type="submit" className="h-12 px-5">Show</Button>
+          <Button type="submit" className="col-span-2 h-12">Show these days</Button>
         </form>
       </div>
 

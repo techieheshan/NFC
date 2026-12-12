@@ -34,7 +34,7 @@ const slice = <T,>(list: readonly T[], s?: Placement) => (s?.rowStart === undefi
 const isLast = (s?: Placement) => s?.last !== false;
 
 /** Column widths add up to MEASURE_W (1058), so a row measured at that width cannot wrap more on paper. */
-const ROW_COLS = [26, 62, 70, 92, 190, 230, 70, 120, 90, 108];
+const ROW_COLS = [26, 70, 70, 112, 180, 214, 66, 116, 96, 108];
 const SUM_COLS = [230, 80, 80, 120, 110, 110, 120, 98, 110];
 export const COLUMN_SETS = { ROW_COLS, SUM_COLS };
 const cols = (w: number[]) => <colgroup>{w.map((x, i) => <col key={i} style={{ width: x }} />)}</colgroup>;

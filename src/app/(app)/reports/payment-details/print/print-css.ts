@@ -72,7 +72,7 @@ export const PRINT_CSS = `/*
 
 .b0 td { background: #ffffff; } .b1 td { background: #faf7ff; }
 .n { color: #9a93ad; } .nw { white-space: nowrap; } .tm { color: #6b6280; font-size: 9px; }
-.rc { font-weight: 700; color: #5b21b6; } .card { font-family: "SF Mono", Consolas, monospace; font-size: 10px; }
+.rc { font-weight: 700; color: #5b21b6; } .card { font-family: "SF Mono", Consolas, monospace; font-size: 10px; white-space: nowrap; }
 .nm { font-weight: 600; } .tb { color: #4b4463; font-size: 9.5px; } .pd-table td.amt { font-weight: 700; white-space: nowrap; }
 .chip { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 9.5px; font-weight: 700; white-space: nowrap; }
 .c-full { background: #ede9fe; color: #5b21b6; } .c-half { background: #fef3c7; color: #92400e; } .c-quarter { background: #ccfbf1; color: #0f766e; }
