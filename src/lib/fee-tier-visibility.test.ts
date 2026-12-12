@@ -40,7 +40,7 @@ describe("fee tier: admin control, staff sentence", { skip: dbSkip }, () => {
     await handle?.drop();
   });
 
-  const profile = async () => renderToStaticMarkup(await ProfilePage({ params: Promise.resolve({ id: String(studentId) }) }));
+  const profile = async () => renderToStaticMarkup(await ProfilePage({ params: Promise.resolve({ id: String(studentId) }), searchParams: Promise.resolve({}) }));
 
   test("student profile: ADMIN gets a link to change the tier, STAFF gets the sentence and no link", async () => {
     setSession("ADMIN", w.admin.id);
