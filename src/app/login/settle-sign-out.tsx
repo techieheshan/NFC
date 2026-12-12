@@ -52,7 +52,7 @@ export function SettleSignOut({ attempt, active, passwordFor }: { attempt: numbe
   }, [attempt, active, passwordFor]);
   return active ? (
     <p role="status" className="bg-secondary text-secondary-foreground rounded-md px-3 py-3 text-center text-sm">
-      Signing out the previous person…
+      Signing out…
     </p>
   ) : null;
 }
