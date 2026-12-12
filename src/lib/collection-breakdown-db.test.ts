@@ -113,7 +113,7 @@ describe("collection breakdown agrees with the payslip and the Daily Summary", {
     const plain = await payslips.buildPayslips({ year: 2026, month: 12, includeInstitute: true });
     const rich = await payslips.buildPayslips({ year: 2026, month: 12, includeInstitute: true, withBreakdown: true });
     assert.ok(plain.slips.every((s) => !("breakdown" in s)));
-    const stripped = { ...rich, slips: rich.slips.map(({ breakdown: _b, ...rest }) => rest) };
+    const stripped = { ...rich, slips: rich.slips.map((s) => { const r = { ...s }; delete r.breakdown; return r; }) };
     assert.deepEqual(stripped, plain);
   });
 
