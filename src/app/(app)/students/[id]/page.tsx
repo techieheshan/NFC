@@ -29,7 +29,7 @@ const CELL: Record<MonthCell, string> = {
 export default async function StudentProfilePage({ params }: PageProps<"/students/[id]">) {
   // ADMIN + STAFF, from the nav config on the parent route. TEACHER is excluded
   // deliberately: this screen shows a student's whole payment history.
-  await requireNavAccess("/students");
+  const user = await requireNavAccess("/students");
 
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -117,6 +117,19 @@ export default async function StudentProfilePage({ params }: PageProps<"/student
               </li>
             ))}
           </ul>
+        )}
+        {profile.enrolments.some((e) => e.status === "ACTIVE") && (
+          // The tier is changed in Registration (its dialog warns that unpaid months are charged at the new tier). Only an ADMIN can:
+          // the server refuses anyone else, so staff get the sentence instead of a control that cannot work.
+          <div className="border-t p-4">
+            {user.role === "ADMIN" ? (
+              <Button asChild variant="outline" className="h-11 w-full gap-1.5 sm:w-auto">
+                <Link href={`/registration?studentId=${student.id}`}>Change fee tier</Link>
+              </Button>
+            ) : (
+              <p className="text-muted-foreground text-sm">Only an admin can change the fee tier.</p>
+            )}
+          </div>
         )}
       </section>
 
