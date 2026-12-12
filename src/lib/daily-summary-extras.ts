@@ -110,7 +110,7 @@ export async function collectionBreakdownFor(from: string, to: string): Promise<
   const rows = await db.payment.findMany({
     where: { kind: "CLASS", cancelled: false, courseId: { not: null }, paidAt: colomboRangeUtc(from, to) },
     select: {
-      courseId: true, billingYear: true, billingMonth: true, amount: true, chargeMode: true,
+      courseId: true, studentId: true, billingYear: true, billingMonth: true, amount: true, chargeMode: true,
       comboApplied: true, combo: { select: { id: true, name: true } },
       feeTier: { select: { code: true, label: true, multiplier: true } },
       course: { select: { name: true, teacher: { select: { name: true } }, subject: { select: { label: true } }, grade: { select: { label: true } }, classType: { select: { label: true } } } },

@@ -19,6 +19,7 @@ import { decimalToCents, formatCents } from "@/lib/cents";
 
 export type BreakdownPayment = {
   courseId: number;
+  studentId: number;
   /** Display name of the course (the one `courseDisplayName` gives). */
   course: string;
   billingYear: number | null;
@@ -57,12 +58,22 @@ export type BreakdownMonth = {
   totalCents: number;
 };
 
+/** Distinct paying students of one tier (labelled from the reference table). */
+export type TierStudents = { code: string; label: string; multiplier: number; students: number };
+
 export type CourseBreakdown = {
   courseId: number;
   course: string;
   months: BreakdownMonth[];
   count: number;
   totalCents: number;
+  /**
+   * The headcount behind the money, counted the way the Daily Summary always counted it: a FREE-tier payment (multiplier 0) is not a
+   * payer, and neither is a No-charge month. `students` are distinct people (one who paid two months is ONE), `payments` the rows they
+   * made, so "10 students, 11 payments" is visible instead of hidden inside a single "Full 10". `tiers` is distinct students per tier,
+   * Full first then by multiplier, the real tier labels (a Half-month payer counts under their own tier, as it always did).
+   */
+  payers: { students: number; payments: number; tiers: TierStudents[] };
 };
 
 const MONTH_NAMES = [
@@ -94,14 +105,38 @@ function classify(p: BreakdownPayment) {
   };
 }
 
+function payersOf(payments: readonly BreakdownPayment[]): CourseBreakdown["payers"] {
+  const everyone = new Set<number>();
+  const perTier = new Map<string, { label: string; multiplier: number; students: Set<number> }>();
+  let rows = 0;
+  for (const p of payments) {
+    if (p.tier !== null && p.tier.multiplier === 0) continue; // a free-tier row is not a payer
+    rows += 1;
+    everyone.add(p.studentId);
+    if (!p.tier) continue;
+    const t = perTier.get(p.tier.code) ?? { label: p.tier.label, multiplier: p.tier.multiplier, students: new Set<number>() };
+    t.students.add(p.studentId);
+    perTier.set(p.tier.code, t);
+  }
+  return {
+    students: everyone.size,
+    payments: rows,
+    tiers: [...perTier]
+      .map(([code, t]) => ({ code, label: t.label, multiplier: t.multiplier, students: t.students.size }))
+      .sort((a, b) => b.multiplier - a.multiplier || a.label.localeCompare(b.label)),
+  };
+}
+
 export function buildCollectionBreakdown(payments: readonly BreakdownPayment[]): CourseBreakdown[] {
   type Acc = { line: BreakdownLine; group: number; rank: number };
-  const courses = new Map<number, { course: string; months: Map<string, { year: number | null; month: number | null; lines: Map<string, Acc> }> }>();
+  type CourseAcc = { course: string; payments: BreakdownPayment[]; months: Map<string, { year: number | null; month: number | null; lines: Map<string, Acc> }> };
+  const courses = new Map<number, CourseAcc>();
 
   for (const p of payments) {
     if (p.cancelled || p.chargeMode === "NO_CHARGE") continue;
-    const course = courses.get(p.courseId) ?? { course: p.course, months: new Map() };
+    const course: CourseAcc = courses.get(p.courseId) ?? { course: p.course, payments: [], months: new Map() };
     courses.set(p.courseId, course);
+    course.payments.push(p);
     const hasMonth = p.billingYear !== null && p.billingMonth !== null;
     const monthKey = hasMonth ? `${p.billingYear}-${p.billingMonth}` : "none";
     const month = course.months.get(monthKey) ?? { year: hasMonth ? p.billingYear : null, month: hasMonth ? p.billingMonth : null, lines: new Map() };
@@ -147,6 +182,7 @@ export function buildCollectionBreakdown(payments: readonly BreakdownPayment[]):
         months,
         count: months.reduce((s, m) => s + m.count, 0),
         totalCents: months.reduce((s, m) => s + m.totalCents, 0),
+        payers: payersOf(c.payments),
       };
     })
     .sort((a, b) => a.course.localeCompare(b.course) || a.courseId - b.courseId);
@@ -169,6 +205,7 @@ export const breakdownTotalCents = (b: readonly CourseBreakdown[]) => b.reduce((
 /** The slice of a payment row (with its tier, combo and course) the breakdown reads; `amount` is a Prisma Decimal or a plain string. */
 export type BreakdownSourceRow = {
   courseId: number | null;
+  studentId: number;
   billingYear: number | null;
   billingMonth: number | null;
   amount: { toFixed(digits: number): string } | string;
@@ -183,6 +220,7 @@ export type BreakdownSourceRow = {
 export function toBreakdownPayment(row: BreakdownSourceRow, course: string): BreakdownPayment {
   return {
     courseId: row.courseId ?? 0,
+    studentId: row.studentId,
     course,
     billingYear: row.billingYear,
     billingMonth: row.billingMonth,

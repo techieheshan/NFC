@@ -9,9 +9,10 @@ const HALF = { code: "HALF", label: "Half", multiplier: 0.5 };
 const QUARTER = { code: "QUARTER", label: "25%", multiplier: 0.25 };
 const THIRD = { code: "THIRD", label: "Staff child", multiplier: 0.333 };
 
+let sid = 0;
 const pay = (o: Partial<BreakdownPayment> & { amountCents: number }, times = 1): BreakdownPayment[] =>
   Array.from({ length: times }, () => ({
-    courseId: 1, course: "ICT 2027 Theory", billingYear: 2026, billingMonth: 12,
+    courseId: 1, studentId: ++sid, course: "ICT 2027 Theory", billingYear: 2026, billingMonth: 12,
     tier: FULL, chargeMode: null, combo: null, ...o,
   }));
 
@@ -90,4 +91,23 @@ describe("buildCollectionBreakdown", () => {
   });
 
   it("an empty list is an empty breakdown", () => assert.deepEqual(buildCollectionBreakdown([]), []));
+
+  it("the headcount: one student paying two months is ONE student and TWO payments; free-tier and No-charge rows are not payers", () => {
+    const FREE = { code: "FREE", label: "Free", multiplier: 0 };
+    const b = buildCollectionBreakdown([
+      ...pay({ amountCents: 120000, studentId: 7 }), ...pay({ amountCents: 120000, studentId: 7, billingMonth: 11 }),
+      ...pay({ amountCents: 120000 }, 8),
+      ...pay({ amountCents: 60000, tier: HALF }, 2), ...pay({ amountCents: 120000, chargeMode: "HALF" }, 1),
+      ...pay({ amountCents: 0, tier: FREE }, 3), ...pay({ amountCents: 0, chargeMode: "NO_CHARGE" }, 2),
+    ]);
+    const p = b[0].payers;
+    assert.equal(p.students, 1 + 8 + 2 + 1, "student 7 once, 8 more Full, 2 Half tier, 1 Half-month payer (a Full-tier student)");
+    assert.equal(p.payments, 2 + 8 + 2 + 1);
+    assert.deepEqual(p.tiers.map((t) => [t.label, t.students]), [["Full", 10], ["Half", 2]], "Half-month payer counts under their own tier, as the Daily Summary always did");
+  });
+
+  it("the headcount names tiers from the tier itself and orders them by multiplier", () => {
+    const b = buildCollectionBreakdown([...pay({ amountCents: 1, tier: QUARTER }), ...pay({ amountCents: 1, tier: THIRD }), ...pay({ amountCents: 1, tier: HALF }), ...pay({ amountCents: 1 })]);
+    assert.deepEqual(b[0].payers.tiers.map((t) => t.label), ["Full", "Half", "Staff child", "25%"]);
+  });
 });

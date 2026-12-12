@@ -9,7 +9,7 @@ import { dayLabelShort } from "@/lib/daily-summary-dates";
 import { loadRangeBundle } from "../bundle";
 import { cancelledLine, deductionKind } from "../document/model";
 import { ADMISSION_NOTE, ofWhichLines, reconcileWarning, smartCardLabel } from "../extra-lines";
-import { CourseBreakdownBlock } from "../day-parts";
+import { CourseBreakdownBlock, PaidLinesText } from "../day-parts";
 import { ReconcileNotice } from "../reconcile-notice";
 
 export const metadata = { title: "Daily Summary, several days" };
@@ -154,7 +154,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
                   <span className="min-w-0">
                     <span className="block break-words text-sm font-medium">{c.course}</span>
                     <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
-                    <span className="text-muted-foreground block text-xs">{c.paidFull + c.paidHalf + c.paidQuarter} paid · Full {c.paidFull}{c.paidHalf > 0 ? ` · Half ${c.paidHalf}` : ""} · 25% {c.paidQuarter} · {c.free} free</span>
+                    <PaidLinesText c={c} breakdown={b.breakdown} />
                   </span>
                   <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(c.amount)}</span>
                 </div>

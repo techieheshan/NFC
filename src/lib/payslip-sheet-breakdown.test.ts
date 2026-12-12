@@ -18,8 +18,9 @@ import type { Payslip } from "@/lib/payslips";
 
 const FULL = { code: "FULL", label: "Full", multiplier: 1 };
 const HALF = { code: "HALF", label: "Half", multiplier: 0.5 };
+let sid = 0;
 const row = (amountCents: number, tier = FULL, billingMonth = 12) => ({
-  courseId: 1, course: "ICT 2027 Theory", billingYear: 2026, billingMonth, amountCents, tier, chargeMode: null, combo: null,
+  courseId: 1, studentId: ++sid, course: "ICT 2027 Theory", billingYear: 2026, billingMonth, amountCents, tier, chargeMode: null, combo: null,
 });
 const lines: Payslip["lines"] = [
   { courseId: 1, course: "ICT 2027 Theory", billingLabel: "Dec 2026", billingOrder: 24324, cards: 25, rate: "2000.00", gross: "50000.00", sharePercent: "25.00", instituteShare: "12500.00", teacherShare: "37500.00" },

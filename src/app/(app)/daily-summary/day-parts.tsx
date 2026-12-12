@@ -11,7 +11,7 @@ import type { OtherInSnap } from "@/lib/other-in-snap";
 import type { DailySummary } from "@/lib/reports";
 
 import { cancelledLine, deductionKind } from "./document/model";
-import { ADMISSION_NOTE, ofWhichLines, smartCardLabel } from "./extra-lines";
+import { ADMISSION_NOTE, ofWhichLines, paidLines, smartCardLabel } from "./extra-lines";
 
 /**
  * The pieces the draft screen and the saved screen share: the money flow (R1's timeline, unchanged in look and wording), the detail
@@ -229,10 +229,7 @@ export function DetailSections({ report, staff, breakdown }: { report: DailySumm
                 <span className="min-w-0">
                   <span className="block break-words text-sm font-medium">{c.course}</span>
                   <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
-                  <span className="text-muted-foreground block text-xs">
-                    {c.paidFull + c.paidHalf + c.paidQuarter} paid · Full {c.paidFull}
-                    {c.paidHalf > 0 ? ` · Half ${c.paidHalf}` : ""} · 25% {c.paidQuarter} · {c.free} free
-                  </span>
+                  <PaidLinesText c={c} breakdown={breakdown} />
                 </span>
                 <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(c.amount)}</span>
               </div>
@@ -274,5 +271,16 @@ export function CourseBreakdownBlock({ breakdown, courseId }: { breakdown?: read
       headingClass="text-xs font-medium"
       lineClass="text-muted-foreground text-xs"
     />
+  );
+}
+
+/** The "who paid" headline under a course name (students AND payments, tiers by name). Shared by the day and range screens. */
+export function PaidLinesText({ c, breakdown }: { c: DailySummary["courses"][number]; breakdown?: readonly CourseBreakdown[] }) {
+  const l = paidLines(c, breakdown?.find((b) => b.courseId === c.courseId));
+  return (
+    <>
+      <span className="text-muted-foreground block break-words text-xs">{l.headline}</span>
+      {l.tiers && <span className="text-muted-foreground block break-words text-xs">{l.tiers}</span>}
+    </>
   );
 }

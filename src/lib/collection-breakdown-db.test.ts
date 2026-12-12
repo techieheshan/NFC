@@ -134,4 +134,23 @@ describe("collection breakdown agrees with the payslip and the Daily Summary", {
   test("Daily Summary: a day with nothing, and a day with only a cancelled receipt, have no breakdown", async () => {
     assert.deepEqual(await extras.collectionBreakdownFor("2026-12-01", "2026-12-01"), []);
   });
+
+  test("Job 3: the new headcount agrees with the Daily Summary's own per-tier counts, and says students AND payments", async () => {
+    const summary = await reports.dailySummary(DAY, DAY);
+    const breakdown = await extras.collectionBreakdownFor(DAY, DAY);
+    for (const c of summary.courses) {
+      const mine = breakdown.find((b) => b.courseId === c.courseId);
+      if (!mine) continue;
+      const tier = (code: string) => mine.payers.tiers.find((t) => t.code === code)?.students ?? 0;
+      assert.equal(tier("FULL"), c.paidFull, `${c.course}: Full`);
+      assert.equal(tier("HALF"), c.paidHalf, `${c.course}: Half`);
+      assert.equal(tier("QUARTER"), c.paidQuarter, `${c.course}: 25%`);
+      // distinct payers = everyone enrolled, minus the free ones, minus those still owing (how the summary derives notPaid)
+      assert.equal(mine.payers.students, Math.max(0, c.registered - c.free - c.notPaid), `${c.course}: students`);
+    }
+    const a = breakdown.find((b) => b.courseId === ids.courseA)!;
+    // Course A: 25 Full + 2 (Nov+Dec) + 1 (1,800) + 4 combo + 2 Half-month Full-tier = 34 Full students; the Nov+Dec pair is ONE student, TWO payments
+    assert.equal(a.payers.students, 25 + 2 + 1 + 4 + 2 + 5 + 3);
+    assert.equal(a.payers.payments, a.payers.students + 2, "the two catch-up students each made one extra payment");
+  });
 });
