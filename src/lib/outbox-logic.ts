@@ -33,6 +33,9 @@ export interface OutboxStore {
 /** The server takes at most 200 per call (`syncMarks` slices); we send in pieces of exactly that. */
 export const BATCH_SIZE = 200;
 
+/** The timer retry of build batch 2d. */
+export const RETRY_EVERY_MS = 30_000;
+
 export type DaySent = { day: string; sent: number };
 
 export type FlushResult = {

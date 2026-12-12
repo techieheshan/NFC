@@ -850,10 +850,10 @@ function ConnectionBar({
         <div className="bg-secondary text-secondary-foreground flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm">
           <span className="flex items-center gap-2">
             <UploadCloud className="size-4 shrink-0" aria-hidden />
-            {queued} mark{queued === 1 ? "" : "s"} waiting to sync
+            {queued} mark{queued === 1 ? "" : "s"} waiting to send
           </span>
-          <Button size="sm" variant="outline" onClick={onSync} disabled={syncing || !online}>
-            {syncing ? (<><RefreshCw className="size-3.5 animate-spin" aria-hidden />Syncing…</>) : "Sync now"}
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onSync} disabled={syncing || !online}>
+            {syncing ? (<><RefreshCw className="size-3.5 animate-spin" aria-hidden />Sending…</>) : "Send now"}
           </Button>
         </div>
       )}

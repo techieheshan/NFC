@@ -13,6 +13,7 @@ import {
   type OutboxItem,
 } from "@/lib/offline-store";
 import {
+  RETRY_EVERY_MS,
   addSent,
   failedOf,
   flushOutbox,
@@ -21,6 +22,7 @@ import {
   removeFailed,
   saveMarkOrExplain,
   sendAgain,
+  startRetryTimer,
   syncMessage,
   type Counters,
 } from "@/lib/outbox-logic";
@@ -177,6 +179,33 @@ export function useOfflineAttendance(deps: {
       await flush();
     })();
   }, [online, refreshCache, flush]);
+
+  /**
+   * Retry on a timer (build batch 2d). While this page is open: every 30 seconds when something is waiting to
+   * go, and the moment the page becomes visible again — on top of the browser's "online" event above. A refused
+   * mark is not waiting (it needs a person), so it never keeps the timer busy.
+   */
+  const pendingRef = useRef(0);
+  const pendingNow = pendingOf(outbox).length;
+  useEffect(() => {
+    pendingRef.current = pendingNow;
+  });
+  useEffect(() => {
+    const stop = startRetryTimer({
+      intervalMs: RETRY_EVERY_MS,
+      hasWork: () => pendingRef.current > 0,
+      isVisible: () => document.visibilityState === "visible",
+      run: flush,
+    });
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && pendingRef.current > 0) void flush();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [flush]);
 
   const today = colomboNow().date;
   const stale = cache !== null && cache.date !== today;

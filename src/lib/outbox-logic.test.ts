@@ -335,3 +335,98 @@ describe("sign out / switch user: how many marks are still unsent", () => {
     assert.equal((await store.readAll())[0].failed?.reason, "Malformed queued mark.");
   });
 });
+
+describe("the 30-second retry (fake timers)", () => {
+  const timers = async () => {
+    const { mock } = await import("node:test");
+    mock.timers.enable({ apis: ["setInterval"] });
+    return mock;
+  };
+
+  test("runs every 30 s while something is waiting, and not at all when nothing is", async () => {
+    const mock = await timers();
+    try {
+      const { startRetryTimer, RETRY_EVERY_MS } = await import("./outbox-logic");
+      assert.equal(RETRY_EVERY_MS, 30_000);
+      let work = true;
+      let runs = 0;
+      const stop = startRetryTimer({ intervalMs: RETRY_EVERY_MS, hasWork: () => work, isVisible: () => true, run: async () => { runs++; } });
+      mock.timers.tick(29_999);
+      assert.equal(runs, 0);
+      mock.timers.tick(1);
+      assert.equal(runs, 1);
+      await Promise.resolve();
+      mock.timers.tick(30_000);
+      assert.equal(runs, 2);
+      work = false;
+      await Promise.resolve();
+      mock.timers.tick(90_000);
+      assert.equal(runs, 2);
+      stop();
+      work = true;
+      mock.timers.tick(90_000);
+      assert.equal(runs, 2);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  test("never overlaps: a slow attempt is not started again", async () => {
+    const mock = await timers();
+    try {
+      const { startRetryTimer } = await import("./outbox-logic");
+      let runs = 0;
+      let release!: () => void;
+      const stop = startRetryTimer({
+        intervalMs: 30_000,
+        hasWork: () => true,
+        isVisible: () => true,
+        run: () => new Promise<void>((res) => { runs++; release = res; }),
+      });
+      mock.timers.tick(30_000);
+      mock.timers.tick(30_000);
+      mock.timers.tick(30_000);
+      assert.equal(runs, 1);
+      release();
+      await new Promise((r) => setImmediate(r));
+      mock.timers.tick(30_000);
+      assert.equal(runs, 2);
+      stop();
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  test("a hidden page does not retry", async () => {
+    const mock = await timers();
+    try {
+      const { startRetryTimer } = await import("./outbox-logic");
+      let visible = false;
+      let runs = 0;
+      const stop = startRetryTimer({ intervalMs: 30_000, hasWork: () => true, isVisible: () => visible, run: async () => { runs++; } });
+      mock.timers.tick(60_000);
+      assert.equal(runs, 0);
+      visible = true;
+      mock.timers.tick(30_000);
+      assert.equal(runs, 1);
+      stop();
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  test("a retry that fails keeps every mark, and the next tick sends the same ones", async () => {
+    const { store } = memoryStore();
+    await store.add(mark({ clientRef: "a" }));
+    let up = false;
+    const send = async (items: QueuedMark[]) => {
+      if (!up) throw new Error("down");
+      return items.map(ok);
+    };
+    assert.equal((await flushOutbox(store, send, TODAY)).unreachable, true);
+    assert.equal((await store.readAll()).length, 1);
+    up = true;
+    assert.equal((await flushOutbox(store, send, TODAY)).written, 1);
+    assert.equal((await store.readAll()).length, 0);
+  });
+});
