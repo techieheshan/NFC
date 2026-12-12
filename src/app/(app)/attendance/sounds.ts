@@ -16,6 +16,17 @@
  *    they all fire at once the moment it resumes — one burst of noise for a
  *    queue of students. So `play` never schedules against a frozen clock: it
  *    resumes first and reads the clock again afterwards.
+ *
+ * Loudness and timing (counter sound fix, from Terminal 1 complaints that the sound is faint and late):
+ *
+ * - `playHeard` is a very short tick played the instant a card is read, BEFORE the server is asked. The outcome tone cannot come sooner than the
+ *   answer (about ten database steps), so the tick is what tells staff "the card was taken" without waiting for it.
+ * - Peaks are 0.45 (tones) and 0.40 (reject), about +8 and +10 dB over the earlier 0.18 / 0.12. The tones are played one after another, never
+ *   on top of each other, so they cannot clip.
+ * - The reject buzz is 300 Hz: 160 Hz is below what a small terminal speaker can reproduce at all.
+ * - Every cue starts 30 ms after it is scheduled, because a speaker that has just been woken swallows the first few milliseconds.
+ * - The unlock also listens for the END of a touch (`touchend`, `pointerup`, `click`): on Chrome for Android only the end of a touch counts as
+ *   "user activation", so unlocking on `pointerdown` / `touchstart` alone made the first touch after opening the page do nothing.
  */
 let ctx: AudioContext | null = null;
 
@@ -44,9 +55,35 @@ export function primeAudio(): void {
   if (ac && ac.state !== "running") void ac.resume().catch(() => {});
 }
 
+/** The events that unlock sound. The end of a touch is the one Chrome for Android accepts as a user gesture; the start events are kept as well. */
+export const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"] as const;
+
+/**
+ * Listens for the first gesture on the page and unlocks sound, from the moment this file is loaded (the counter does not have to be told to).
+ * It removes itself once the context is running; the counter screen keeps its own listeners for the case where Android puts the context back
+ * to sleep.
+ */
+function unlockOnFirstGesture(): void {
+  if (typeof document === "undefined") return;
+  const onGesture = () => {
+    primeAudio();
+    if (ctx && ctx.state === "running") for (const e of UNLOCK_EVENTS) document.removeEventListener(e, onGesture, true);
+  };
+  for (const e of UNLOCK_EVENTS) document.addEventListener(e, onGesture, { capture: true, passive: true });
+}
+unlockOnFirstGesture();
+
+/** Silence before the first note, so a speaker that was asleep does not swallow it. Seconds. */
+export const LEAD_S = 0.03;
+
+/** Peak gain of the outcome tones and of the reject buzz (see the comment at the top for why). */
+export const TONE_PEAK = 0.45;
+export const REJECT_PEAK = 0.4;
+export const HEARD_PEAK = 0.5;
+
 type Blip = { freq: number; start: number; duration: number; type?: OscillatorType };
 
-function play(blips: Blip[], gainPeak = 0.18) {
+function play(blips: Blip[], gainPeak = TONE_PEAK) {
   const ac = audio();
   if (!ac) return;
 
@@ -70,7 +107,7 @@ function schedule(ac: AudioContext, blips: Blip[], gainPeak: number) {
     osc.type = b.type ?? "sine";
     osc.frequency.value = b.freq;
 
-    const t0 = ac.currentTime + b.start;
+    const t0 = ac.currentTime + LEAD_S + b.start;
     // Ramped rather than switched, so it doesn't click on cheap speakers.
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.exponentialRampToValueAtTime(gainPeak, t0 + 0.012);
@@ -81,6 +118,9 @@ function schedule(ac: AudioContext, blips: Blip[], gainPeak: number) {
     osc.stop(t0 + b.duration + 0.02);
   }
 }
+
+/** Card read — a 40 ms tick, played at once, before the server answers. Not an outcome: the outcome tone and word follow. */
+export const playHeard = () => play([{ freq: 1800, start: 0, duration: 0.04 }], HEARD_PEAK);
 
 /** Fresh mark — short rising two-tone, unmistakably "done". */
 export const playSuccess = () =>
@@ -98,7 +138,7 @@ export const playAlreadyMarked = () =>
 
 /** Rejected — low buzz, obviously wrong even in a noisy corridor. */
 export const playReject = () =>
-  play([{ freq: 160, start: 0, duration: 0.32, type: "sawtooth" }], 0.12);
+  play([{ freq: 300, start: 0, duration: 0.32, type: "sawtooth" }], REJECT_PEAK);
 
 /**
  * Marked, but the student owes — success followed by a low tail, so staff hear

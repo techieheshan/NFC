@@ -39,6 +39,7 @@ import {
 import { SearchScreen } from "./search-screen";
 import {
   playAlreadyMarked,
+  playHeard,
   playMarkedButOwes,
   playNeedsChoice,
   playReject,
@@ -239,6 +240,7 @@ export function AttendanceScreen({
   const tap = useCallback(
     (input: Tap["input"], m: Method, who?: Preview) => {
       if (blocked.current) return;
+      playHeard(); // the card was taken: heard at once, before the server answers
       method.current = m;
       queue.current.push({ input, method: m, who });
       void drain();
