@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  Banknote,
   CloudOff,
   Nfc,
   QrCode,
@@ -12,30 +12,17 @@ import {
   UploadCloud,
 } from "lucide-react";
 
-import { PaymentScreen } from "@/app/(app)/payment/payment-screen";
-import type {
-  ChargeResult,
-  ComboDecision,
-  PanelResult,
-} from "@/app/(app)/payment/actions";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { colomboNow } from "@/lib/colombo-time";
 import type { Candidate } from "@/lib/attendance-match";
 import type { StudentBrief } from "@/lib/students";
 
 import type {
   AttenderHit,
-  ClassAttendance,
+  ClassFacts,
   Method,
   QueuedMark,
   ScanResult,
@@ -54,7 +41,6 @@ import {
   playAlreadyMarked,
   playMarkedButOwes,
   playNeedsChoice,
-  playPaymentSuccess,
   playReject,
   playSuccess,
   primeAudio,
@@ -107,16 +93,9 @@ type Props = {
   }) => Promise<ScanResult>;
   undoMark: (attendanceId: number) => Promise<{ ok: boolean; error?: string }>;
   searchAttender: (query: string) => Promise<AttenderHit[]>;
-  loadClassAttendance: (input: { studentId: number; courseId: number }) => Promise<ClassAttendance>;
+  loadClassFacts: (input: { studentId: number; courseIds: number[]; withAmount?: boolean }) => Promise<ClassFacts>;
   loadWorkingSet: () => Promise<WorkingSet>;
   syncMarks: (items: QueuedMark[]) => Promise<SyncOutcome[]>;
-  // Payment engine, passed straight through to the embedded payment screen.
-  loadPanel: (input: { cardUid?: string; cardNumber?: string; studentId?: number }) => Promise<PanelResult>;
-  takePayment: (input: {
-    comboDecisions: ComboDecision[]; studentId: number; admission: boolean;
-    smartCard: boolean; classMonths: { courseId: number; year: number; month: number }[];
-  }) => Promise<ChargeResult>;
-  paymentSearch: (query: string) => Promise<StudentBrief[]>;
   /** From the Settings voice toggle. Tones play either way. */
   voiceEnabled: boolean;
 };
@@ -140,14 +119,12 @@ export function AttendanceScreen({
   markCandidate,
   undoMark,
   searchAttender,
-  loadClassAttendance,
+  loadClassFacts,
   loadWorkingSet,
   syncMarks,
-  loadPanel,
-  takePayment,
-  paymentSearch,
   voiceEnabled,
 }: Props) {
+  const router = useRouter();
   const [popup, setPopup] = useState<StreamCard | null>(null);
   const [view, setView] = useState<"reader" | "search" | "failed">("reader");
   const [qrOpen, setQrOpen] = useState(false);
@@ -161,7 +138,6 @@ export function AttendanceScreen({
   const [pending, setPending] = useState<{ id: string; who: Preview | null } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [paying, setPaying] = useState<{ studentId: number; name: string } | null>(null);
 
   const offline = useOfflineAttendance({ loadWorkingSet, syncMarks });
   setVoiceEnabled(voiceEnabled);
@@ -562,15 +538,15 @@ export function AttendanceScreen({
             <Panel
               popup={popup}
               canPay={offline.connected}
-              onPay={(studentId, name) => {
-                // The till is a question: it holds the line until it closes.
-                blocked.current = true;
-                setPaying({ studentId, name });
+              onPay={(studentId) => {
+                // The payment screen is the new one (/payment-new), opened on this student; the counter's reader stops
+                // with the page and re-arms when staff come back.
+                router.push(`/payment-new/${studentId}`);
               }}
               onClose={() => setPopup(null)}
               onUndo={undo}
               undoing={undoing}
-              loadClassAttendance={loadClassAttendance}
+              loadClassFacts={loadClassFacts}
             />
           )}
 
@@ -584,6 +560,7 @@ export function AttendanceScreen({
             <ChoiceCard
               result={popup.result as Extract<ScanResult, { status: "choose" | "confirm" }>}
               pending={busy}
+              loadClassFacts={loadClassFacts}
               onChoose={(c) =>
                 choose((popup.result as Extract<ScanResult, { status: "choose" }>).student, c)
               }
@@ -597,52 +574,6 @@ export function AttendanceScreen({
       )}
 
       <QrScanner open={qrOpen} onOpenChange={setQrOpen} onDecode={(v) => tap({ cardNumber: v }, "QR")} />
-
-      {/*
-        Pay without leaving the counter. This is the EXISTING payment screen —
-        month picker, catch-up, combo prompt with the fraud check, receipt, and
-        server-side recomputation of every amount — opened on a student the
-        counter already identified. Keyed so each student gets a fresh instance.
-      */}
-      <Dialog
-        open={paying !== null}
-        onOpenChange={(o) => {
-          if (o) return;
-          setPaying(null);
-          release();
-        }}
-      >
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Banknote className="size-4" aria-hidden />
-              Take payment — {paying?.name}
-            </DialogTitle>
-            <DialogDescription>
-              Taps are ignored until this closes.
-            </DialogDescription>
-          </DialogHeader>
-          {paying && (
-            <PaymentScreen
-              key={paying.studentId}
-              embedded
-              initialStudentId={paying.studentId}
-              loadPanel={loadPanel}
-              takePayment={takePayment}
-              searchStudents={paymentSearch}
-              // The tone and the spoken confirmation both fire from
-              // `onCharged`, i.e. when the money is recorded. `onFinished`
-              // only runs once the print dialog is dismissed, which is far too
-              // late to be feedback for the person at the counter.
-              onCharged={playPaymentSuccess}
-              onFinished={() => {
-                setPaying(null);
-                release();
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -655,7 +586,7 @@ function Panel({
   onClose,
   onUndo,
   undoing,
-  loadClassAttendance,
+  loadClassFacts,
 }: {
   popup: StreamCard;
   canPay: boolean;
@@ -663,7 +594,7 @@ function Panel({
   onClose: () => void;
   onUndo: (attendanceId: number) => void;
   undoing: boolean;
-  loadClassAttendance: (input: { studentId: number; courseId: number }) => Promise<ClassAttendance>;
+  loadClassFacts: (input: { studentId: number; courseIds: number[]; withAmount?: boolean }) => Promise<ClassFacts>;
 }) {
   const r = popup.result;
 
@@ -682,7 +613,7 @@ function Panel({
       onClose={onClose}
       onUndo={onUndo}
       undoing={undoing}
-      loadClassAttendance={loadClassAttendance}
+      loadClassFacts={loadClassFacts}
     />
   );
 }

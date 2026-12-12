@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,12 +14,12 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { to12Hour } from "@/lib/colombo-time";
 import type { ArrearsBadge, Candidate } from "@/lib/attendance-match";
 
-import type { ClassAttendance, ScanResult } from "./actions";
+import type { ClassFacts, ScanResult } from "./actions";
+import { FactLines, readable, StatusBand, statusOfArrears, TierChip, TONE, toneOfStatus, useClassFacts, type Tone } from "./class-facts-view";
 
 /**
  * What one tap shows.
@@ -86,12 +85,12 @@ export function StudentFace({
   photoUrl: string | null;
   name: string;
   cardNumber: string | null;
-  size?: "md" | "lg" | "verify";
+  size?: "md" | "lg" | "verify" | "counter";
 }) {
   // "verify" is the size a mark uses. The system cannot detect a sibling
   // tapping their brother's card — only a person looking at the face can — so
   // on the panel that reports a mark the photo is the biggest thing in the box.
-  const box = size === "verify" ? "size-20" : size === "lg" ? "size-16" : "size-12";
+  const box = size === "counter" ? "h-[140px] w-28" : size === "verify" ? "size-20" : size === "lg" ? "size-16" : "size-12";
   return (
     <span className={`bg-muted ${box} shrink-0 overflow-hidden rounded-xl border`}>
       {photoUrl ? (
@@ -102,7 +101,7 @@ export function StudentFace({
            offline appearance, not an error state. */
         <span className="text-muted-foreground grid size-full place-items-center text-center leading-none">
           <span className="max-w-full">
-            <UserRound className={`mx-auto ${size === "verify" ? "size-7" : "size-5"}`} aria-hidden />
+            <UserRound className={`mx-auto ${size === "counter" ? "size-12" : size === "verify" ? "size-7" : "size-5"}`} aria-hidden />
             {/*
               The last 4 digits, not the full "0186-0009-0009" — a 14-character
               number has nowhere to go in a ~48px circle but onto three cramped
@@ -123,27 +122,27 @@ export function StudentFace({
 
 /* -------------------------------------------------------------------------- */
 
-type Outcome = {
+export type Outcome = {
   icon: typeof CheckCircle2;
   title: string;
   tone: string;
   tint: string;
 };
 
-function outcomeOf(result: ScanResult): Outcome {
+export function outcomeOf(result: ScanResult): Outcome {
   switch (result.status) {
     case "marked":
-      return { icon: CheckCircle2, title: "Marked present", tone: "text-emerald-900", tint: "border-emerald-400 bg-emerald-50" };
+      return { icon: CheckCircle2, title: "Marked present", tone: "text-emerald-900", tint: "" };
     case "queued":
-      return { icon: CloudOff, title: "Marked — queued", tone: "text-emerald-900", tint: "border-emerald-400 bg-emerald-50" };
+      return { icon: CloudOff, title: "Marked — queued", tone: "text-emerald-900", tint: `${TONE.green.box}` };
     case "already":
-      return { icon: AlertTriangle, title: "Already marked", tone: "text-amber-900", tint: "border-amber-400 bg-amber-50" };
+      return { icon: Info, title: "Already marked", tone: TONE.blue.text, tint: `${TONE.blue.box}` };
     case "outside":
-      return { icon: Clock, title: "Not open yet / already closed", tone: "text-amber-900", tint: "border-amber-400 bg-amber-50" };
+      return { icon: Clock, title: "Not open yet / already closed", tone: TONE.blue.text, tint: `${TONE.blue.box}` };
     case "no-class":
-      return { icon: XCircle, title: "No class open right now", tone: "text-red-900", tint: "border-red-300 bg-red-50" };
+      return { icon: XCircle, title: "No class open right now", tone: TONE.red.text, tint: `${TONE.red.box}` };
     default:
-      return { icon: XCircle, title: "Can't mark this", tone: "text-red-900", tint: "border-red-300 bg-red-50" };
+      return { icon: XCircle, title: "Can't mark this", tone: TONE.red.text, tint: `${TONE.red.box}` };
   }
 }
 
@@ -263,24 +262,18 @@ export type ResultPanelProps = {
   /** Only offered for a mark made moments ago, and only while it is showing. */
   onUndo?: (attendanceId: number) => void;
   undoing?: boolean;
-  loadClassAttendance: (input: {
-    studentId: number;
-    courseId: number;
-  }) => Promise<ClassAttendance>;
+  /** The class's own payment status, last payment and last attendance. Null offline. */
+  loadClassFacts: ((input: { studentId: number; courseIds: number[]; withAmount?: boolean }) => Promise<ClassFacts>) | null;
 };
 
-export function ResultPanel({
-  result,
-  canPay,
-  durationMs,
-  onPay,
-  onClose,
-  onUndo,
-  undoing,
-  loadClassAttendance,
-}: ResultPanelProps) {
+/**
+ * The result of one tap (board 33). Reading order, top to bottom, with no scrolling at 360 px:
+ * the outcome line, the status band (PAID / NOT PAID / FREE, the whole tile takes its colour), the big photo with
+ * name, card, school and tier, the class being attended, the last payment and last attendance for THAT class, then
+ * the buttons. Nothing here decides anything: the verdict is `studentArrears`'s, the price is the server's own string.
+ */
+export function ResultPanel({ result, canPay, durationMs, onPay, onClose, onUndo, undoing, loadClassFacts }: ResultPanelProps) {
   const { student, arrears } = result;
-  const owes = arrears.status === "red" || arrears.status === "darkred";
   const o = outcomeOf(result);
 
   const candidate: Candidate | null =
@@ -289,21 +282,81 @@ export function ResultPanel({
       : result.status === "queued" || result.status === "already"
         ? result.candidate
         : null;
-
   const at =
-    result.status === "marked"
-      ? result.mark.at
-      : result.status === "queued" || result.status === "already"
-        ? result.at
-        : null;
-
+    result.status === "marked" ? result.mark.at : result.status === "queued" || result.status === "already" ? result.at : null;
   const attendanceId = result.status === "marked" ? result.mark.attendanceId : null;
 
+  // Offline (queued) never asks the server: payment cannot be known from here.
+  const offline = result.status === "queued";
+  const wantsFacts = candidate !== null && !offline;
+
   return (
-    <div
-      data-counter-popup
-      className={`space-y-3 rounded-xl border-2 p-3 text-left print:hidden ${o.tint}`}
-    >
+    <FactsPanel
+      key={`${student.id}:${candidate?.courseId ?? "none"}`}
+      result={result}
+      candidate={candidate}
+      at={at}
+      attendanceId={attendanceId}
+      outcome={o}
+      offline={offline}
+      wantsFacts={wantsFacts}
+      canPay={canPay}
+      durationMs={durationMs}
+      onPay={onPay}
+      onClose={onClose}
+      onUndo={onUndo}
+      undoing={undoing}
+      load={loadClassFacts}
+      arrears={arrears}
+    />
+  );
+}
+
+function FactsPanel(props: Omit<PanelViewProps, "facts" | "failed"> & { load: ResultPanelProps["loadClassFacts"] }) {
+  const { load, wantsFacts, result, candidate, ...rest } = props;
+  const { facts, failed } = useClassFacts(wantsFacts ? load : null, result.student.id, [candidate?.courseId ?? 0], true);
+  return <PanelView {...rest} result={result} candidate={candidate} wantsFacts={wantsFacts} facts={facts} failed={failed} />;
+}
+
+export type PanelViewProps = {
+  result: ResultPanelProps["result"];
+  candidate: Candidate | null;
+  at: string | null;
+  attendanceId: number | null;
+  outcome: Outcome;
+  offline: boolean;
+  wantsFacts: boolean;
+  canPay: boolean;
+  durationMs: number;
+  onPay: ResultPanelProps["onPay"];
+  onClose: () => void;
+  onUndo?: ResultPanelProps["onUndo"];
+  undoing?: boolean;
+  arrears: ArrearsBadge;
+  facts: ClassFacts | null;
+  failed: boolean;
+};
+
+/** The drawn panel, with its facts handed in (so every state can be rendered and tested without a server). */
+export function PanelView({
+  result, candidate, at, attendanceId, outcome: o, offline, wantsFacts, canPay, durationMs, onPay, onClose, onUndo, undoing, arrears, facts, failed,
+}: PanelViewProps) {
+  const { student } = result;
+  const fact = facts?.facts[0] ?? null;
+
+  // The class's own status once known; the existing student-level verdict if the facts failed; a placeholder meanwhile.
+  const status = offline ? null : fact ? fact.status : failed || !wantsFacts ? statusOfArrears(arrears) : null;
+  const bandState = offline ? "offline" : status ? undefined : "loading";
+
+  // Panel colour: a MARK takes the payment colour; every other outcome keeps its own meaning (blue info, red refusal).
+  const tone: Tone | null = result.status === "marked" ? (status ? toneOfStatus(status) : "neutral") : null;
+  const box = tone ? TONE[tone].box : o.tint;
+
+  const owes = status === "owes";
+  const price = fact?.amount ?? null;
+
+  return (
+    <div data-counter-popup className={`space-y-2.5 rounded-xl border-2 p-3 text-left print:hidden ${box}`}>
       <div className={`flex items-center justify-between gap-2 ${o.tone}`}>
         <p className="flex items-center gap-2 leading-tight font-semibold">
           <o.icon className="size-5 shrink-0" aria-hidden />
@@ -312,186 +365,64 @@ export function ResultPanel({
         {at && <span className="shrink-0 text-sm font-medium tabular-nums">{to12Hour(at)}</span>}
       </div>
 
-      {/* Who this is. The photo is the biggest thing here on purpose: no system
-          can tell a sibling tapping their brother's card — only a face can. */}
+      <StatusBand status={status} month={facts?.month ?? null} owed={fact?.owed} state={bandState} />
+
       <div className="flex items-start gap-3">
-        <StudentFace
-          photoUrl={student.photoUrl}
-          name={student.name}
-          cardNumber={student.cardNumber}
-          size="verify"
-        />
+        <StudentFace photoUrl={student.photoUrl} name={student.name} cardNumber={student.cardNumber} size="counter" />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="truncate text-lg leading-tight font-semibold">{student.name}</p>
-            <Button
-              asChild
-              size="icon-sm"
-              variant="ghost"
-              className="-mt-1 -mr-1 shrink-0"
-              title="Open student profile"
-            >
+          <div className="flex items-start justify-between gap-1">
+            <p className="text-[22px] leading-tight font-bold break-words">{student.name}</p>
+            <Button asChild size="icon-sm" variant="ghost" className="-mt-1 -mr-1 shrink-0" title="Open student profile">
               <Link href={`/students/${student.id}`} target="_blank">
                 <Info className="size-4" aria-hidden />
                 <span className="sr-only">Open {student.name}&apos;s profile</span>
               </Link>
             </Button>
           </div>
-          <p className="text-muted-foreground truncate font-mono text-xs">
-            {student.cardNumber ?? "no card number"}
-          </p>
-          {student.school && (
-            <p className="text-muted-foreground truncate text-xs">{student.school}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <PaymentChip arrears={arrears} />
-            {candidate && (
-              // `min-w-0` as well as `truncate`: a flex item will not shrink
-              // below its content without it, so a long course name ran out of
-              // the panel instead of ending in an ellipsis.
-              <Badge variant="secondary" className="block min-w-0 max-w-full truncate">
-                {candidate.course}
-              </Badge>
-            )}
+          <p className="text-muted-foreground font-mono text-xs break-all">{student.cardNumber ?? "no card number"}</p>
+          {student.school && <p className="text-muted-foreground text-xs break-words">{student.school}</p>}
+          <div className="pt-0.5">
+            <TierChip tier={fact?.tier ?? null} />
           </div>
         </div>
       </div>
 
       {candidate ? (
-        <>
+        <div>
+          <p className="text-xl leading-tight font-bold break-words">{candidate.course}</p>
           <p className="text-muted-foreground text-xs leading-tight">
             {candidate.teacher} · {to12Hour(candidate.startTime)}–{to12Hour(candidate.endTime)}
           </p>
-          <ClassAttendanceCard
-            key={`${student.id}:${candidate.courseId}`}
-            studentId={student.id}
-            courseId={candidate.courseId}
-            load={loadClassAttendance}
-          />
-        </>
+        </div>
       ) : (
         result.status === "outside" && <p className="text-sm font-medium">{result.message}</p>
       )}
 
-      {result.status === "queued" && (
-        <p className="text-muted-foreground text-xs">
-          Saved on this device; it syncs when the connection is back.
-        </p>
-      )}
+      {fact && <FactLines fact={fact} />}
+      {offline && <p className="text-sm">Saved on this device; it syncs when the connection is back.</p>}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-2">
         {owes && canPay && (
-          <Button size="sm" className="gap-1.5" onClick={() => onPay(student.id, student.name)}>
-            <CreditCard className="size-3.5" aria-hidden />
-            Take payment
+          <Button className="h-14 w-full gap-2 text-base font-bold" onClick={() => onPay(student.id, student.name)}>
+            <CreditCard className="size-5" aria-hidden />
+            Take payment{price ? ` · ${readable(price)}` : ""}
           </Button>
         )}
-        {owes && !canPay && (
-          <span className="text-muted-foreground text-xs">Connect to take payment.</span>
-        )}
-        {attendanceId !== null && onUndo && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="gap-1.5"
-            disabled={undoing}
-            onClick={() => onUndo(attendanceId)}
-          >
-            <Undo2 className="size-3.5" aria-hidden />
-            {undoing ? "Undoing…" : "Undo"}
+        {owes && !canPay && <p className="text-muted-foreground text-sm">Connect to take payment.</p>}
+        <div className="flex gap-2">
+          {attendanceId !== null && onUndo && (
+            <Button variant="outline" className="h-12 flex-1 gap-1.5" disabled={undoing} onClick={() => onUndo(attendanceId)}>
+              <Undo2 className="size-4" aria-hidden />
+              {undoing ? "Undoing…" : "Undo attendance"}
+            </Button>
+          )}
+          <Button variant="ghost" className="h-12 flex-1" onClick={onClose}>
+            Close
           </Button>
-        )}
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose}>
-          Close
-        </Button>
+        </div>
       </div>
 
       <Countdown durationMs={durationMs} />
-    </div>
-  );
-}
-
-/**
- * This student's record in the class just marked.
- *
- * Fetched here rather than inside `resolveScan`, because a mark has to land in
- * ONE round trip — the panel is already on screen when this arrives.
- */
-function ClassAttendanceCard({
-  studentId,
-  courseId,
-  load,
-}: {
-  studentId: number;
-  courseId: number;
-  load: (input: { studentId: number; courseId: number }) => Promise<ClassAttendance>;
-}) {
-  const [data, setData] = useState<ClassAttendance | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    load({ studentId, courseId })
-      .then((d) => live && setData(d))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [studentId, courseId, load]);
-
-  if (failed) return null;
-
-  return (
-    <div className="bg-background space-y-2 rounded-lg border p-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold tracking-wide uppercase">Attendance (this class)</p>
-        {data?.isNew && (
-          <Badge variant="outline" className="shrink-0">
-            New
-          </Badge>
-        )}
-      </div>
-
-      {!data ? (
-        <p className="text-muted-foreground text-xs">Loading…</p>
-      ) : (
-        <>
-          <div className="flex items-baseline gap-2">
-            <p className="text-xl leading-none font-bold tabular-nums">
-              {data.present} / {data.held}
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Present · {data.rate === null ? "N/A" : `${data.rate}%`}
-            </p>
-          </div>
-
-          {data.recent.length === 0 ? (
-            <p className="text-muted-foreground text-xs">No attendance records yet</p>
-          ) : (
-            <ul className="max-h-28 space-y-1 overflow-y-auto">
-              {data.recent.map((d) => (
-                <li key={d.date} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="tabular-nums">
-                    <span className="font-medium">{d.weekday}</span>{" "}
-                    <span className="text-muted-foreground">{d.date.slice(5)}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <span className="text-muted-foreground tabular-nums">
-                      {d.at ? to12Hour(d.at) : "—"}
-                    </span>
-                    <Badge
-                      variant={d.present ? "default" : "outline"}
-                      className={d.present ? "bg-emerald-600" : "text-red-900"}
-                    >
-                      {d.present ? "Present" : "Absent"}
-                    </Badge>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
     </div>
   );
 }

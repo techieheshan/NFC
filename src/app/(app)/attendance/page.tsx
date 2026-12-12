@@ -1,13 +1,8 @@
-import {
-  loadPanel,
-  searchStudents as paymentSearch,
-  takePayment,
-} from "@/app/(app)/payment/actions";
 import { requireNavAccess } from "@/lib/authz";
 import { getToggle } from "@/lib/settings";
 
 import {
-  loadClassAttendance,
+  loadClassFacts,
   loadWorkingSet,
   markCandidate,
   resolveScan,
@@ -31,12 +26,9 @@ export default async function AttendancePage() {
       markCandidate={markCandidate}
       undoMark={undoMark}
       searchAttender={searchAttender}
-      loadClassAttendance={loadClassAttendance}
+      loadClassFacts={loadClassFacts}
       loadWorkingSet={loadWorkingSet}
       syncMarks={syncMarks}
-      loadPanel={loadPanel}
-      takePayment={takePayment}
-      paymentSearch={paymentSearch}
       voiceEnabled={voiceEnabled}
     />
   );
