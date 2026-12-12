@@ -198,3 +198,24 @@ export function startRetryTimer(opts: {
   }, opts.intervalMs);
   return () => clearInterval(id);
 }
+
+/**
+ * Before signing out or switching user: try to send what is waiting, then say how many marks are STILL on this
+ * device (waiting, or refused and kept). 0 means it is safe to go. Never deletes anything.
+ */
+export async function unsentAfterTrying(
+  store: OutboxStore,
+  send: (items: QueuedMark[]) => Promise<SyncOutcome[]>,
+  today: string,
+): Promise<number> {
+  try {
+    if (pendingOf(await store.readAll()).length > 0) await flushOutbox(store, send, today);
+  } catch {
+    // Offline or cut off: nothing was dropped, whatever is left is still on the device.
+  }
+  try {
+    return (await store.readAll()).length;
+  } catch {
+    return 0;
+  }
+}

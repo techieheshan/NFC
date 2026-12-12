@@ -6,8 +6,8 @@ import { Users } from "lucide-react";
 import { syncMarks } from "@/app/(app)/attendance/actions";
 import { Button } from "@/components/ui/button";
 import { colomboNow } from "@/lib/colombo-time";
-import { idbOutboxStore, readOutbox } from "@/lib/offline-store";
-import { flushOutbox, pendingOf } from "@/lib/outbox-logic";
+import { idbOutboxStore } from "@/lib/offline-store";
+import { unsentAfterTrying } from "@/lib/outbox-logic";
 
 import { switchUser } from "./switch-user-action";
 
@@ -27,19 +27,8 @@ export function SwitchUserButton() {
 
   const tap = () =>
     start(async () => {
-      // Send what is waiting (refused marks are kept, never deleted), then count everything still on this device:
-      // waiting AND refused. The rules live in `outbox-logic.ts`.
-      let items = [] as Awaited<ReturnType<typeof readOutbox>>;
-      try {
-        if (pendingOf(await readOutbox()).length > 0) await flushOutbox(idbOutboxStore, syncMarks, colomboNow().date);
-      } catch {
-        // Offline or cut off: nothing was dropped, so whatever is still in the outbox is still waiting.
-      }
-      try {
-        items = await readOutbox();
-      } catch {
-        items = [];
-      }
+      // Send what is waiting (refused marks are kept, never deleted), then count everything still on this device.
+      const items = { length: await unsentAfterTrying(idbOutboxStore, syncMarks, colomboNow().date) };
       if (items.length > 0) {
         setWaiting(items.length);
         return;

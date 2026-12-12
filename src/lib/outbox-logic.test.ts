@@ -15,6 +15,7 @@ import {
   saveMarkOrExplain,
   sendAgain,
   syncMessage,
+  unsentAfterTrying,
   type DaySent,
   type OutboxStore,
 } from "./outbox-logic";
@@ -303,5 +304,34 @@ describe("plain reasons", () => {
     assert.match(plainReason("Malformed queued mark."), /damaged/);
     assert.equal(plainReason("Something new."), "Something new.");
     assert.equal(plainReason(undefined), "The server refused this mark.");
+  });
+});
+
+describe("sign out / switch user: how many marks are still unsent", () => {
+  test("nothing on the device: 0, and the server is never asked", async () => {
+    const { store } = memoryStore();
+    let calls = 0;
+    assert.equal(await unsentAfterTrying(store, async () => { calls++; return []; }, TODAY), 0);
+    assert.equal(calls, 0);
+  });
+  test("waiting marks are sent first; if that works the answer is 0", async () => {
+    const { store } = memoryStore();
+    await store.add(mark({ clientRef: "a" }));
+    assert.equal(await unsentAfterTrying(store, async (items) => items.map(ok), TODAY), 0);
+  });
+  test("offline: the marks are still there, so the warning counts them (and nothing is deleted)", async () => {
+    const { store } = memoryStore();
+    await store.add(mark({ clientRef: "a" }));
+    await store.add(mark({ clientRef: "b" }));
+    assert.equal(await unsentAfterTrying(store, async () => { throw new Error("offline"); }, TODAY), 2);
+    assert.equal((await store.readAll()).length, 2);
+  });
+  test("refused marks count too, because they are still on the device", async () => {
+    const { store } = memoryStore();
+    await store.add(mark({ clientRef: "a" }));
+    await store.add(mark({ clientRef: "b" }));
+    const n = await unsentAfterTrying(store, async (items) => items.map((i) => (i.clientRef === "a" ? ok(i) : refuse(i, "Malformed queued mark."))), TODAY);
+    assert.equal(n, 1);
+    assert.equal((await store.readAll())[0].failed?.reason, "Malformed queued mark.");
   });
 });
