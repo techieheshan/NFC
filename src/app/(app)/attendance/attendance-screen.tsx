@@ -507,9 +507,9 @@ export function AttendanceScreen({
         stale={offline.stale}
         cacheDate={offline.cache?.date ?? null}
         queued={offline.pending}
-        failed={offline.failedItems.length}
+        failed={view === "failed" ? 0 : offline.failedItems.length}
         syncing={offline.syncing}
-        message={offline.lastSyncMessage}
+        message={view === "failed" ? null : offline.lastSyncMessage}
         onSync={() => void offline.flush()}
         onOpenFailed={() => setView("failed")}
       />

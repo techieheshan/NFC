@@ -48,12 +48,14 @@ export function NeedsALook({
         <p className="font-semibold">Needs a look</p>
       </div>
 
-      <p className="text-muted-foreground text-sm">
-        The server did not accept {items.length === 1 ? "this mark" : "these marks"}. Nothing is deleted until you
-        choose.
-      </p>
-
-      {items.length === 0 && <p className="text-muted-foreground px-1 text-sm">Nothing needs a look.</p>}
+      {items.length > 0 ? (
+        <p className="text-muted-foreground text-sm">
+          The server did not accept {items.length === 1 ? "this mark" : "these marks"}. Nothing is deleted until you
+          choose.
+        </p>
+      ) : (
+        <p className="text-muted-foreground px-1 text-sm">Nothing needs a look.</p>
+      )}
 
       <ul className="space-y-3">
         {items.map((i) => (

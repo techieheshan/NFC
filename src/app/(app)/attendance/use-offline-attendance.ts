@@ -390,6 +390,7 @@ export function useOfflineAttendance(deps: {
     /** A person confirmed "Remove" on refused marks. Nothing else ever deletes a mark. */
     removeFailedMarks: async (clientRefs: string[]) => {
       await removeFailed(idbOutboxStore, clientRefs);
+      setLastSyncMessage(null);
       await refreshOutbox();
     },
     /** The server confirmed a mark taken online (+1), or one was undone from the result panel (-1). */
