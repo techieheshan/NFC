@@ -167,6 +167,12 @@ export function suggestCutoff(s: Pick<Survey, "bursts">): Date | null {
 }
 
 /**
+ * A far Neon endpoint needs 3-5 s just to open a connection (measured from Asia to us-east-1), and Prisma's default
+ * wait for a transaction to start is 2 s, so the dry run failed with "Unable to start a transaction in the given time".
+ */
+const CONNECT_WAIT = { timeout: 120_000, maxWait: 30_000 };
+
+/**
  * Writes the flag for exactly `ids`, in ONE transaction. Every id is re-checked against the three rules INSIDE the transaction, and
  * the number of rows changed must equal the number of ids, or it throws and Postgres rolls everything back. Only "admissionPaid" is
  * set (not updatedAt). No Payment is read-for-write, created or touched.
@@ -187,7 +193,7 @@ export async function applyBackfill(db: Db, ids: readonly number[], cutoff: Date
       if (changed !== ids.length) throw new Error(`Changed ${changed} rows but expected ${ids.length}. Rolled back.`);
       return changed;
     },
-    { timeout: 120_000, maxWait: 10_000 },
+    CONNECT_WAIT,
   );
 }
 
@@ -209,7 +215,7 @@ export async function run(db: Db, host: string, argv: readonly string[], io: Io)
     const s = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       return survey(tx as unknown as Db, args.burst);
-    });
+    }, CONNECT_WAIT);
     io.out(`Students: ${s.students}. Admission already marked paid: ${s.paidFlag}. Marked unpaid: ${s.unpaid} (of which ${s.unpaidWithAdmissionRow} have an admission payment row, e.g. a cancelled one: never touched).`);
     io.out(`Unpaid students with no admission row, by the day they were created (Colombo):`);
     for (const d of s.days) io.out(`  ${d.day}  ${d.count}`);
@@ -231,7 +237,7 @@ export async function run(db: Db, host: string, argv: readonly string[], io: Io)
     const ids = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       return findCandidates(tx as unknown as Db, cutoff);
-    });
+    }, CONNECT_WAIT);
     io.out(`Students that would be marked "admission paid": ${ids.length}`);
     mkdirSync(io.evidenceDir, { recursive: true });
     const file = `${io.evidenceDir}/legacy-admission-ids-${today}.txt`;
