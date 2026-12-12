@@ -62,6 +62,8 @@ test("prefixDistance and its early exit; allowed edits by length", () => {
   assert.deepEqual([1, 2, 3, 4, 9].map(allowedEdits), [0, 0, 1, 2, 2]);
   assert.equal(wordCost("pe", "perera"), 0);
   assert.equal(wordCost("px", "perera"), null);
+  assert.equal(wordCost("1000", "10"), null, "digits are never typo-forgiven");
+  assert.equal(wordCost("10", "1000"), 0, "but a number may be typed in part");
 });
 
 test("numbers: part of a card number or the last digits of a phone", () => {

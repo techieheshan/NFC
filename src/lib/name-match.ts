@@ -61,7 +61,8 @@ export function prefixDistance(typed: string, word: string, limit = Infinity): n
 /** The cost of one typed word against one name word, or null when it does not match at all. */
 export function wordCost(typed: string, word: string): number | null {
   if (word.startsWith(typed)) return 0;
-  if (typed[0] !== word[0]) return null;
+  // digits are never "nearly right": 1000 is not a typo of 10
+  if (/\d/.test(typed) || typed[0] !== word[0]) return null;
   const limit = allowedEdits([...typed].length);
   if (limit === 0) return null;
   const d = prefixDistance(typed, word, limit);
