@@ -73,7 +73,7 @@ export function ComboPrompt({
                 <li key={a.courseId} className="flex items-start justify-between gap-3">
                   {/* A combo can span teachers, so "5 days" needs an owner. */}
                   <span className="min-w-0">
-                    <span className="block truncate">{a.course}</span>
+                    <span className="block break-words">{a.course}</span>
                     <span className="text-muted-foreground block truncate text-xs">
                       {a.teacher}
                     </span>
@@ -95,7 +95,7 @@ export function ComboPrompt({
             <ul className="mt-2 space-y-1.5 text-sm">
               {combo.items.map((i) => (
                 <li key={i.courseId} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate">{i.course}</span>
+                  <span className="min-w-0 break-words">{i.course}</span>
                   <span className="shrink-0 tabular-nums">
                     <span className="text-muted-foreground mr-2 line-through">
                       {i.defaultFee}

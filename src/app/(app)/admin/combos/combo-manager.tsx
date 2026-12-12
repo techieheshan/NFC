@@ -123,7 +123,7 @@ export function ComboManager({
               <ul className="mt-3 divide-y text-sm">
                 {c.items.map((i) => (
                   <li key={i.courseId} className="flex items-center justify-between gap-3 py-1.5">
-                    <span className="min-w-0 truncate">{i.course}</span>
+                    <span className="min-w-0 break-words">{i.course}</span>
                     <span className="flex shrink-0 items-center gap-2 tabular-nums">
                       <span className="text-muted-foreground line-through">
                         {i.defaultFee}

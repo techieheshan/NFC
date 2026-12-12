@@ -124,7 +124,7 @@ export function AllocationScreen({
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{c.course}</span>
+                  <span className="block break-words font-medium">{c.course}</span>
                   <span className="text-muted-foreground block text-xs">
                     {c.teacher} · {c.startTime}–{c.endTime}
                     {c.kind === "ADDITIONAL" && " · additional class"}

@@ -145,7 +145,7 @@ export function PayslipsScreen({
                     <TableBody>
                       {s.courses.map((c) => (
                         <TableRow key={c.courseId}>
-                          <TableCell className="max-w-72 truncate" title={c.course}>
+                          <TableCell className="max-w-72 whitespace-normal break-words" title={c.course}>
                             {c.course}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-right tabular-nums">

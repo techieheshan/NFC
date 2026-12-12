@@ -179,7 +179,7 @@ export default async function StudentProfilePage({ params }: PageProps<"/student
                     {p.billing && <span className="text-muted-foreground">{p.billing}</span>}
                     {p.cancelled && <Badge variant="destructive">Cancelled</Badge>}
                   </span>
-                  <span className="text-muted-foreground block truncate">{p.course ?? "—"}</span>
+                  <span className="text-muted-foreground block break-words">{p.course ?? "—"}</span>
                   {/* Only for a month that was NOT the full fee. Its own element after the course span, never part of
                       the truncated course text, so a long course name cannot cut the label off. */}
                   {p.mode && (
@@ -209,7 +209,7 @@ export default async function StudentProfilePage({ params }: PageProps<"/student
               <li key={a.id} className="flex items-center justify-between gap-3 p-3">
                 <span className="flex min-w-0 items-center gap-2">
                   <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-hidden />
-                  <span className="truncate">{a.course}</span>
+                  <span className="break-words">{a.course}</span>
                 </span>
                 <span className="text-muted-foreground shrink-0 tabular-nums">
                   {a.date} {to12Hour(a.at)}
