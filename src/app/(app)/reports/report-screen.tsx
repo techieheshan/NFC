@@ -100,7 +100,7 @@ export function ReportScreen({ report }: { report: StudentListReport }) {
                 <tr key={`${r.courseId}:${r.studentId}`}>
                   {report.allCourses && (
                     <td className="p-3">
-                      <span className="block max-w-64 whitespace-normal break-words" title={r.course}>{r.course}</span>
+                      <span className="block max-w-64 truncate" title={r.course}>{r.course}</span>
                     </td>
                   )}
                   <td className="p-3">{r.name}</td>

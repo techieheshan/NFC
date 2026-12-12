@@ -133,9 +133,9 @@ export function ScheduleManager({
                       {DAY_SHORT[row.dayOfWeek]}
                     </TableCell>
                     <TableCell className="max-w-72">
-                      {/* Composed names get long: wrap inside the cell's max width (the teacher, at the end of a composed name, is
-                          what tells two courses apart, so it must never be cut off). The cell is bounded, so Actions cannot slide away. */}
-                      <div className="font-medium whitespace-normal break-words" title={row.course}>
+                      {/* Composed names get long; truncate rather than let the
+                          Actions column slide off the right edge. */}
+                      <div className="truncate font-medium" title={row.course}>
                         {row.course}
                       </div>
                       <div className="text-muted-foreground text-xs">{row.subject}</div>
