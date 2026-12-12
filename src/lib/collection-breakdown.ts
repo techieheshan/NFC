@@ -1,4 +1,4 @@
-import { formatCents } from "@/lib/cents";
+import { decimalToCents, formatCents } from "@/lib/cents";
 
 /*
  * ONE way to say "how many paid what, for which course and month".
@@ -160,5 +160,36 @@ export const breakdownLineText = (l: BreakdownLine) =>
 export const breakdownSubtotalText = (course: string, m: BreakdownMonth) =>
   `${course} — ${m.label} — ${formatCents(m.totalCents)}`;
 
+/** `December 2026 — 55,000.00`, for a heading that already sits under its course. */
+export const breakdownMonthText = (m: BreakdownMonth) => `${m.label} — ${formatCents(m.totalCents)}`;
+
 /** Sum of every group in a set of courses (what tests compare with the sheet's own total). */
 export const breakdownTotalCents = (b: readonly CourseBreakdown[]) => b.reduce((s, c) => s + c.totalCents, 0);
+
+/** The slice of a payment row (with its tier, combo and course) the breakdown reads; `amount` is a Prisma Decimal or a plain string. */
+export type BreakdownSourceRow = {
+  courseId: number | null;
+  billingYear: number | null;
+  billingMonth: number | null;
+  amount: { toFixed(digits: number): string } | string;
+  chargeMode: "HALF" | "NO_CHARGE" | null;
+  feeTier: { code: string; label: string; multiplier: { toString(): string } | string | number } | null;
+  combo: { id: number; name: string } | null;
+  comboApplied: boolean;
+  cancelled?: boolean;
+};
+
+/** Read one stored payment row into the pure shape. A combo counts only when it was really APPLIED (a switched-off combo is a normal-rate payment). */
+export function toBreakdownPayment(row: BreakdownSourceRow, course: string): BreakdownPayment {
+  return {
+    courseId: row.courseId ?? 0,
+    course,
+    billingYear: row.billingYear,
+    billingMonth: row.billingMonth,
+    amountCents: decimalToCents(typeof row.amount === "string" ? row.amount : row.amount.toFixed(2)),
+    tier: row.feeTier ? { code: row.feeTier.code, label: row.feeTier.label, multiplier: Number(String(row.feeTier.multiplier)) } : null,
+    chargeMode: row.chargeMode,
+    combo: row.comboApplied && row.combo ? { id: row.combo.id, name: row.combo.name } : null,
+    cancelled: row.cancelled,
+  };
+}

@@ -1,3 +1,4 @@
+import { CollectionBreakdownList } from "@/components/collection-breakdown-list";
 import { colomboNow, to12Hour } from "@/lib/colombo-time";
 import type { Payslip } from "@/lib/payslips";
 
@@ -123,6 +124,18 @@ export function PayslipSheet({
             </tr>
           </tfoot>
         </table>
+      )}
+
+      {!empty && slip.breakdown && slip.breakdown.length > 0 && (
+        <div className="mt-4 text-[11px]">
+          <p className="font-semibold">Who paid what</p>
+          <CollectionBreakdownList
+            className="mt-1"
+            breakdown={slip.breakdown}
+            headingClass="font-medium"
+            lineClass="text-neutral-700"
+          />
+        </div>
       )}
 
       <div className="mt-5 flex flex-wrap items-start justify-between gap-6">
