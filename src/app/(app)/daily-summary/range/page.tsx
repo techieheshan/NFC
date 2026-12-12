@@ -9,7 +9,7 @@ import { dayLabelShort } from "@/lib/daily-summary-dates";
 import { loadRangeBundle } from "../bundle";
 import { cancelledLine, deductionKind } from "../document/model";
 import { ADMISSION_NOTE, ofWhichLines, reconcileWarning, smartCardLabel } from "../extra-lines";
-import { CourseBreakdownBlock, PaidLinesText } from "../day-parts";
+import { ClassBlock } from "../day-parts";
 import { ReconcileNotice } from "../reconcile-notice";
 
 export const metadata = { title: "Daily Summary, several days" };
@@ -150,15 +150,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
           <ul className="space-y-3 pb-3">
             {withPayments.map((c) => (
               <li key={c.courseId}>
-                <div className="flex items-start justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="block break-words text-sm font-medium">{c.course}</span>
-                    <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
-                    <PaidLinesText c={c} breakdown={b.breakdown} />
-                  </span>
-                  <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(c.amount)}</span>
-                </div>
-                <CourseBreakdownBlock breakdown={b.breakdown} courseId={c.courseId} />
+                <ClassBlock c={c} breakdown={b.breakdown} />
               </li>
             ))}
             {noPayments.length > 0 && <li className="text-muted-foreground break-words text-xs">No payments: {noPayments.map((c) => c.course).join(", ")}</li>}

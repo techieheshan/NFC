@@ -1,17 +1,16 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
-import { CollectionBreakdownList } from "@/components/collection-breakdown-list";
 import type { BankLine } from "@/lib/cash-flow";
 import { decimalToCents, formatCents, formatMoney } from "@/lib/cents";
-import type { CourseBreakdown } from "@/lib/collection-breakdown";
+import { breakdownLineText, type CourseBreakdown } from "@/lib/collection-breakdown";
 import { to12Hour } from "@/lib/colombo-time";
 import type { CancelledSummary, StaffCollected } from "@/lib/daily-summary-extras";
 import type { OtherInSnap } from "@/lib/other-in-snap";
 import type { DailySummary } from "@/lib/reports";
 
 import { cancelledLine, deductionKind } from "./document/model";
-import { ADMISSION_NOTE, ofWhichLines, paidLines, smartCardLabel } from "./extra-lines";
+import { ADMISSION_NOTE, ofWhichLines, smartCardLabel } from "./extra-lines";
 
 /**
  * The pieces the draft screen and the saved screen share: the money flow (R1's timeline, unchanged in look and wording), the detail
@@ -225,15 +224,7 @@ export function DetailSections({ report, staff, breakdown }: { report: DailySumm
         <ul className="space-y-3 pt-1">
           {withPayments.map((c) => (
             <li key={c.courseId}>
-              <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="block break-words text-sm font-medium">{c.course}</span>
-                  <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
-                  <PaidLinesText c={c} breakdown={breakdown} />
-                </span>
-                <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(c.amount)}</span>
-              </div>
-              <CourseBreakdownBlock breakdown={breakdown} courseId={c.courseId} />
+              <ClassBlock c={c} breakdown={breakdown} />
             </li>
           ))}
           {withPayments.length === 0 && <li className="text-muted-foreground text-sm">No course took a payment.</li>}
@@ -256,31 +247,59 @@ export function DetailSections({ report, staff, breakdown }: { report: DailySumm
   );
 }
 
-/**
- * One course's "who paid what" under its row: one block per billing month, each line `Tier ×count @ unit = total`.
- * Nothing when there is none (a saved day carries no breakdown; a course with only No-charge months has no lines).
- */
-export function CourseBreakdownBlock({ breakdown, courseId }: { breakdown?: readonly CourseBreakdown[]; courseId: number }) {
-  const mine = (breakdown ?? []).filter((b) => b.courseId === courseId);
-  if (mine.length === 0) return null;
-  return (
-    <CollectionBreakdownList
-      breakdown={mine}
-      showCourse={false}
-      className="mt-2 border-l-2 pl-3"
-      headingClass="text-xs font-medium"
-      lineClass="text-muted-foreground text-xs"
-    />
-  );
-}
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The "who paid" headline under a course name (students AND payments, tiers by name). Shared by the day and range screens. */
-export function PaidLinesText({ c, breakdown }: { c: DailySummary["courses"][number]; breakdown?: readonly CourseBreakdown[] }) {
-  const l = paidLines(c, breakdown?.find((b) => b.courseId === c.courseId));
+/** The four count tiles of a class: grey Registered, green Paid, orange Not paid, blue Free. Solid hex colours (Chrome 102), and each carries its word. */
+const COUNT_TILES = [
+  { key: "registered", word: "Registered", cls: "border-[#CFC6E6] bg-[#F1EFF6] text-[#1A1530]" },
+  { key: "paid", word: "Paid", cls: "border-[#2E9E5B] bg-[#D6F2DF] text-[#0B4A24]" },
+  { key: "notPaid", word: "Not paid", cls: "border-[#E8851C] bg-[#FFE9CF] text-[#6B3200]" },
+  { key: "free", word: "Free", cls: "border-[#2F6FEB] bg-[#DCEBFF] text-[#12326B]" },
+] as const;
+
+/**
+ * One class, once (the Daily Summary clean-up): the class name bold with its day total at the right, the teacher once and small, four big
+ * count tiles, and under them one line per price with a small month word (`Dec · Full ×6 @ 1,500.00 = 9,000.00`). It draws what the data
+ * object and the breakdown already say and computes nothing: Paid is the data object's own paidFull + paidHalf + paidQuarter. A saved
+ * day carries no breakdown (its snapshot predates it), so it shows the tiles only. Shared by the day screen, the saved day and the range.
+ */
+export function ClassBlock({ c, breakdown }: { c: DailySummary["courses"][number]; breakdown?: readonly CourseBreakdown[] }) {
+  const mine = (breakdown ?? []).filter((b) => b.courseId === c.courseId);
+  const counts = { registered: c.registered, paid: c.paidFull + c.paidHalf + c.paidQuarter, notPaid: c.notPaid, free: c.free };
+  const months = mine.flatMap((b) => b.months);
+  const manyYears = new Set(months.map((m) => m.year)).size > 1;
   return (
-    <>
-      <span className="text-muted-foreground block break-words text-xs">{l.headline}</span>
-      {l.tiers && <span className="text-muted-foreground block break-words text-xs">{l.tiers}</span>}
-    </>
+    <div data-class-block>
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block break-words text-base font-bold leading-tight">{c.course}</span>
+          <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
+        </span>
+        <span className="shrink-0 text-base font-bold tabular-nums">{formatMoney(c.amount)}</span>
+      </div>
+      <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label={`${c.course} counts`}>
+        {COUNT_TILES.map((t) => (
+          <div key={t.key} data-tile={t.key} className={`rounded-lg border px-1 py-1.5 text-center ${t.cls}`}>
+            <p className="text-[26px] leading-none font-bold tabular-nums">{counts[t.key]}</p>
+            <p className="mt-0.5 text-[11px] leading-tight font-semibold">{t.word}</p>
+          </div>
+        ))}
+      </div>
+      {months.length > 0 && (
+        <ul className="mt-2 space-y-0.5 text-xs">
+          {months.flatMap((m) =>
+            m.lines.map((l) => (
+              <li key={`${m.year}-${m.month}-${l.key}`} className="break-words tabular-nums">
+                <span className="text-muted-foreground font-semibold">
+                  {m.month ? `${MONTH_SHORT[m.month - 1]}${manyYears && m.year ? ` ${String(m.year).slice(2)}` : ""}` : "No month"}
+                </span>
+                {" · "}
+                {breakdownLineText(l)}
+              </li>
+            )),
+          )}
+        </ul>
+      )}
+    </div>
   );
 }

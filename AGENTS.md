@@ -619,7 +619,7 @@ real-device checks (Terminal 1, Chrome 102). What job 5 did, and what must stay:
   `reports-golden.test.ts` (six "Daily Summary:" keys); every new figure comes from a NEW read-only
   helper in `lib/daily-summary-extras.ts` (cancelled receipts, collected by staff, day by day — two
   queries however long the range, proven equal to `dailySummary()` for every day by
-  `daily-summary-extras.test.ts`). "Not paid" is no longer shown (it is still in the data object).
+  `daily-summary-extras.test.ts`). "Not paid" is shown only as one of a class's four count tiles (Registered, Paid, Not paid, Free; the data object's own numbers), never as a money line.
   Money here is integer cents (`lib/cents.ts`), displayed with thousands separators; zero never
   shows a minus sign. Typed amounts: digits, optional commas, up to 2 decimals, 0 to 99,999,999.99.
 - **Dates.** A real calendar day in 2000..2100, else today; the future is today; a reversed range is
