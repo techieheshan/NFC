@@ -80,6 +80,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         {user.role === "ADMIN" && (
           <Button asChild variant="outline" size="sm"><Link href="/reports/half-no-charge">Half &amp; No charge</Link></Button>
         )}
+        {/* Every payment day by day, with receipt numbers: money detail, so the admin's alone, like the button above. */}
+        {user.role === "ADMIN" && (
+          <Button asChild variant="outline" size="sm"><Link href="/reports/payment-details">Payment details</Link></Button>
+        )}
       </nav>
 
       <div>
