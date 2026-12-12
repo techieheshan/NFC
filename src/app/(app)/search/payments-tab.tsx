@@ -19,8 +19,6 @@ import { resolveCard } from "./actions";
 import { SearchResults } from "./search-screen";
 import { TapToProfile } from "./tap-to-profile";
 
-export const metadata = { title: "Search" };
-
 const FIELD =
   "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
 
@@ -36,7 +34,11 @@ function toId(value: string | string[] | undefined): number | undefined {
 
 const KINDS: PaymentKind[] = ["ADMISSION", "SMART_CARD", "CLASS"];
 
-export default async function SearchPage({ searchParams }: PageProps<"/search">) {
+/**
+ * The search page as it was before Search v2. Since v2 it is reached only as `/search?tab=payments` (its Payments tab,
+ * unchanged); its Students tab link now leads to the new Find a student.
+ */
+export async function PaymentsSearchPage({ searchParams }: PageProps<"/search">) {
   // ADMIN + STAFF, from the nav config. Read-only screen: nothing here writes.
   await requireNavAccess("/search");
 

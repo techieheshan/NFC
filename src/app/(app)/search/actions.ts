@@ -1,6 +1,7 @@
 "use server";
 
 import { requireOperationalAccess } from "@/lib/authz";
+import { countStudents, parseFindParams } from "@/lib/find-students";
 import { findStudentByIdentifier, type StudentBrief } from "@/lib/students";
 
 /**
@@ -17,4 +18,14 @@ export async function resolveCard(input: {
 }): Promise<StudentBrief | null> {
   await requireOperationalAccess();
   return findStudentByIdentifier(input);
+}
+
+/**
+ * Search v2: how many students the filters in the pull-up would show, for its "Show N students" button. Read-only,
+ * guarded like the lookup above. The input is untrusted, so it goes through the same validation as the address.
+ */
+export async function countFindStudents(input: { q?: string; school?: string; year?: string; course?: string; status?: string }): Promise<number> {
+  await requireOperationalAccess();
+  const p = parseFindParams({ q: input.q, school: input.school, year: input.year, course: input.course, status: input.status });
+  return countStudents({ q: p.q, school: p.school, gradeId: p.gradeId, courseId: p.courseId, status: p.status });
 }
