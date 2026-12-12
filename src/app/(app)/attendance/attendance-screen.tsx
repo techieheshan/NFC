@@ -490,7 +490,7 @@ export function AttendanceScreen({
         onOpenFailed={() => setView("failed")}
       />
 
-      {view === "reader" && offline.counters.markedHere > 0 && <CounterTiles counters={offline.counters} />}
+      {view === "reader" && !isQuestion && offline.counters.markedHere > 0 && <CounterTiles counters={offline.counters} compact={popup !== null || pending !== null} />}
 
       {view === "search" ? (
         <SearchScreen search={searchStable} onPick={pick} onBack={() => setView("reader")} />

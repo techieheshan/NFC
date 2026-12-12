@@ -60,7 +60,7 @@ test("PAID: green tile, 'PAID · DEC', tier, class, last payment and last attend
 test("NOT PAID: orange tile, the months owed, a 56 px 'Take payment · <the server's amount>' button", () => {
   const out = view(marked(red), { facts: facts(fact({ status: "owes", owed: "Nov 2026, Dec 2026", amount: "2500.00" })) });
   assert.match(out, /border-orange-600 bg-orange-50/);
-  assert.match(out, /NOT PAID · DEC/);
+  assert.match(out, /NOT PAID · NOV–DEC/);
   assert.match(out, /Owes: Nov 2026, Dec 2026/);
   assert.match(out, /h-14 w-full[^>]*>[\s\S]*Take payment · 2,500\.00/);
   assert.match(out, /Undo attendance/);

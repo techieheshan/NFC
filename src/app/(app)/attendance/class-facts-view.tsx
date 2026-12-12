@@ -70,7 +70,9 @@ export function StatusBand({
   month,
   owed,
   state,
+  compact = false,
 }: {
+  compact?: boolean;
   status: PayStatus | null;
   month: string | null;
   owed?: string | null;
@@ -88,14 +90,22 @@ export function StatusBand({
   }
   const w = BAND_WORD[status];
   const tone = TONE[toneOfStatus(status)];
+  // A class that owes names the months it owes (NOV–DEC), not the current month: it may well be paid for this one.
+  const owedWords = status === "owes" && owed ? owed.split(", ").map((x) => x.slice(0, 3).toUpperCase()) : [];
+  const word =
+    owedWords.length > 0
+      ? owedWords[0] === owedWords[owedWords.length - 1]
+        ? owedWords[0]
+        : `${owedWords[0]}–${owedWords[owedWords.length - 1]}`
+      : month;
   return (
     <div role="status" className={`${tone.band} rounded-lg px-3 py-2`}>
       <p className="flex items-center gap-2 text-lg leading-tight font-extrabold tracking-wide">
         <w.icon className="size-6 shrink-0" aria-hidden />
         {w.word}
-        {status !== "free" && month ? ` · ${month}` : ""}
+        {status !== "free" && word ? ` · ${word}` : ""}
       </p>
-      {status === "owes" && owed && <p className="mt-0.5 text-xs font-medium">Owes: {owed}</p>}
+      {status === "owes" && owed && !compact && <p className="mt-0.5 text-xs font-medium">Owes: {owed}</p>}
     </div>
   );
 }
@@ -118,10 +128,10 @@ export function TierChip({ tier }: { tier: { code: string; label: string } | nul
 }
 
 /** "Last payment" and "Last attended" for one class, in words. */
-export function FactLines({ fact }: { fact: ClassFact }) {
+export function FactLines({ fact, compact = false }: { fact: ClassFact; compact?: boolean }) {
   const p = fact.lastPayment;
   return (
-    <div className="space-y-1 text-sm leading-snug">
+    <div className={`space-y-0.5 leading-snug ${compact ? "text-[13px]" : "text-sm"}`}>
       <p>
         <span className="font-semibold">Last payment: </span>
         {p ? (

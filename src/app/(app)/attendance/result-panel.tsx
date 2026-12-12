@@ -356,7 +356,7 @@ export function PanelView({
   const price = fact?.amount ?? null;
 
   return (
-    <div data-counter-popup className={`space-y-2.5 rounded-xl border-2 p-3 text-left print:hidden ${box}`}>
+    <div data-counter-popup className={`space-y-2 rounded-xl border-2 p-3 text-left print:hidden ${box}`}>
       <div className={`flex items-center justify-between gap-2 ${o.tone}`}>
         <p className="flex items-center gap-2 leading-tight font-semibold">
           <o.icon className="size-5 shrink-0" aria-hidden />
@@ -370,16 +370,16 @@ export function PanelView({
       <div className="flex items-start gap-3">
         <StudentFace photoUrl={student.photoUrl} name={student.name} cardNumber={student.cardNumber} size="counter" />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-start justify-between gap-1">
-            <p className="text-[22px] leading-tight font-bold break-words">{student.name}</p>
-            <Button asChild size="icon-sm" variant="ghost" className="-mt-1 -mr-1 shrink-0" title="Open student profile">
+          <p className="text-[22px] leading-tight font-bold break-words">{student.name}</p>
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-muted-foreground font-mono text-xs break-all">{student.cardNumber ?? "no card number"}</p>
+            <Button asChild size="icon-sm" variant="ghost" className="-my-1 -mr-1 shrink-0" title="Open student profile">
               <Link href={`/students/${student.id}`} target="_blank">
                 <Info className="size-4" aria-hidden />
                 <span className="sr-only">Open {student.name}&apos;s profile</span>
               </Link>
             </Button>
           </div>
-          <p className="text-muted-foreground font-mono text-xs break-all">{student.cardNumber ?? "no card number"}</p>
           {student.school && <p className="text-muted-foreground text-xs break-words">{student.school}</p>}
           <div className="pt-0.5">
             <TierChip tier={fact?.tier ?? null} />
@@ -399,7 +399,6 @@ export function PanelView({
       )}
 
       {fact && <FactLines fact={fact} />}
-      {offline && <p className="text-sm">Saved on this device; it syncs when the connection is back.</p>}
 
       <div className="space-y-2">
         {owes && canPay && (
