@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { AlertTriangle, ChevronRight, ClipboardList, Download } from "lucide-react";
 
+import { HeadCounts } from "@/components/attendance/head-counts";
 import { MonthStateBoxes } from "@/components/attendance/month-state";
 import { downloadReportPdf } from "@/components/reports/report-pdf";
 import { Badge } from "@/components/ui/badge";
@@ -115,13 +116,7 @@ export function AttendanceReportScreen({
                     <ChevronRight className="text-muted-foreground mt-1 size-5 shrink-0" aria-hidden />
                   </div>
 
-                  <p className="text-sm tabular-nums">
-                    Attended <span className="font-semibold">{c.attended}</span>
-                    <span className="text-muted-foreground"> · </span>
-                    Absent <span className="font-semibold">{c.absent}</span>
-                    <span className="text-muted-foreground"> · </span>
-                    Total <span className="font-semibold">{c.total}</span>
-                  </p>
+                  <HeadCounts inClass={c.total} attended={c.attended} didNotAttend={c.absent} states={c.states} />
 
                   <MonthStateBoxes counts={c.states} />
                 </Link>
