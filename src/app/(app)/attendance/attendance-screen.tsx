@@ -59,6 +59,7 @@ import {
   playSuccess,
   primeAudio,
 } from "./sounds";
+import { CounterTiles } from "./counter-tiles";
 import { NeedsALook } from "./needs-a-look";
 import { useOfflineAttendance } from "./use-offline-attendance";
 import { setVoiceEnabled, VOICE } from "@/lib/voice";
@@ -512,6 +513,8 @@ export function AttendanceScreen({
         onSync={() => void offline.flush()}
         onOpenFailed={() => setView("failed")}
       />
+
+      {view === "reader" && offline.counters.markedHere > 0 && <CounterTiles counters={offline.counters} />}
 
       {view === "search" ? (
         <SearchScreen search={searchStable} onPick={pick} onBack={() => setView("reader")} />
