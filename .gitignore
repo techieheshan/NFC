@@ -56,3 +56,6 @@ prisma/import/*-real*.csv
 
 # Local review screenshots (demo data); never committed.
 /review-shots/
+
+# Student ids from the legacy-admission data fix (see docs/RUNBOOK-legacy-admission.md). The repository is public: never commit these.
+/evidence/
