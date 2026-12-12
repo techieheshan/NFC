@@ -222,3 +222,28 @@ export async function unsentAfterTrying(
     return 0;
   }
 }
+
+/**
+ * What Sign out asks before it goes: how many marks are still on this device, with a hard guarantee that it ANSWERS.
+ * Sign out must always work, so nothing here may keep it from going: a stored-marks read that throws, a store that
+ * cannot even be opened, or one that never answers (a blocked IndexedDB upgrade) all read as 0 — "nothing to warn about, go".
+ * That is safe because nothing in this path ever deletes a mark: whatever is stored stays on the device either way.
+ */
+export async function unsentBeforeSignOut(
+  store: OutboxStore,
+  send: (items: QueuedMark[]) => Promise<SyncOutcome[]>,
+  today: string,
+  limitMs = 10_000,
+): Promise<number> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const gone = new Promise<number>((resolve) => {
+      timer = setTimeout(() => resolve(0), limitMs);
+    });
+    return await Promise.race([unsentAfterTrying(store, send, today), gone]);
+  } catch {
+    return 0;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { colomboNow } from "@/lib/colombo-time";
 import { idbOutboxStore } from "@/lib/offline-store";
-import { unsentAfterTrying } from "@/lib/outbox-logic";
+import { unsentBeforeSignOut } from "@/lib/outbox-logic";
 
 /**
  * Sign out, with a warning when marks have not been sent yet (build batch 2b).
@@ -37,7 +37,8 @@ export function SignOutGuard({ action, children }: { action: () => Promise<void>
           if (confirmed.current) return; // this is the deliberate second tap: let the action run
           e.preventDefault();
           start(async () => {
-            const count = await unsentAfterTrying(idbOutboxStore, syncMarks, colomboNow().date);
+            // Never lets the check itself stop the sign-out: an unreadable store or a hang reads as 0 and signs out normally.
+            const count = await unsentBeforeSignOut(idbOutboxStore, syncMarks, colomboNow().date);
             if (count > 0) setUnsent(count);
             else submit();
           });

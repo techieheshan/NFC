@@ -18,7 +18,7 @@ export function SignOutButton() {
         await signOut({ redirectTo: "/login" });
       }}
     >
-      <Button type="submit" variant="ghost" size="sm" className="gap-2">
+      <Button type="submit" variant="ghost" size="sm" className="min-h-11 min-w-11 gap-2">
         <LogOut className="size-4" aria-hidden />
         <span className="hidden sm:inline">Sign out</span>
         <span className="sr-only sm:hidden">Sign out</span>

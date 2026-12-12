@@ -67,22 +67,22 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     <div className="mx-auto max-w-3xl space-y-6">
       {/* The other reports live under /reports/*; this is the way in. */}
       <nav className="flex flex-wrap gap-2">
-        <Button asChild variant="secondary" size="sm"><Link href="/reports">Student list</Link></Button>
-        <Button asChild variant="outline" size="sm"><Link href="/reports/class-schedule">Class schedule</Link></Button>
-        <Button asChild variant="outline" size="sm"><Link href="/reports/timetable">Timetable</Link></Button>
+        <Button asChild variant="secondary" className="h-12 px-4 text-base"><Link href="/reports">Student list</Link></Button>
+        <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/class-schedule">Class schedule</Link></Button>
+        <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/timetable">Timetable</Link></Button>
         {!isTeacher && (
           <>
-            <Button asChild variant="outline" size="sm"><Link href="/reports/not-paid">Not paid</Link></Button>
-            <Button asChild variant="outline" size="sm"><Link href="/reports/monthly-income">Month-end</Link></Button>
+            <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/not-paid">Not paid</Link></Button>
+            <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/monthly-income">Month-end</Link></Button>
           </>
         )}
         {/* The review of what staff recorded as Half or No charge: the admin's, so only the admin sees the way in. */}
         {user.role === "ADMIN" && (
-          <Button asChild variant="outline" size="sm"><Link href="/reports/half-no-charge">Half &amp; No charge</Link></Button>
+          <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/half-no-charge">Half &amp; No charge</Link></Button>
         )}
         {/* Every payment day by day, with receipt numbers: money detail, so the admin's alone, like the button above. */}
         {user.role === "ADMIN" && (
-          <Button asChild variant="outline" size="sm"><Link href="/reports/payment-details">Payment details</Link></Button>
+          <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/payment-details">Payment details</Link></Button>
         )}
       </nav>
 

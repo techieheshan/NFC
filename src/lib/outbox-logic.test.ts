@@ -16,6 +16,7 @@ import {
   sendAgain,
   syncMessage,
   unsentAfterTrying,
+  unsentBeforeSignOut,
   type DaySent,
   type OutboxStore,
 } from "./outbox-logic";
@@ -428,5 +429,37 @@ describe("the 30-second retry (fake timers)", () => {
     up = true;
     assert.equal((await flushOutbox(store, send, TODAY)).written, 1);
     assert.equal((await store.readAll()).length, 0);
+  });
+});
+
+describe("Sign out always works: unsentBeforeSignOut (release candidate)", () => {
+  test("marks still on the device are counted, offline or online, and nothing is deleted", async () => {
+    const { store } = memoryStore();
+    await store.add(mark({ clientRef: "a" }));
+    assert.equal(await unsentBeforeSignOut(store, async () => { throw new Error("offline"); }, TODAY), 1);
+    assert.equal(await unsentBeforeSignOut(store, async (items) => items.map(ok), TODAY), 0);
+  });
+  test("a stored-marks read that throws reads as 0: the normal sign out goes ahead", async () => {
+    const { store } = memoryStore();
+    const broken: typeof store = { ...store, readAll: async () => { throw new Error("IndexedDB unreadable"); } };
+    assert.equal(await unsentBeforeSignOut(broken, async () => [], TODAY), 0);
+  });
+  test("a store that cannot even be opened (it throws at once, not inside a promise) reads as 0", async () => {
+    const { store } = memoryStore();
+    const dead: typeof store = { ...store, readAll: () => { throw new Error("no indexedDB"); } };
+    assert.equal(await unsentBeforeSignOut(dead, async () => [], TODAY), 0);
+  });
+  test("a store that never answers does not hold sign out: after the limit it reads as 0", async () => {
+    const { store } = memoryStore();
+    const hung: typeof store = { ...store, readAll: () => new Promise(() => {}) };
+    const t0 = Date.now();
+    assert.equal(await unsentBeforeSignOut(hung, async () => [], TODAY, 30), 0);
+    assert.ok(Date.now() - t0 < 1000);
+  });
+  test("a server that never answers does not hold sign out either, and the mark stays stored", async () => {
+    const { store } = memoryStore();
+    await store.add(mark({ clientRef: "a" }));
+    assert.equal(await unsentBeforeSignOut(store, () => new Promise(() => {}), TODAY, 30), 0);
+    assert.equal((await store.readAll()).length, 1);
   });
 });

@@ -373,7 +373,7 @@ export function PanelView({
           <p className="text-[22px] leading-tight font-bold break-words">{student.name}</p>
           <div className="flex items-center justify-between gap-1">
             <p className="text-muted-foreground font-mono text-xs break-all">{student.cardNumber ?? "no card number"}</p>
-            <Button asChild size="icon-sm" variant="ghost" className="-my-1 -mr-1 shrink-0" title="Open student profile">
+            <Button asChild size="icon" variant="ghost" className="-my-2 -mr-2 size-11 shrink-0" title="Open student profile">
               <Link href={`/students/${student.id}`} target="_blank">
                 <Info className="size-4" aria-hidden />
                 <span className="sr-only">Open {student.name}&apos;s profile</span>

@@ -1,6 +1,7 @@
 "use server";
 
 import { requireOperationalAccess } from "@/lib/authz";
+import { FIND_PDF_HEAD, findExportRows } from "@/lib/find-export";
 import { countStudents, parseFindParams } from "@/lib/find-students";
 import { findStudentByIdentifier, type StudentBrief } from "@/lib/students";
 
@@ -28,4 +29,15 @@ export async function countFindStudents(input: { q?: string; school?: string; ye
   await requireOperationalAccess();
   const p = parseFindParams({ q: input.q, school: input.school, year: input.year, course: input.course, status: input.status });
   return countStudents({ q: p.q, school: p.school, gradeId: p.gradeId, courseId: p.courseId, status: p.status });
+}
+
+/**
+ * Search v2: the rows of the "Download PDF" for the CURRENT results (the old student-search export, restored). Read-only and guarded
+ * like the others; the input goes through the same validation as the address, so junk is dropped, never an error.
+ */
+export async function exportFindStudents(input: { q?: string; school?: string; year?: string; course?: string; status?: string }): Promise<{ head: string[]; rows: string[][]; total: number; capped: boolean }> {
+  await requireOperationalAccess();
+  const p = parseFindParams({ q: input.q, school: input.school, year: input.year, course: input.course, status: input.status });
+  const { rows, total, capped } = await findExportRows({ q: p.q, school: p.school, gradeId: p.gradeId, courseId: p.courseId, status: p.status });
+  return { head: FIND_PDF_HEAD, rows, total, capped };
 }

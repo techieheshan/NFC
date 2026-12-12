@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { FindFilters, FindResult, MonthStatus } from "@/lib/find-students";
 
 import { FilterSheet, type FilterOptions } from "./find-filters";
+import { FindPdfButton } from "./find-pdf-button";
 import { clearFilters, findHref, PAYMENTS_TAB, SEARCH_START, withoutParam, type FindParams } from "./links";
 
 /**
@@ -117,10 +118,13 @@ export function FindView({
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-muted-foreground text-sm">
-            {result.total} {result.total === 1 ? "student" : "students"}
-            {result.total > result.hits.length ? `, showing the first ${result.hits.length}` : ""} · status for {monthLabel}
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-muted-foreground min-w-0 text-sm">
+              {result.total} {result.total === 1 ? "student" : "students"}
+              {result.total > result.hits.length ? `, showing the first ${result.hits.length}` : ""} · status for {monthLabel}
+            </p>
+            <FindPdfButton params={params} summary={[params.q ? `Name or number: ${params.q}` : null, ...chips.map((c) => c.label)].filter(Boolean).join(" · ") || "All students"} />
+          </div>
           {exact.length > 0 && <Rows hits={exact} />}
           {close.length > 0 && (
             <section className="space-y-2">
