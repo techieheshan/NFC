@@ -131,6 +131,34 @@ describe("last 10 receipts and receipt search against a real database", { skip: 
     assert.equal(x1.cancelled, null);
   });
 
+  test("fixes job 1: the day list is exactly what loadTransaction (and so the Receipts page and a reprint) gives, deep equal apart from the tile lines — cancelled receipts, Half and No-charge months included", async () => {
+    const s = await student("Day Kid", "DAY-0001", { courses: [courseA, courseB] });
+    const t = await student("Day Kid Two", "DAY-0002");
+    await checkout(s.id, { admission: true, smartCard: true, months: [A(NOV), B(NOV)] });
+    await checkout(t.id, { months: [A(OCT, "HALF"), A(SEP, "NO_CHARGE")] });
+    const cancelMe = await checkout(s.id, { months: [A(OCT)] });
+    const f = new FormData();
+    f.set("key", `ref:${(await db.payment.findFirstOrThrow({ where: { studentId: s.id, billingMonth: 10 } })).transactionRef}`);
+    f.set("reason", "wrong card");
+    setSession("ADMIN", w.admin.id);
+    assert.deepEqual(await rec.cancelTransaction({ ok: false }, f), { ok: true });
+    await db.payment.create({ data: { kind: "CLASS", studentId: t.id, courseId: courseA.id, billingYear: 2026, billingMonth: 6, amount: "50.00", takenById: w.admin.id, paidAt: new Date(BASE + 90 * 60_000), transactionRef: null } });
+
+    const day = await lookup.receiptsForDay("2026-11-10");
+    assert.equal(day.next, null);
+    assert.equal(day.receipts.length, 4);
+    for (const tile of day.receipts) {
+      const { tiles, ...summary } = tile;
+      assert.deepEqual(summary, await receipts.loadTransaction(tile.key), tile.key);
+      assert.equal(tiles.length, summary.lines.length, "one tile line per receipt line");
+    }
+    assert.ok(day.receipts.some((x) => x.reference === cancelMe.reference && x.cancelled), "the cancelled receipt is in the day, with its cancelled mark");
+    // the same receipts the search finds
+    const found = await lookup.searchReceiptTiles("DAY-0001");
+    assert.deepEqual(found.receipts.map((x) => x.key), day.receipts.filter((x) => x.student.cardNumber === "DAY-0001").map((x) => x.key));
+    assert.deepEqual(day.receipts.map((x) => x.tiles.map((l) => l.mode)).flat().filter(Boolean).sort(), ["HALF", "NO_CHARGE"]);
+  });
+
   test("the list is exactly what the existing Receipts page shows for the same receipts (same numbers, totals, lines — deep equal)", async () => {
     const s = await student("Parity Kid", "PAR-0001");
     await checkout(s.id, { admission: true, months: [A(NOV)] });
