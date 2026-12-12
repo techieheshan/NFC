@@ -5,14 +5,25 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { candidateKey, matchCandidates, type ArrearsBadge } from "@/lib/attendance-match";
 import { colomboNow } from "@/lib/colombo-time";
 import {
-  dropFromOutbox,
-  queueMark,
+  idbOutboxStore,
   readOutbox,
   readWorkingSet,
   saveWorkingSet,
   type CachedWorkingSet,
   type OutboxItem,
 } from "@/lib/offline-store";
+import {
+  addSent,
+  failedOf,
+  flushOutbox,
+  pendingOf,
+  readCounters,
+  removeFailed,
+  saveMarkOrExplain,
+  sendAgain,
+  syncMessage,
+  type Counters,
+} from "@/lib/outbox-logic";
 
 import type {
   Method,
@@ -84,8 +95,11 @@ export function useOfflineAttendance(deps: {
   const flushing = useRef(false);
   const [lastSyncMessage, setLastSyncMessage] = useState<string | null>(null);
 
+  const [counters, setCounters] = useState<Counters>({ markedHere: 0, sent: 0, waiting: 0, needsLook: 0 });
+
   const refreshOutbox = useCallback(async () => {
     setOutbox(await readOutbox());
+    setCounters(await readCounters(idbOutboxStore, colomboNow().date));
   }, []);
 
   /** Pull a fresh working set. Only ever called when the server is reachable. */
@@ -102,46 +116,21 @@ export function useOfflineAttendance(deps: {
   }, [loadWorkingSet]);
 
   /**
-   * Flush the outbox. An item is dropped ONLY when the server says it settled,
-   * so a half-finished flush simply retries — and because every item carries
-   * its clientRef, retrying cannot write a second row.
+   * Flush the outbox. An item is dropped ONLY when the server says it settled (written, or already on record).
+   * A mark the server REFUSES is kept and flagged for a person (`failed`), and a server that cannot be reached
+   * changes nothing — the next attempt sends the same items, and `clientRef` makes a repeat harmless. The rules
+   * live in `outbox-logic.ts`, where they are tested without a browser.
    */
   const flush = useCallback(async () => {
     if (flushing.current) return;
-    const items = await readOutbox();
-    if (items.length === 0) return;
+    if (pendingOf(await readOutbox()).length === 0) return;
 
     flushing.current = true;
     setSyncing(true);
     try {
-      const outcomes = await syncMarks(
-        items.map((i) => ({
-          clientRef: i.clientRef,
-          studentId: i.studentId,
-          courseId: i.courseId,
-          additionalClassId: i.additionalClassId,
-          method: i.method,
-          date: i.date,
-        })),
-      );
-
-      await dropFromOutbox(outcomes.filter((o) => o.settled).map((o) => o.clientRef));
-
-      setReachable(true);
-      const written = outcomes.filter((o) => o.status === "written").length;
-      const duplicate = outcomes.filter((o) => o.status === "duplicate").length;
-      const rejected = outcomes.filter((o) => o.status === "rejected").length;
-      setLastSyncMessage(
-        `Synced ${written} mark${written === 1 ? "" : "s"}` +
-          (duplicate > 0 ? `, ${duplicate} already on record` : "") +
-          (rejected > 0 ? `, ${rejected} rejected` : "") +
-          ".",
-      );
-    } catch {
-      // Still offline, or the flush was cut off. Nothing was dropped, so the
-      // next attempt sends the same items again.
-      setReachable(false);
-      setLastSyncMessage("Couldn't reach the server — marks are still queued.");
+      const r = await flushOutbox(idbOutboxStore, syncMarks, colomboNow().date);
+      setReachable(!r.unreachable);
+      setLastSyncMessage(syncMessage(r));
     } finally {
       flushing.current = false;
       setSyncing(false);
@@ -203,7 +192,7 @@ export function useOfflineAttendance(deps: {
       at: string,
       arrears: ArrearsBadge,
     ): Promise<ScanResult> => {
-      await queueMark({
+      const saved = await saveMarkOrExplain(idbOutboxStore, {
         clientRef,
         studentId: student.id,
         studentName: student.name,
@@ -215,6 +204,9 @@ export function useOfflineAttendance(deps: {
         at,
         queuedAt: Date.now(),
       });
+      // `queueMark` fails soft (private mode, a locked-down browser, a full disk). A mark that was NOT written to
+      // this device must never be reported as "queued": say so, so the student is marked another way.
+      if (!saved.saved) return { status: "offline-blocked", message: saved.message };
       await refreshOutbox();
       return {
         status: "queued",
@@ -348,6 +340,11 @@ export function useOfflineAttendance(deps: {
     cache,
     stale,
     queued: outbox.length,
+    /** Waiting to go (not refused). */
+    pending: pendingOf(outbox).length,
+    /** Refused by the server and kept for a person: shown under "Needs a look". */
+    failedItems: failedOf(outbox),
+    counters,
     syncing,
     lastSyncMessage,
     resolveOffline,
@@ -355,5 +352,21 @@ export function useOfflineAttendance(deps: {
     queueOffline,
     flush,
     refreshCache,
+    /** A person pressed "Send again" on refused marks: they join the queue and go out now. */
+    sendFailedAgain: async (clientRefs: string[]) => {
+      await sendAgain(idbOutboxStore, clientRefs);
+      await refreshOutbox();
+      await flush();
+    },
+    /** A person confirmed "Remove" on refused marks. Nothing else ever deletes a mark. */
+    removeFailedMarks: async (clientRefs: string[]) => {
+      await removeFailed(idbOutboxStore, clientRefs);
+      await refreshOutbox();
+    },
+    /** The server confirmed a mark taken online (+1), or one was undone from the result panel (-1). */
+    noteSent: async (n: number) => {
+      await addSent(idbOutboxStore, colomboNow().date, n);
+      await refreshOutbox();
+    },
   };
 }

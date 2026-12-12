@@ -59,6 +59,7 @@ import {
   playSuccess,
   primeAudio,
 } from "./sounds";
+import { NeedsALook } from "./needs-a-look";
 import { useOfflineAttendance } from "./use-offline-attendance";
 import { setVoiceEnabled, VOICE } from "@/lib/voice";
 
@@ -147,7 +148,7 @@ export function AttendanceScreen({
   voiceEnabled,
 }: Props) {
   const [popup, setPopup] = useState<StreamCard | null>(null);
-  const [view, setView] = useState<"reader" | "search">("reader");
+  const [view, setView] = useState<"reader" | "search" | "failed">("reader");
   const [qrOpen, setQrOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   /**
@@ -239,6 +240,7 @@ export function AttendanceScreen({
         setPending({ id: crypto.randomUUID(), who: tap.who ?? null });
         const result = await process(tap);
         setPending(null);
+        if (result.status === "marked") void offline.noteSent(1);
         push(result);
       }
       // A question just opened: anything still queued behind it is dropped, not
@@ -249,7 +251,7 @@ export function AttendanceScreen({
       setPending(null);
       setBusy(false);
     }
-  }, [process, push]);
+  }, [process, push, offline]);
 
   /**
    * Every entry point lands here.
@@ -344,7 +346,7 @@ export function AttendanceScreen({
     if (lastView.current === view) return;
     lastView.current = view;
     if (nfc.support !== "supported") return;
-    if (view === "search") stopRef.current();
+    if (view === "search" || view === "failed") stopRef.current();
     else void rearm();
   }, [view, nfc.support, rearm]);
 
@@ -403,6 +405,7 @@ export function AttendanceScreen({
             clientRef,
           });
           offline.setReachable(true);
+          if (result.status === "marked") void offline.noteSent(1);
         } catch {
           offline.setReachable(false);
           result = await offline.queueOffline(
@@ -436,13 +439,14 @@ export function AttendanceScreen({
       setUndoing(true);
       void undoMark(attendanceId)
         .then((r) => {
+          if (r.ok) void offline.noteSent(-1);
           setPopup(null);
           setNotice(r.ok ? "Mark removed." : (r.error ?? "Couldn't undo that."));
         })
         .catch(() => setNotice("Couldn't undo that — check the connection."))
         .finally(() => setUndoing(false));
     },
-    [undoMark],
+    [undoMark, offline],
   );
 
   /** Search falls back to the cached roster when the server can't answer. */
@@ -501,14 +505,25 @@ export function AttendanceScreen({
         online={offline.connected}
         stale={offline.stale}
         cacheDate={offline.cache?.date ?? null}
-        queued={offline.queued}
+        queued={offline.pending}
+        failed={offline.failedItems.length}
         syncing={offline.syncing}
         message={offline.lastSyncMessage}
         onSync={() => void offline.flush()}
+        onOpenFailed={() => setView("failed")}
       />
 
       {view === "search" ? (
         <SearchScreen search={searchStable} onPick={pick} onBack={() => setView("reader")} />
+      ) : view === "failed" ? (
+        <NeedsALook
+          items={offline.failedItems}
+          today={colomboNow().date}
+          busy={offline.syncing}
+          onBack={() => setView("reader")}
+          onSendAgain={(refs) => void offline.sendFailedAgain(refs)}
+          onRemove={(refs) => void offline.removeFailedMarks(refs)}
+        />
       ) : (
         <>
           {/*
@@ -798,12 +813,16 @@ function ManualEntry({ onSubmit }: { onSubmit: (value: string) => void }) {
 
 /** Connection and sync state — it changes what a mark MEANS, so it stays visible. */
 function ConnectionBar({
-  online, stale, cacheDate, queued, syncing, message, onSync,
+  online, stale, cacheDate, queued, failed, syncing, message, onSync, onOpenFailed,
 }: {
   online: boolean; stale: boolean; cacheDate: string | null;
-  queued: number; syncing: boolean; message: string | null; onSync: () => void;
+  /** Waiting to go (not refused). */
+  queued: number;
+  /** Refused by the server and kept: listed under "Needs a look". */
+  failed: number;
+  syncing: boolean; message: string | null; onSync: () => void; onOpenFailed: () => void;
 }) {
-  if (online && queued === 0 && !stale && !message) return null;
+  if (online && queued === 0 && failed === 0 && !stale && !message) return null;
 
   return (
     <div className="space-y-2 print:hidden">
@@ -832,6 +851,18 @@ function ConnectionBar({
           </span>
           <Button size="sm" variant="outline" onClick={onSync} disabled={syncing || !online}>
             {syncing ? (<><RefreshCw className="size-3.5 animate-spin" aria-hidden />Syncing…</>) : "Sync now"}
+          </Button>
+        </div>
+      )}
+
+      {failed > 0 && (
+        <div role="alert" className="border-destructive bg-destructive-soft text-destructive flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            {failed} mark{failed === 1 ? "" : "s"} need{failed === 1 ? "s" : ""} a look
+          </span>
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onOpenFailed}>
+            Open
           </Button>
         </div>
       )}
