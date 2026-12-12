@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, UserRound, X } from "lucide-react";
 
-import { HeadCounts } from "@/components/attendance/head-counts";
 import { MonthStateBoxes, MonthStateChip } from "@/components/attendance/month-state";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
@@ -63,11 +62,21 @@ export default async function ClassAttendancePage({
         </Button>
       </div>
 
-      <HeadCounts inClass={report.students.length} attended={report.present} didNotAttend={report.absent} states={report.counts} />
+      <div className="flex flex-wrap gap-2">
+        <span className="rounded-lg border px-3 py-2 text-sm">
+          Present <span className="font-semibold tabular-nums">{report.present}</span>
+        </span>
+        <span className="rounded-lg border px-3 py-2 text-sm">
+          Absent <span className="font-semibold tabular-nums">{report.absent}</span>
+        </span>
+        <span className="text-muted-foreground rounded-lg border px-3 py-2 text-sm">
+          Enrolled <span className="tabular-nums">{report.students.length}</span>
+        </span>
+      </div>
 
       <div className="space-y-1.5">
         <MonthStateBoxes counts={report.counts} />
-        <p className="text-muted-foreground text-xs">Payments: {report.monthLabel}. The large Not paid counts Not paid and Overdue together.</p>
+        <p className="text-muted-foreground text-xs">Payments: {report.monthLabel}.</p>
       </div>
 
       {report.students.length === 0 ? (
