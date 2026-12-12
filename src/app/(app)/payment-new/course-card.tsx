@@ -85,6 +85,26 @@ function Switch({ on, selected, onToggle }: { on: boolean; selected: boolean; on
   );
 }
 
+/**
+ * The "combo, if confirmed" box (round 4, B1): the combo price, shown big while the combo is still a
+ * QUESTION, so staff can see it before the fraud check is answered.
+ *
+ * DISPLAY ONLY (AGENTS rule 16). The value is a string the server built (`comboMonthly`, the same one the
+ * small "Combo … if confirmed" line prints); nothing is computed here, and the two strings are compared
+ * for plain equality. It never enters the Total, the basket or the receipt, and it is gone as soon as the
+ * combo is confirmed or switched off. A Half month shows the server's half-of-combo, not the full combo.
+ */
+export function comboBoxPrice(
+  course: Pick<CourseCardData, "monthly" | "comboMonthly" | "halfComboMonthly">,
+  asking: boolean,
+  single: PaymentMode | null,
+): string | null {
+  if (!asking || single === "NO_CHARGE") return null;
+  if (!course.comboMonthly || course.comboMonthly === course.monthly) return null;
+  const shown = single === "HALF" ? course.halfComboMonthly : course.comboMonthly;
+  return shown ? shortMoney(shown) : null;
+}
+
 export function CourseCard({
   course,
   picked,
@@ -224,6 +244,8 @@ export function CourseCard({
             ? "First month, not checked"
             : `Combo ${shortMoney(course.comboMonthly)} if confirmed`;
 
+  const comboBox = comboBoxPrice(course, asking, single);
+
   const modeWord = single === "HALF" ? "Half month" : single === "NO_CHARGE" ? "No charge" : null;
 
   const summary = [
@@ -239,6 +261,7 @@ export function CourseCard({
           : `price ${shortMoney(course.monthly)}`,
     first ? `${monthLine}${anyOwed ? ", owed" : ""}` : "",
     asking ? "combo check needed" : "",
+    comboBox ? `combo ${comboBox} if confirmed` : "",
     selected ? "selected" : "not selected",
   ]
     .filter(Boolean)
@@ -283,6 +306,16 @@ export function CourseCard({
             </>
           )}
         </div>
+
+        {comboBox && (
+          <div
+            data-testid="combo-box"
+            className="flex items-baseline justify-between gap-2 rounded-xl border border-[#D8D2E6] bg-white px-3 py-1.5 text-[#1A1530]"
+          >
+            <span className="text-xs text-[#5B5670]">combo, if confirmed</span>
+            <span className="text-[24px] leading-none font-bold tabular-nums">{comboBox}</span>
+          </div>
+        )}
 
         {/* Board 8: the combo, a switch. The state is the server's; the switch is staff's. */}
         {combo && (
