@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
 import { resolveDay, resolveRange } from "@/lib/daily-summary-dates";
 import {
-  cancelledReceipts, collectedByStaff, dayByDay,
+  cancelledReceipts, collectedByStaff, collectionBreakdownFor, dayByDay,
   type CancelledSummary, type DayFigures, type StaffCollected,
 } from "@/lib/daily-summary-extras";
 import { otherInByDay, otherInFor } from "@/lib/daily-summary-other-in";
@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { displayName } from "@/lib/display-name";
 import { otherInSnap, type OtherInSnap } from "@/lib/other-in-snap";
 import { centsToDecimalString } from "@/lib/saved-day/money";
+import type { CourseBreakdown } from "@/lib/collection-breakdown";
 import { dailySummary, type DailySummary } from "@/lib/reports";
 
 import { splitSigners, type Signer } from "./signer-lists";
@@ -34,6 +35,8 @@ export type DayBundle = {
   report: DailySummary;
   cancelled: CancelledSummary;
   staff: StaffCollected[];
+  /** Who paid what, per course and month (display only). */
+  breakdown: CourseBreakdown[];
   /** Other income of the day. ABSENT on a day with none, so such a day is exactly what it was. */
   otherIn?: OtherInSnap;
   signers: { prepared: Signer[]; checked: Signer[] };
@@ -49,6 +52,7 @@ export type RangeBundle = {
   clamped: boolean;
   report: DailySummary;
   cancelled: CancelledSummary;
+  breakdown: CourseBreakdown[];
   byDay: { days: DayFigures[]; total: DayFigures };
   /** Other income of the range, ABSENT when there is none. Cash and bank per day only appear then. */
   otherIn?: OtherInSnap;
@@ -77,25 +81,27 @@ export async function loadDayBundle(rawDate: unknown): Promise<DayBundle> {
   await requireRole([...OPERATIONAL]);
   const today = colomboNow().date;
   const date = resolveDay(rawDate, today);
-  const [report, cancelled, staff, other, signers, generatedBy] = await Promise.all([
+  const [report, cancelled, staff, breakdown, other, signers, generatedBy] = await Promise.all([
     dailySummary(date, date),
     cancelledReceipts(date, date),
     collectedByStaff(date, date),
+    collectionBreakdownFor(date, date),
     otherInFor(date, date),
     activeSigners(),
     signedInName(),
   ]);
   const otherIn = otherInSnap(other);
-  return { date, today, report, cancelled, staff, ...(otherIn ? { otherIn } : {}), signers, generatedBy };
+  return { date, today, report, cancelled, staff, breakdown, ...(otherIn ? { otherIn } : {}), signers, generatedBy };
 }
 
 export async function loadRangeBundle(rawFrom: unknown, rawTo: unknown): Promise<RangeBundle> {
   await requireRole([...OPERATIONAL]);
   const today = colomboNow().date;
   const { from, to, clamped } = resolveRange(rawFrom, rawTo, today);
-  const [report, cancelled, byDay, other, generatedBy] = await Promise.all([
+  const [report, cancelled, breakdown, byDay, other, generatedBy] = await Promise.all([
     dailySummary(from, to),
     cancelledReceipts(from, to),
+    collectionBreakdownFor(from, to),
     dayByDay(from, to),
     otherInFor(from, to),
     signedInName(),
@@ -104,5 +110,5 @@ export async function loadRangeBundle(rawFrom: unknown, rawTo: unknown): Promise
   const otherByDay = otherIn
     ? Object.fromEntries([...otherInByDay(other)].map(([d, v]) => [d, { cash: centsToDecimalString(v.cash), bank: centsToDecimalString(v.bank) }]))
     : undefined;
-  return { from, to, today, clamped, report, cancelled, byDay, ...(otherIn ? { otherIn, otherByDay } : {}), generatedBy };
+  return { from, to, today, clamped, report, cancelled, breakdown, byDay, ...(otherIn ? { otherIn, otherByDay } : {}), generatedBy };
 }

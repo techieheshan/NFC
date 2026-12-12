@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
+import { CollectionBreakdownList } from "@/components/collection-breakdown-list";
 import type { BankLine } from "@/lib/cash-flow";
 import { decimalToCents, formatCents, formatMoney } from "@/lib/cents";
+import type { CourseBreakdown } from "@/lib/collection-breakdown";
 import { to12Hour } from "@/lib/colombo-time";
 import type { CancelledSummary, StaffCollected } from "@/lib/daily-summary-extras";
 import type { OtherInSnap } from "@/lib/other-in-snap";
@@ -214,7 +216,7 @@ export function MoneyFlow({
 }
 
 /** "By course", "Admission and smart card replacement", "Collected by staff". */
-export function DetailSections({ report, staff }: { report: DailySummary; staff: readonly StaffCollected[] }) {
+export function DetailSections({ report, staff, breakdown }: { report: DailySummary; staff: readonly StaffCollected[]; breakdown?: readonly CourseBreakdown[] }) {
   const withPayments = report.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);
   const noPayments = report.courses.filter((c) => !withPayments.includes(c));
   return (
@@ -222,16 +224,19 @@ export function DetailSections({ report, staff }: { report: DailySummary; staff:
       <Expander label="By course" row>
         <ul className="space-y-3 pt-1">
           {withPayments.map((c) => (
-            <li key={c.courseId} className="flex items-start justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block break-words text-sm font-medium">{c.course}</span>
-                <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
-                <span className="text-muted-foreground block text-xs">
-                  {c.paidFull + c.paidHalf + c.paidQuarter} paid · Full {c.paidFull}
-                  {c.paidHalf > 0 ? ` · Half ${c.paidHalf}` : ""} · 25% {c.paidQuarter} · {c.free} free
+            <li key={c.courseId}>
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block break-words text-sm font-medium">{c.course}</span>
+                  <span className="text-muted-foreground block break-words text-xs">{c.teacher}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {c.paidFull + c.paidHalf + c.paidQuarter} paid · Full {c.paidFull}
+                    {c.paidHalf > 0 ? ` · Half ${c.paidHalf}` : ""} · 25% {c.paidQuarter} · {c.free} free
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(c.amount)}</span>
+                <span className="shrink-0 text-sm font-medium tabular-nums">{formatMoney(c.amount)}</span>
+              </div>
+              <CourseBreakdownBlock breakdown={breakdown} courseId={c.courseId} />
             </li>
           ))}
           {withPayments.length === 0 && <li className="text-muted-foreground text-sm">No course took a payment.</li>}
@@ -251,5 +256,23 @@ export function DetailSections({ report, staff }: { report: DailySummary; staff:
         {staff.length > 0 && <Detail strong label={`Total · ${staff.reduce((s, r) => s + r.receipts, 0)} receipts`} value={formatMoney(report.totalCollected)} />}
       </Expander>
     </section>
+  );
+}
+
+/**
+ * One course's "who paid what" under its row: one block per billing month, each line `Tier ×count @ unit = total`.
+ * Nothing when there is none (a saved day carries no breakdown; a course with only No-charge months has no lines).
+ */
+export function CourseBreakdownBlock({ breakdown, courseId }: { breakdown?: readonly CourseBreakdown[]; courseId: number }) {
+  const mine = (breakdown ?? []).filter((b) => b.courseId === courseId);
+  if (mine.length === 0) return null;
+  return (
+    <CollectionBreakdownList
+      breakdown={mine}
+      showCourse={false}
+      className="mt-2 border-l-2 pl-3"
+      headingClass="text-xs font-medium"
+      lineClass="text-muted-foreground text-xs"
+    />
   );
 }

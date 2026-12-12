@@ -12,6 +12,7 @@ import type { CancelledSummary, StaffCollected } from "@/lib/daily-summary-extra
 import { otherBankCents, otherCashCents, type OtherInSnap } from "@/lib/other-in-snap";
 import type { Hint } from "@/lib/saved-day/hint";
 import { hintLabel, NOT_SAVED_CHIP, RELOAD_BUTTON, UNREADABLE_BLOCK, UNREADABLE_DAY, UPDATING_SCREEN } from "@/lib/saved-day/texts";
+import type { CourseBreakdown } from "@/lib/collection-breakdown";
 import type { DailySummary } from "@/lib/reports";
 
 import { BankSheet } from "./bank-sheet";
@@ -34,7 +35,7 @@ import { typedQuery } from "./typed-state";
  * Checked by selects any more: Done by is chosen in the Save sheet and the admin check is its own step on the saved day.
  */
 export function DayScreen({
-  date, today, dateText, report, cancelled, staff, otherIn, doners, initial, notices, hint, unreadable,
+  date, today, dateText, report, cancelled, staff, breakdown, otherIn, doners, initial, notices, hint, unreadable,
 }: {
   date: string;
   today: string;
@@ -43,6 +44,7 @@ export function DayScreen({
   report: DailySummary;
   cancelled: CancelledSummary;
   staff: StaffCollected[];
+  breakdown?: CourseBreakdown[];
   /** Other income of the day; ABSENT on a day with none. */
   otherIn?: OtherInSnap;
   /** Active ADMIN and STAFF accounts: the Done by choices. */
@@ -179,7 +181,7 @@ export function DayScreen({
       {bank.length >= MAX_BANK_LINES && <p className="text-muted-foreground text-center text-xs">The list holds up to {MAX_BANK_LINES} bank lines.</p>}
 
       <ReconcileNotice text={unreconciled} />
-      <DetailSections report={report} staff={staff} />
+      <DetailSections report={report} staff={staff} breakdown={breakdown} />
 
       {/* sticky bottom bar: Save day, then Print and Download PDF (a draft) */}
       <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:left-64">
