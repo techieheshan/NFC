@@ -68,8 +68,8 @@ export function TimetableScreen({
                       <ul className="space-y-1.5">
                         {list.map((c) => (
                           <li key={c.key}>
-                            <span className="block tabular-nums">{c.startTime}–{c.endTime}</span>
-                            <span className="block">{c.course}</span>
+                            <span className="block font-extrabold tabular-nums">{c.startTime}–{c.endTime}</span>
+                            <span className="block font-bold">{c.course}</span>
                             <span className="text-muted-foreground block text-xs">
                               {c.teacher}
                               {c.overridden && " · moved here for the day"}

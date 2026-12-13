@@ -39,13 +39,16 @@ export function ScheduleScreen({ report, pdf }: { report: ScheduleReport; pdf: R
             ) : (
               <ul className="space-y-2 p-2">
                 {d.entries.map((e) => (
-                  <li key={e.id} data-row className="rounded-xl px-3 py-2" style={{ backgroundColor: col.tint, color: col.ink }}>
-                    <p data-f="time" className="text-base font-bold tabular-nums">
+                  /* What the eye needs, in order: 1 the time (solid box), 2 the class (big black on white), 3 the rest (small). */
+                  <li key={e.id} data-row className="rounded-xl p-2" style={{ backgroundColor: col.tint, color: col.ink }}>
+                    <p data-f="time" className="inline-block rounded-lg px-2.5 py-1 text-lg leading-tight font-extrabold text-white tabular-nums" style={{ backgroundColor: col.solid }}>
                       {formatTime(e.startTime)}–{formatTime(e.endTime)}
                     </p>
-                    <p data-f="course" className="text-sm leading-snug font-bold break-words">{e.course}</p>
-                    <p data-f="teacher" className="text-sm break-words">{e.teacher}</p>
-                    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold">
+                    <p data-f="course" className="mt-1.5 rounded-lg border-l-[6px] bg-white px-2.5 py-1.5 text-[17px] leading-snug font-extrabold break-words text-[#14101f]" style={{ borderColor: col.solid }}>
+                      {e.course}
+                    </p>
+                    <p data-f="teacher" className="mt-1 px-0.5 text-sm break-words">{e.teacher}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-0.5 text-xs opacity-80">
                       <span data-f="hall" className="flex items-center gap-1">
                         {e.hall ? (
                           <>

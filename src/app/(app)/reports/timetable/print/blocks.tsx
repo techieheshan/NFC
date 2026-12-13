@@ -30,7 +30,7 @@ export function timetableSegments(report: TimetableReport, subtitle: string, met
               ? "—"
               : list.map((c) => (
                   <div key={c.key} className="sl-slot">
-                    <b>{c.startTime}-{c.endTime}</b> {c.course} ({c.teacher})
+                    <b className="tt">{c.startTime}-{c.endTime}</b> <span className="cn">{c.course}</span> ({c.teacher})
                   </div>
                 )),
           ),

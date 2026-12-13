@@ -5,8 +5,8 @@ import { bandBlock, emptyBlock, noteBlock, tableBlock, type PrintBlock, type Pri
 
 /** Column widths add up to the portrait measuring width (729). */
 export const SCHEDULE_COLS = [
-  { label: "Time", width: 126 },
-  { label: "Course", width: 239 },
+  { label: "Time", width: 126, cls: "tt" },
+  { label: "Course", width: 239, cls: "cn" },
   { label: "Teacher", width: 134 },
   { label: "Hall", width: 92 },
   { label: "Attendance window", width: 138 },

@@ -70,11 +70,12 @@ export function TimetableAgenda({
                 {day.entries.map((e) => (
                   <li
                     key={e.key}
-                    className={`rounded-xl border-2 p-3 ${e.additional ? "border-dashed" : ""}`}
+                    // In order: 1 the time (solid box), 2 the class (big black on white), 3 the rest (small).
+                    className={`rounded-xl border-2 p-2 ${e.additional ? "border-dashed" : ""}`}
                     style={{ backgroundColor: col.tint, borderColor: e.additional ? col.solid : col.tint, color: col.ink }}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-base font-semibold tabular-nums">
+                      <p className="rounded-lg px-2.5 py-1 text-lg leading-tight font-extrabold text-white tabular-nums" style={{ backgroundColor: col.solid }}>
                         {to12Hour(e.startTime)} – {to12Hour(e.endTime)}
                       </p>
                       {e.additional && (
@@ -84,8 +85,10 @@ export function TimetableAgenda({
                         </Badge>
                       )}
                     </div>
-                    <p className="mt-0.5 leading-snug font-medium break-words">{e.course}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                    <p className="mt-1.5 rounded-lg border-l-[6px] bg-white px-2.5 py-1.5 text-[17px] leading-snug font-extrabold break-words text-[#14101f]" style={{ borderColor: col.solid }}>
+                      {e.course}
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-0.5 text-sm">
                       <span>{e.teacher}</span>
                       <span className="inline-flex items-center gap-1">
                         {e.hall ? <HallIcon icon={e.hall.icon} className="size-3.5" /> : null}

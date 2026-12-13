@@ -67,7 +67,8 @@ export const printCss = (g: SheetGeometry) => `
 }
 .sl-table td { padding: 3px 6px; border-bottom: 1px solid #e6e0f3; vertical-align: top; overflow-wrap: anywhere; }
 .sl-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.sl-slot + .sl-slot { margin-top: 4px; }
+.sl-slot + .sl-slot { margin-top: 6px; }
+.cn { font-weight: 800; color: #14101f; }
 .sl-table th.num { text-align: right; padding-left: 2px; letter-spacing: 0; }
 .sl-table tfoot td { background: #f5f3ff; font-weight: 800; border-top: 2px solid #8133d6 !important; }
 .tt { font-weight: 800; color: #5b21b6; } .dim { color: #9a93ad; } .owe { color: #9a3412; font-weight: 800; }
