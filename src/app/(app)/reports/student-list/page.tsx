@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { courseDisplayName } from "@/lib/course-name";
 import { db } from "@/lib/db";
@@ -13,7 +12,7 @@ import {
 } from "@/lib/report-student-list";
 import { courseTitle, monthKey, parseShow, stepMonth, studentListHref } from "@/lib/student-list-view";
 
-import { BackToReports } from "../back-to-reports";
+import { ReportHeader } from "../_ui/parts";
 import { ReportScreen } from "../report-screen";
 import { CoursePicker, MonthPicker, TeacherPicker } from "./pickers";
 
@@ -70,19 +69,11 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <div>
-        {courseId ? (
-          <Button asChild variant="ghost" className="-ml-3 h-11 px-3">
-            <Link href={studentListHref({ month: monthValue, teacherId, show })}>&larr; All courses</Link>
-          </Button>
-        ) : (
-          <BackToReports />
-        )}
-        <h1 className="text-2xl font-semibold tracking-tight break-words">
-          {course ? courseTitle(course.name, course.teacher) : "Student list"}
-        </h1>
-        {course && <p className="text-muted-foreground text-sm">{course.teacher}</p>}
-      </div>
+      <ReportHeader
+        title={course ? courseTitle(course.name, course.teacher) : "Student list"}
+        sub={course?.teacher}
+        back={courseId ? { href: studentListHref({ month: monthValue, teacherId, show }), label: "Back to all courses" } : undefined}
+      />
 
       <nav aria-label="Month" className="flex items-center gap-2">
         <MonthArrow href={before && monthHref(before)} label="Previous month">

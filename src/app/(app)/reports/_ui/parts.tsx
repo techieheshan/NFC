@@ -5,17 +5,39 @@ import { Button } from "@/components/ui/button";
 import { hrefWith } from "@/lib/report-href";
 import { monthKey, stepMonth } from "@/lib/student-list-view";
 
-import { BackToReports } from "../back-to-reports";
 import { MonthPicker } from "./pickers";
 
 /* Small pieces the report pages share. No hooks: server pages render them as they are. */
 
-export function ReportHeader({ title, hint }: { title: string; hint: string }) {
+/** One line: the way back, then the title. The description is for wider screens only, so phones start on the report. */
+export function ReportHeader({
+  title,
+  hint,
+  sub,
+  back = { href: "/reports", label: "Back to Reports" },
+}: {
+  title: string;
+  hint?: string;
+  /** Part of what is being looked at (a teacher's name), so it shows on phones too. */
+  sub?: string;
+  back?: { href: string; label: string };
+}) {
   return (
-    <div>
-      <BackToReports />
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="text-muted-foreground text-sm">{hint}</p>
+    <div className="-mt-3 sm:mt-0">
+      <div className="flex items-center gap-2">
+        <Link
+          href={back.href}
+          aria-label={back.label}
+          className="focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-xl bg-[#f1e8fb] text-[#4a1f7d] focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <ChevronLeft className="size-6" aria-hidden />
+        </Link>
+        <div className="min-w-0">
+          <h1 className="text-xl leading-tight font-semibold tracking-tight break-words">{title}</h1>
+          {sub && <p className="text-muted-foreground text-sm break-words">{sub}</p>}
+        </div>
+      </div>
+      {hint && <p className="text-muted-foreground mt-1 hidden text-sm sm:block">{hint}</p>}
     </div>
   );
 }
