@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { Ban, Nfc, Printer, QrCode } from "lucide-react";
+import { Ban, Lock, Nfc, Printer, QrCode } from "lucide-react";
 
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { to12Hour } from "@/lib/colombo-time";
 
 import {
-  createStaffQr, enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal,
+  createStaffQr, enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal, unlockAccount,
   type ActionState, type CardRow, type QrResult, type StaffCardsView, type StaffCardUser, type TerminalRow,
 } from "./staff-card-actions";
 
@@ -52,6 +52,7 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
           {view.users.map((u) => (
             <li key={u.userId} className={`rounded-xl border p-3 ${u.active ? "" : "bg-muted"}`}>
               <p className="font-medium">{u.name} <span className="text-muted-foreground text-xs">{u.username}{u.active ? "" : " · inactive"}</span></p>
+              {u.lockedUntil && <LockedRow user={u} />}
               {u.cards.length === 0 && <p className="text-muted-foreground text-sm">No card yet.</p>}
               <ul className="mt-1 divide-y">
                 {u.cards.map((c) => (
@@ -103,7 +104,7 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
         <ul className="divide-y rounded-xl border text-sm">
           {view.events.map((e) => (
             <li key={e.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
-              <span>{when(e.at)} · {e.method.toLowerCase()} · {e.outcome.toLowerCase().replace(/_/g, " ")}</span>
+              <span>{when(e.at)} · {e.unlockedBy ? `unlocked by ${e.unlockedBy}` : `${e.method.toLowerCase()} · ${e.outcome.toLowerCase().replace(/_/g, " ")}`}</span>
               <span className="text-muted-foreground">{e.who ?? ""} {e.terminal ?? ""}</span>
             </li>
           ))}
@@ -224,5 +225,22 @@ function TerminalDialog({ action: a, onClose }: { action: { kind: "rename" | "re
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A locked login: say so with an icon and words, and give an admin the one button that ends the lock now. */
+function LockedRow({ user }: { user: StaffCardUser }) {
+  const [state, action, pending] = useActionState(unlockAccount, EMPTY);
+  const n = user.failedLoginCount ?? 0;
+  return (
+    <form action={action} className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#E8851C] bg-[#FFE9CF] p-2.5">
+      <input type="hidden" name="userId" value={user.userId} />
+      <Lock className="size-5 shrink-0 text-[#6B3200]" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-semibold text-[#6B3200]">
+        Locked until {when(user.lockedUntil ?? null)}{n > 0 ? ` · ${n} wrong password${n === 1 ? "" : "s"}` : ""}
+      </p>
+      <Button type="submit" className="min-h-11" disabled={pending}>{pending ? "Unlocking…" : "Unlock now"}</Button>
+      {state.error && <p role="alert" className="text-destructive w-full text-sm">{state.error}</p>}
+    </form>
   );
 }
