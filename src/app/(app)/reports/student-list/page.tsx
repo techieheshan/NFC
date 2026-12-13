@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
@@ -15,10 +15,9 @@ import { courseTitle, monthKey, parseShow, stepMonth, studentListHref } from "@/
 
 import { BackToReports } from "../back-to-reports";
 import { ReportScreen } from "../report-screen";
+import { CoursePicker, MonthPicker, TeacherPicker } from "./pickers";
 
 export const metadata = { title: "Student list report" };
-
-const FIELD = "border-input bg-background h-11 w-full min-w-0 rounded-md border px-3 py-1 text-base shadow-xs";
 
 function toStr(v: string | string[] | undefined): string | undefined {
   const raw = Array.isArray(v) ? v[0] : v;
@@ -46,7 +45,7 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
   // Independent reads, so they run side by side. On a remote database every
   // query is a few hundred milliseconds of round trip; asked one after another
   // they made this the slowest screen in the app (~2.5s a tap).
-  const [{ courses, blocked, teacherScoped }, teachers, report] = await Promise.all([
+  const [{ courses }, teachers, report] = await Promise.all([
     reportableCourses(user, teacherId),
     // Teachers never pick a teacher — theirs is fixed and shown read-only.
     isTeacher
@@ -60,10 +59,6 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
     // there is no "pick a course first" state to fall back to.
     buildStudentList(user, { courseId, teacherId, year, month }),
   ]);
-  const ownName = isTeacher && teacherScoped
-    ? (await db.teacher.findUnique({ where: { id: teacherScoped }, select: { name: true } }))?.name ?? null
-    : null;
-
   const monthValue = monthKey(year, month);
   const teacherByCourse = Object.fromEntries(courses.map((c) => [c.id, c.teacher.name]));
   // Set only when one course was asked for AND this login may see it.
@@ -93,69 +88,23 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
         <MonthArrow href={before && monthHref(before)} label="Previous month">
           <ChevronLeft className="size-5" aria-hidden />
         </MonthArrow>
-        <p className="min-w-0 flex-1 text-center">
-          <span className="block text-lg leading-tight font-bold">{report.label}</span>
-          <span className="text-muted-foreground block text-xs">Billing month</span>
-        </p>
+        <MonthPicker year={year} month={month} label={report.label} courseId={courseId} teacherId={teacherId} show={show} />
         <MonthArrow href={after && monthHref(after)} label="Next month">
           <ChevronRight className="size-5" aria-hidden />
         </MonthArrow>
       </nav>
 
-      {blocked && (
-        <p className="border-destructive bg-destructive-soft text-destructive rounded-lg border px-4 py-3 text-sm">
-          This login is not linked to a teacher record, so it has no courses.
-        </p>
-      )}
-
-      {/* Folded so the figures come first. Keyed on the selection, so it closes again once a new one is shown. */}
-      <details key={`${courseId ?? ""}|${teacherId ?? ""}|${monthValue}`} className="bg-muted rounded-2xl border">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-1 [&::-webkit-details-marker]:hidden">
-          <SlidersHorizontal className="size-5 shrink-0" aria-hidden />
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">{isTeacher ? "Jump to a course or month" : "Pick a teacher, course or month"}</span>
-            {teacherId && !isTeacher && (
-              <span className="text-muted-foreground block text-xs">{teachers.find((t) => t.id === teacherId)?.name}</span>
-            )}
-          </span>
-        </summary>
-        <form className="grid grid-cols-2 items-end gap-3 border-t p-3">
-          <div className="col-span-2 space-y-2">
-            <label htmlFor="teacherId" className="block text-sm font-medium">Teacher</label>
-            {isTeacher ? (
-              // Fixed, and not a form field at all — there is nothing to submit.
-              <p className={`${FIELD} flex items-center bg-muted`}>{ownName ?? "—"}</p>
-            ) : (
-              <select id="teacherId" name="teacherId" className={FIELD} defaultValue={teacherId ?? ""}>
-                <option value="">All teachers</option>
-                {teachers.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div className="col-span-2 space-y-2">
-            <label htmlFor="courseId" className="block text-sm font-medium">Course</label>
-            <select id="courseId" name="courseId" className={`${FIELD} w-full`} defaultValue={courseId ?? ""}>
-              {/* A teacher's "all" is all of THEIR courses: the option submits an
-                  empty courseId and the scope in the library does the narrowing. */}
-              <option value="">All courses</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>{courseDisplayName(c)}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="col-span-2 space-y-2">
-            <label htmlFor="month" className="block text-sm font-medium">Month</label>
-            <input id="month" name="month" type="month" className={FIELD} defaultValue={monthValue} />
-          </div>
-
-          <Button type="submit" className="h-11">Show</Button>
-          <Button asChild variant="outline" className="h-11 bg-white"><Link href="/reports/student-list">Clear</Link></Button>
-        </form>
-      </details>
+      <div className={isTeacher ? "" : "grid grid-cols-2 gap-2"}>
+        {/* A teacher never picks a teacher: theirs is fixed by their login. */}
+        {!isTeacher && <TeacherPicker teachers={teachers} teacherId={teacherId} month={monthValue} show={show} />}
+        <CoursePicker
+          courses={courses.map((c) => ({ id: c.id, name: courseDisplayName(c), teacher: c.teacher.name }))}
+          courseId={courseId}
+          teacherId={teacherId}
+          month={monthValue}
+          show={show}
+        />
+      </div>
 
       {/* Keyed on the selection: a new selection remounts rather than syncing. */}
       <ReportScreen
@@ -163,6 +112,7 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
         report={report}
         initialShow={show}
         monthValue={monthValue}
+        courseId={courseId}
         teacherId={teacherId}
         teacherByCourse={teacherByCourse}
       />

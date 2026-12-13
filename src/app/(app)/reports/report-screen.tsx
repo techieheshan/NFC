@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Download } from "lucide-react";
+import { Check, FileText } from "lucide-react";
 
-import { downloadReportPdf } from "@/components/reports/report-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { accentColor } from "@/lib/day-colors";
@@ -17,6 +16,7 @@ import {
   hasWords,
   searchWords,
   studentListHref,
+  studentListPrintHref,
   type CourseGroup,
   type ShowFilter,
 } from "@/lib/student-list-view";
@@ -28,60 +28,26 @@ const STATUS: Record<string, { label: string; className: string }> = {
 };
 
 /**
- * Results half of the student list report. The PDF is built from these same
- * server-scoped rows, so a teacher's export is their own course and nothing
- * else — there is no second, wider fetch behind the button.
+ * Results half of the student list report. The PDF button opens the print view,
+ * which builds the report with the same builder and the same teacher scoping.
  */
 export function ReportScreen({
   report,
   initialShow,
   monthValue,
+  courseId,
   teacherId,
   teacherByCourse,
 }: {
   report: StudentListReport;
   initialShow: ShowFilter;
   monthValue: string;
+  courseId?: number;
   teacherId?: number;
   teacherByCourse: Record<number, string>;
 }) {
-  const [exporting, setExporting] = useState(false);
   const [show, setShow] = useState<ShowFilter>(initialShow);
   const [query, setQuery] = useState("");
-
-  async function exportPdf() {
-    if (!report.heading) return;
-    setExporting(true);
-    try {
-      await downloadReportPdf({
-        filename: `xenon-student-list-${report.year}-${String(report.month).padStart(2, "0")}.pdf`,
-        title: "Student list — paid / not paid",
-        subtitle: `${report.heading} · ${report.label} (Asia/Colombo)`,
-        tables: [
-          {
-            head: report.allCourses
-              ? ["Course", "Student", "Card number", "Status"]
-              : ["Student", "Card number", "Status"],
-            body: report.rows.map((r) =>
-              report.allCourses
-                ? [r.course, r.name, r.cardNumber ?? "—", STATUS[r.status].label]
-                : [r.name, r.cardNumber ?? "—", STATUS[r.status].label],
-            ),
-          },
-          {
-            title: "Totals",
-            head: ["Registered", "Paid", "Not paid", "Free"],
-            body: [[
-              report.totals.registered, report.totals.paid,
-              report.totals.notPaid, report.totals.free,
-            ]],
-          },
-        ],
-      });
-    } finally {
-      setExporting(false);
-    }
-  }
 
   if (!report.heading) {
     return (
@@ -147,9 +113,11 @@ export function ReportScreen({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <Button variant="outline" className="h-12 shrink-0 gap-1.5" onClick={exportPdf} disabled={exporting} aria-label="Download PDF">
-              <Download className="size-4" aria-hidden />
-              {exporting ? "…" : "PDF"}
+            <Button asChild variant="outline" className="h-12 shrink-0 gap-1.5">
+              <Link href={studentListPrintHref({ month: monthValue, courseId, teacherId })} aria-label="PDF or print">
+                <FileText className="size-4" aria-hidden />
+                PDF
+              </Link>
             </Button>
           </div>
           {(searching || (!report.allCourses && show !== "all")) && (

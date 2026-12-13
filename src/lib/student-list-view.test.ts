@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { countFor, courseGroups, courseTitle, filterRows, monthKey, parseShow, stepMonth, studentListHref } from "@/lib/student-list-view";
+import { countFor, courseGroups, courseTitle, filterRows, monthKey, parseShow, stepMonth, studentListHref, studentListPrintHref } from "@/lib/student-list-view";
 
 const row = (courseId: number, course: string, name: string, status: "paid" | "not-paid" | "free", cardNumber: string | null = null) => ({
   courseId, course, name, status, cardNumber,
@@ -60,4 +60,9 @@ test("a composed course name drops its trailing teacher; a typed name is left al
   assert.equal(courseTitle("Grade 9 Art Theory (Nimal)", "Nimal"), "Grade 9 Art Theory");
   assert.equal(courseTitle("Grade 9 Art (Group A)", "Nimal"), "Grade 9 Art (Group A)");
   assert.equal(courseTitle("Art", undefined), "Art");
+});
+
+test("the print link carries the month, teacher and course, never the on-screen filter", () => {
+  assert.equal(studentListPrintHref({ month: "2026-12" }), "/reports/student-list/print?month=2026-12");
+  assert.equal(studentListPrintHref({ month: "2026-12", courseId: 4, teacherId: 9 }), "/reports/student-list/print?courseId=4&teacherId=9&month=2026-12");
 });

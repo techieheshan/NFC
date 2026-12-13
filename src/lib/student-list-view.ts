@@ -67,6 +67,15 @@ export function studentListHref(q: { month: string; courseId?: number; teacherId
   return `/reports/student-list?${p}`;
 }
 
+/** The printable document of the same month, teacher and course. It always has every row, so no `show`. */
+export function studentListPrintHref(q: { month: string; courseId?: number; teacherId?: number }): string {
+  const p = new URLSearchParams();
+  if (q.courseId) p.set("courseId", String(q.courseId));
+  if (q.teacherId) p.set("teacherId", String(q.teacherId));
+  p.set("month", q.month);
+  return `/reports/student-list/print?${p}`;
+}
+
 /** A composed course name ends with "(Teacher)"; the tile shows the teacher on its own line. */
 export function courseTitle(course: string, teacher: string | undefined): string {
   const tail = teacher ? ` (${teacher})` : "";
