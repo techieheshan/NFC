@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { KeyRound, Menu, X } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 
-import { navSectionsFor } from "@/config/nav";
+import { menuSectionsFor } from "@/config/menu-groups";
+import { isAdminOnly } from "@/lib/dashboard-tiles";
 
 /**
  * The whole menu, on a phone.
@@ -32,7 +33,7 @@ export function MobileNav({ role, username, roleLabel }: {
    * function cannot cross the server/client boundary. Same config, same role
    * filter, one menu.
    */
-  const sections = navSectionsFor(role);
+  const sections = menuSectionsFor(role);
 
   const pathname = usePathname();
   // The drawer is open "for" one path. When a tapped link changes the path its
@@ -117,6 +118,9 @@ export function MobileNav({ role, username, roleLabel }: {
                         >
                           <item.icon className="size-5 shrink-0" aria-hidden />
                           {item.label}
+                          {role === "ADMIN" && isAdminOnly(item.roles) && item.key !== "dashboard" && (
+                            <span className="ml-auto rounded-full bg-[#FFF1E0] px-2 py-0.5 text-[10px] font-bold text-[#9A4A00]">Admin</span>
+                          )}
                         </Link>
                       </li>
                     ))}
@@ -128,6 +132,11 @@ export function MobileNav({ role, username, roleLabel }: {
             <div className="border-sidebar-border shrink-0 border-t px-4 py-3 text-sm">
               <p className="font-medium">{username}</p>
               <p className="text-muted-foreground text-xs">{roleLabel}</p>
+              {/* Everyone changes their own password (rule 29). The page lives outside the (app) group on purpose. */}
+              <Link href="/change-password" className="hover:bg-sidebar-accent -mx-3 mt-2 flex min-h-12 items-center gap-3 rounded-md px-3 text-base">
+                <KeyRound className="size-5 shrink-0" aria-hidden />
+                My password
+              </Link>
             </div>
           </nav>
         </div>,
