@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { buildTimetable, currentColomboDate } from "@/lib/report-timetable";
 import { courseScopeFor } from "@/lib/reports";
 
+import { weekLabel } from "./week-label";
+
 /** The one reading of the address, used by the screen and the print page so they cannot differ. */
 export async function loadTimetable(user: { id: string; role: UserRole }, params: Record<string, string | string[] | undefined>) {
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
@@ -29,7 +31,7 @@ export async function loadTimetable(user: { id: string; role: UserRole }, params
   ]);
 
   const subtitle = [
-    `Week of ${report.from} to ${report.to}`,
+    `Week of ${weekLabel(report.from, report.to)}`,
     isTeacher ? "your classes" : teachers.find((t) => t.id === teacherId)?.name,
     "resolved hall per day, one-day reassignments included",
   ]

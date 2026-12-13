@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { CalendarPlus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { friendlyDate } from "@/lib/friendly-date";
 import { to12Hour } from "@/lib/colombo-time";
 import { DAY_COLORS, weekdayOf } from "@/lib/day-colors";
 import { HallIcon } from "@/lib/hall-icons";
@@ -50,7 +51,7 @@ export function TimetableAgenda({
             ref={isToday ? todayRef : undefined}
             // Clear of the sticky 64px header when scrolled to.
             className="scroll-mt-20"
-            aria-label={`${day.label} ${day.date}`}
+            aria-label={`${day.label} ${friendlyDate(day.date)}`}
           >
             <h2
               className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-base font-bold text-white ${isToday ? "ring-4 ring-[#6b2fb3]" : ""}`}
@@ -58,7 +59,7 @@ export function TimetableAgenda({
             >
               <span>
                 {day.label}
-                <span className="ml-2 text-sm font-normal">{day.date}</span>
+                <span className="ml-2 text-sm font-normal">{friendlyDate(day.date)}</span>
               </span>
               {isToday && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-[#4a1f7d]">Today</span>}
             </h2>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { friendlyDate } from "@/lib/friendly-date";
 import { to12Hour } from "@/lib/colombo-time";
 
 import {
@@ -21,7 +22,7 @@ const when = (isoText: string | null) => {
   if (!isoText) return "never";
   const d = new Date(isoText);
   const colombo = new Date(d.getTime() + 5.5 * 3_600_000).toISOString();
-  return `${colombo.slice(0, 10)} ${to12Hour(colombo.slice(11, 16))}`;
+  return `${friendlyDate(colombo.slice(0, 10))}, ${to12Hour(colombo.slice(11, 16))}`;
 };
 
 export function StaffCardsScreen({ view }: { view: StaffCardsView }) {

@@ -1,3 +1,4 @@
+import { friendlyDate } from "@/lib/friendly-date";
 import { DAY_COLORS, weekdayOf } from "@/lib/day-colors";
 import { HallIcon } from "@/lib/hall-icons";
 import type { TimetableReport } from "@/lib/report-timetable";
@@ -43,7 +44,7 @@ export function TimetableScreen({
               {report.days.map((d) => (
                 <th key={d.date} className="p-2 font-bold text-white" style={{ backgroundColor: DAY_COLORS[weekdayOf(d.date)].solid }}>
                   {d.label}
-                  <span className="block text-xs font-normal">{d.date}</span>
+                  <span className="block text-xs font-normal">{friendlyDate(d.date)}</span>
                 </th>
               ))}
             </tr>

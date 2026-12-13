@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { KeyRound, Pencil, Phone, Plus } from "lucide-react";
 
+import { friendlyDate } from "@/lib/friendly-date";
 import { colomboNow } from "@/lib/colombo-time";
 import { DateBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
@@ -168,7 +169,7 @@ function TeacherCard({
       <p className="text-muted-foreground mt-1 text-sm">
         Login: {row.username ? <span className="font-mono text-xs">{row.username}</span> : "none"}
         {row.nic ? ` · NIC ${row.nic}` : ""}
-        {row.joinDate ? ` · joined ${row.joinDate}` : ""}
+        {row.joinDate ? ` · joined ${friendlyDate(row.joinDate)}` : ""}
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Button variant="outline" className="h-11 gap-1 px-1 text-sm" onClick={() => onEdit(row)}>
