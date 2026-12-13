@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -231,7 +231,15 @@ export function XenonExpenseDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <form action={formAction}>
+        {/* Not `action={formAction}`: React 19 wipes a form after its action, refused saves included, and that cleared the
+            "staff advance" tick, so the next save recorded an ordinary expense. Sent by hand, nothing is wiped. */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            startTransition(() => formAction(data));
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Xenon expense</DialogTitle>
             <DialogDescription>
