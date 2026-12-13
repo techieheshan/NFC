@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { Ban, Banknote, Building2, Plus, Printer } from "lucide-react";
 
+import { DateBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +33,7 @@ function MethodChip({ method }: { method: "CASH" | "BANK" }) {
 }
 
 export function IncomeScreen({
-  rows, categories, receivers, canCancel, today, defaultReceiverId, totals, filterUi,
+  rows, categories, receivers, canCancel, today, defaultReceiverId, totals, filterUi, categoriesLink,
 }: {
   rows: IncomeRow[];
   categories: { id: number; label: string }[];
@@ -43,6 +44,8 @@ export function IncomeScreen({
   /** Already formatted: cash in the drawer, bank, and how many rows are live. */
   totals: { cash: string; bank: string; live: number };
   filterUi: React.ReactNode;
+  /** ADMIN only, else null. */
+  categoriesLink: React.ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
   const [cancelling, setCancelling] = useState<IncomeRow | null>(null);
@@ -62,16 +65,23 @@ export function IncomeScreen({
 
       {filterUi}
 
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-xl border p-3">
-          <p className="text-muted-foreground flex items-center gap-1.5"><Banknote className="size-4" aria-hidden />Cash in the drawer</p>
-          <p className="text-lg font-semibold tabular-nums">{totals.cash}</p>
+      {/* A figure of nothing is not shown: the list below says so itself. */}
+      {(totals.cash !== "0.00" || totals.bank !== "0.00") && (
+        <div className="flex gap-3 text-sm">
+          {totals.cash !== "0.00" && (
+            <div className="flex-1 rounded-xl border p-3">
+              <p className="text-muted-foreground flex items-center gap-1.5"><Banknote className="size-4" aria-hidden />Cash in the drawer</p>
+              <p className="text-lg font-semibold tabular-nums">{totals.cash}</p>
+            </div>
+          )}
+          {totals.bank !== "0.00" && (
+            <div className="flex-1 rounded-xl border p-3">
+              <p className="text-muted-foreground flex items-center gap-1.5"><Building2 className="size-4" aria-hidden />Bank (not in the drawer)</p>
+              <p className="text-lg font-semibold tabular-nums">{totals.bank}</p>
+            </div>
+          )}
         </div>
-        <div className="rounded-xl border p-3">
-          <p className="text-muted-foreground flex items-center gap-1.5"><Building2 className="size-4" aria-hidden />Bank (not in the drawer)</p>
-          <p className="text-lg font-semibold tabular-nums">{totals.bank}</p>
-        </div>
-      </div>
+      )}
 
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm">No other income in this period.</p>
@@ -117,6 +127,8 @@ export function IncomeScreen({
           ))}
         </ul>
       )}
+
+      {categoriesLink && <div className="text-center">{categoriesLink}</div>}
 
       {adding && (
         <AddDialog
@@ -186,10 +198,7 @@ function AddDialog({
             <p className="text-muted-foreground text-xs">Only cash goes into the Daily Summary drawer.</p>
           </fieldset>
 
-          <div className="space-y-2">
-            <Label htmlFor="date">Date</Label>
-            <Input id="date" name="date" type="date" max={today} defaultValue={v?.date ?? today} required className="h-11" />
-          </div>
+          <DateBox name="date" label="Date" id="date" max={today} today={today} defaultValue={v?.date ?? today} />
 
           <div className="space-y-2">
             <Label htmlFor="source">Who gave it (optional)</Label>
