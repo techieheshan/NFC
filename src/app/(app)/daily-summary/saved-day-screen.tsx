@@ -125,7 +125,7 @@ export function SavedDayScreen({
       </div>
 
       {/* the check */}
-      <div className="space-y-1">
+      <div className="space-y-1 text-center">
         {saved.check ? (
           <>
             <Chip tone="green">{checkedChip(saved.check.checkedByName, saved.check.markedByName)}</Chip>
