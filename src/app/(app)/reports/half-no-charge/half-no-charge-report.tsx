@@ -37,10 +37,11 @@ export function HalfNoChargeScreen({ report }: { report: HalfNoChargeReport }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
+      {/* The amount has its own line: in a third of a phone's width it broke in the middle of the number. */}
+      <div className="grid grid-cols-2 gap-2">
         <Tile label="Half months" value={report.totals.half} color="blue" />
-        <Tile label="Half amount" value={report.totals.halfAmount} color="purple" />
         <Tile label="No charge" value={report.totals.noCharge} color="green" />
+        <Tile label="Half amount" value={report.totals.halfAmount} color="purple" wide />
       </div>
 
       <section className="space-y-3">
