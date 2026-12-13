@@ -76,8 +76,7 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
 
   return (
     <div className="space-y-6">
-      <section id="cards" aria-label="Staff cards" className="scroll-mt-20 space-y-3">
-        <h2 className="text-lg font-semibold">Staff cards and QR codes</h2>
+      <details id="cards" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Staff cards and QR codes</summary><div className="space-y-3 p-3 pt-0">
         <p className="text-muted-foreground text-sm">A STAFF login can sign in by tapping its card or scanning its QR on a terminal that has been signed in with a password once. Cards of students are refused. ADMIN and TEACHER logins never use cards.</p>
         {qrError && <p role="alert" className="text-destructive text-sm">{qrError}</p>}
         {view.users.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">There are no STAFF logins yet.</p>}
@@ -90,10 +89,9 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
             <ul className="space-y-3 p-3 pt-0">{renderUsers(inactiveUsers)}</ul>
           </details>
         )}
-      </section>
+      </div></details>
 
-      <section id="terminals" aria-label="Registered terminals" className="scroll-mt-20 space-y-3">
-        <h2 className="text-lg font-semibold">Registered terminals</h2>
+      <details id="terminals" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Registered terminals</summary><div className="space-y-3 p-3 pt-0">
         <p className="text-muted-foreground text-sm">A device becomes a terminal when someone signs in on it with a password (while Staff quick login is on in Settings). Revoking one stops card sign-in there at once and ends the sessions that came from it.</p>
         {view.terminals.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">No terminal yet.</p>}
         <ul className="space-y-2">
@@ -108,10 +106,9 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
             </li>
           ))}
         </ul>
-      </section>
+      </div></details>
 
-      <section id="recent" aria-label="Recent card sign-ins" className="scroll-mt-20 space-y-2">
-        <h2 className="text-lg font-semibold">Recent sign-in attempts</h2>
+      <details id="recent" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Recent sign-in attempts</summary><div className="space-y-3 p-3 pt-0">
         <p className="text-muted-foreground text-xs">The last 25. The card number or QR text is never kept.</p>
         <ul className="divide-y rounded-xl border text-sm">
           {view.events.map((e) => (
@@ -122,7 +119,7 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
           ))}
           {view.events.length === 0 && <li className="px-3 py-3 text-center">Nothing yet.</li>}
         </ul>
-      </section>
+      </div></details>
 
       {adding && <AddCardDialog user={adding} onClose={() => setAdding(null)} />}
       {revoking && <RevokeDialog card={revoking.card} who={revoking.who} onClose={() => setRevoking(null)} />}

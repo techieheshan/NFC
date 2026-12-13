@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { KeyRound, LogOut, Power, UserPlus } from "lucide-react";
+import { ChevronRight, KeyRound, Lock, LogOut, Power, UserPlus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import { unlockAccount } from "./staff-card-actions";
 import {
   createUser,
   logOutAllSessions,
@@ -35,10 +36,17 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
   const [resetting, setResetting] = useState<UserRow | null>(null);
   const [toggling, setToggling] = useState<UserRow | null>(null);
   const [signingOut, setSigningOut] = useState<UserRow | null>(null);
+  const [managing, setManaging] = useState<UserRow | null>(null);
 
   const activeAdmins = users.filter((u) => u.role === "ADMIN" && u.active).length;
   const activeUsers = users.filter((u) => u.active);
   const inactiveUsers = users.filter((u) => !u.active);
+  const lockedUsers = users.filter((u) => u.active && u.lockedUntil && !u.isSelf);
+  // Close the person sheet first, then open the existing dialog: never a dialog on top of a dialog.
+  const pick = (open: (u: UserRow) => void) => (u: UserRow) => {
+    setManaging(null);
+    open(u);
+  };
 
   return (
     <div id="logins" className="scroll-mt-20 space-y-6">
@@ -56,23 +64,43 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
         </Button>
       </div>
 
-      <ul className="space-y-3">
+      {lockedUsers.length > 0 && (
+        <section aria-label="Locked logins" className="space-y-2">
+          {lockedUsers.map((u) => (
+            <LockedBar key={u.id} u={u} />
+          ))}
+        </section>
+      )}
+
+      <ul className="space-y-2">
         {activeUsers.map((u) => (
-          <UserCard key={u.id} u={u} activeAdmins={activeAdmins} onReset={setResetting} onSignOut={setSigningOut} onToggle={setToggling} />
+          <PersonRow key={u.id} u={u} onOpen={setManaging} />
         ))}
       </ul>
 
       {inactiveUsers.length > 0 && (
-        <details className="rounded-xl border">
-          <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">
-            Inactive logins ({inactiveUsers.length})
+        <details className="rounded-2xl border">
+          <summary className="text-muted-foreground flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">
+            Turned off ({inactiveUsers.length})
           </summary>
-          <ul className="space-y-3 p-3 pt-0">
+          <ul className="space-y-2 p-3 pt-0">
             {inactiveUsers.map((u) => (
-              <UserCard key={u.id} u={u} activeAdmins={activeAdmins} onReset={setResetting} onSignOut={setSigningOut} onToggle={setToggling} />
+              <PersonRow key={u.id} u={u} onOpen={setManaging} />
             ))}
           </ul>
         </details>
+      )}
+
+      {managing && (
+        <ManageSheet
+          key={managing.id}
+          u={managing}
+          activeAdmins={activeAdmins}
+          onClose={() => setManaging(null)}
+          onReset={pick(setResetting)}
+          onSignOut={pick(setSigningOut)}
+          onToggle={pick(setToggling)}
+        />
       )}
 
       {creating && <CreateDialog onClose={() => setCreating(false)} />}
@@ -100,66 +128,146 @@ function useCloseOnSuccess(ok: boolean, onClose: () => void) {
   }, [ok, onClose]);
 }
 
+/** One person: a single tappable row. Everything you can do to them is one tap away, in plain words, in the sheet. */
+function PersonRow({ u, onOpen }: { u: UserRow; onOpen: (u: UserRow) => void }) {
+  const status = !u.active ? "Turned off" : u.lockedUntil ? "Locked" : u.mustChangePassword ? "Must pick a new password" : null;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(u)}
+        className="focus-visible:ring-ring flex min-h-16 w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-[#f1e8fb] text-base font-semibold text-[#6b2fb3] uppercase">
+          {u.username.charAt(0)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
+            <span className="break-all">{u.username}</span>
+            <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>{u.role === "ADMIN" ? "Admin" : u.role === "STAFF" ? "Staff" : "Teacher"}</Badge>
+            {u.isSelf && <Badge variant="outline">You</Badge>}
+          </span>
+          <span className="text-muted-foreground block truncate text-sm">{u.linkedTo ?? "Not linked to a teacher or staff record"}</span>
+          {status && (
+            <span
+              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${u.lockedUntil && u.active ? "bg-[#fff1e0] text-[#92400e]" : "bg-[#f4f4f6] text-[#6b6b76]"}`}
+            >
+              {status}
+            </span>
+          )}
+        </span>
+        <ChevronRight className="text-muted-foreground size-5 shrink-0" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
 /**
- * One login. Same three actions and the same disabled rules as before; only the layout changed for a phone: name and chips on top, the two
- * routine actions side by side, Deactivate full width below, every button 44 px tall. A lock is ORANGE (it is a state, not an error).
+ * The person sheet: three actions in plain words, each with a line saying what it does. These call the SAME handlers as before (they open the
+ * existing dialogs); the disabled rules are the same too and now say why.
  */
-function UserCard({
+function ManageSheet({
   u,
   activeAdmins,
+  onClose,
   onReset,
   onSignOut,
   onToggle,
 }: {
   u: UserRow;
   activeAdmins: number;
+  onClose: () => void;
   onReset: (u: UserRow) => void;
   onSignOut: (u: UserRow) => void;
   onToggle: (u: UserRow) => void;
 }) {
+  const cannotOff = u.active && (u.isSelf || (u.role === "ADMIN" && activeAdmins === 1));
+  const why = u.isSelf ? "You cannot turn off your own login." : "This is the last active admin, so it must stay on.";
   return (
-    <li className="rounded-2xl border bg-white p-3">
-      <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-2 text-base font-medium">
-          <span className="break-all">{u.username}</span>
-          <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>{u.role}</Badge>
-          {u.isSelf && <Badge variant="outline">You</Badge>}
-        </p>
-        <p className="text-muted-foreground text-sm">{u.linkedTo ?? "Not linked to a teacher or staff record"}</p>
-        {(u.lockedUntil || u.mustChangePassword || !u.active) && (
-          <p className="mt-1.5 flex flex-wrap gap-1.5">
-            {!u.active && <Badge variant="outline">Inactive</Badge>}
-            {u.lockedUntil && (
-              <Badge variant="outline" className="border-[#d97706] bg-[#fff1e0] text-[#92400e]">
-                Locked until {u.lockedUntil}
-              </Badge>
-            )}
-            {u.mustChangePassword && <Badge variant="outline">Must change password</Badge>}
-          </p>
-        )}
-      </div>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle className="break-all">{u.username}</DialogTitle>
+          <DialogDescription>
+            {u.role === "ADMIN" ? "Admin" : u.role === "STAFF" ? "Staff" : "Teacher"} · {u.linkedTo ?? "Not linked to a teacher or staff record"}
+            {!u.active ? " · Turned off" : ""}
+          </DialogDescription>
+        </DialogHeader>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <Button variant="outline" className="h-auto min-h-11 gap-1.5 px-2 py-1.5 leading-tight whitespace-normal" onClick={() => onReset(u)}>
-          <KeyRound className="size-4 shrink-0" aria-hidden />
-          Reset password
-        </Button>
-        <Button variant="outline" className="h-auto min-h-11 gap-1.5 px-2 py-1.5 leading-tight whitespace-normal" onClick={() => onSignOut(u)}>
-          <LogOut className="size-4 shrink-0" aria-hidden />
-          Sign out everywhere
-        </Button>
-        <Button
-          variant={u.active ? "destructive" : "outline"}
-          className="col-span-2 h-11 gap-1.5"
-          // Both refusals are enforced in the action; disabling here only saves the round trip on the two cases we can already see.
-          disabled={u.active && (u.isSelf || (u.role === "ADMIN" && activeAdmins === 1))}
-          onClick={() => onToggle(u)}
-        >
-          <Power className="size-4 shrink-0" aria-hidden />
-          {u.active ? "Deactivate" : "Reactivate"}
-        </Button>
-      </div>
-    </li>
+        <div className="space-y-2">
+          {u.active && u.lockedUntil && !u.isSelf && <LockedBar u={u} />}
+          <SheetAction icon={KeyRound} title="Set a new password" help="Choose one for them. They must change it when they next sign in." onClick={() => onReset(u)} />
+          <SheetAction icon={LogOut} title="Sign out of all devices" help="They are signed out everywhere and must log in again." onClick={() => onSignOut(u)} />
+          <SheetAction
+            icon={Power}
+            title={u.active ? "Turn this login off" : "Turn this login on"}
+            help={u.active ? "They can no longer sign in. Nothing is deleted." : "They can sign in again."}
+            danger={u.active}
+            disabled={cannotOff}
+            note={cannotOff ? why : undefined}
+            onClick={() => onToggle(u)}
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SheetAction({
+  icon: Icon,
+  title,
+  help,
+  onClick,
+  danger = false,
+  disabled = false,
+  note,
+}: {
+  icon: typeof KeyRound;
+  title: string;
+  help: string;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  note?: string;
+}) {
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        className={`focus-visible:ring-ring flex min-h-14 w-full items-center gap-3 rounded-xl border p-3 text-left focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 ${danger ? "border-[#f3c9c9] bg-[#fff6f6]" : "bg-white"}`}
+      >
+        <Icon className={`size-5 shrink-0 ${danger ? "text-[#b42318]" : "text-[#6b2fb3]"}`} aria-hidden />
+        <span className="min-w-0">
+          <span className={`block text-base font-semibold ${danger ? "text-[#b42318]" : ""}`}>{title}</span>
+          <span className="text-muted-foreground block text-sm">{help}</span>
+        </span>
+      </button>
+      {note && <p className="text-muted-foreground mt-1 px-1 text-sm">{note}</p>}
+    </div>
+  );
+}
+
+/** A locked login: an orange bar with an icon and words, and the one button that ends the lock now (ADMIN only, never your own — the action checks both). */
+function LockedBar({ u }: { u: UserRow }) {
+  const [state, action, pending] = useActionState(unlockAccount, EMPTY);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E8851C] bg-[#FFE9CF] p-2.5">
+      <input type="hidden" name="userId" value={u.id} />
+      <Lock className="size-5 shrink-0 text-[#6B3200]" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-semibold text-[#6B3200]">
+        {u.username} is locked until {u.lockedUntil}
+      </p>
+      <Button type="submit" className="min-h-11" disabled={pending}>
+        {pending ? "Unlocking…" : "Unlock now"}
+      </Button>
+      {state.error && (
+        <p role="alert" className="text-destructive w-full text-sm">
+          {state.error}
+        </p>
+      )}
+    </form>
   );
 }
 
