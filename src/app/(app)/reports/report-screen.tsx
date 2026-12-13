@@ -1,12 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Download } from "lucide-react";
 
 import { downloadReportPdf } from "@/components/reports/report-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { accentColor } from "@/lib/day-colors";
 import type { StudentListReport } from "@/lib/report-student-list";
+import {
+  countFor,
+  courseGroups,
+  courseTitle,
+  filterRows,
+  hasWords,
+  searchWords,
+  studentListHref,
+  type CourseGroup,
+  type ShowFilter,
+} from "@/lib/student-list-view";
 
 const STATUS: Record<string, { label: string; className: string }> = {
   paid: { label: "Paid", className: "border-[#1F8A4C] bg-[#E4F5EA] text-[#0F5130]" },
@@ -19,9 +32,21 @@ const STATUS: Record<string, { label: string; className: string }> = {
  * server-scoped rows, so a teacher's export is their own course and nothing
  * else — there is no second, wider fetch behind the button.
  */
-export function ReportScreen({ report }: { report: StudentListReport }) {
+export function ReportScreen({
+  report,
+  initialShow,
+  monthValue,
+  teacherId,
+  teacherByCourse,
+}: {
+  report: StudentListReport;
+  initialShow: ShowFilter;
+  monthValue: string;
+  teacherId?: number;
+  teacherByCourse: Record<number, string>;
+}) {
   const [exporting, setExporting] = useState(false);
-  const [show, setShow] = useState<"all" | "paid" | "not-paid" | "free">("all");
+  const [show, setShow] = useState<ShowFilter>(initialShow);
   const [query, setQuery] = useState("");
 
   async function exportPdf() {
@@ -68,30 +93,29 @@ export function ReportScreen({ report }: { report: StudentListReport }) {
     );
   }
 
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = report.rows.filter(
-    (r) =>
-      (show === "all" || r.status === show) &&
-      words.every((w) => `${r.name} ${r.cardNumber ?? ""}`.toLowerCase().includes(w)),
+  const words = searchWords(query);
+  const searching = words.length > 0;
+  const shown = filterRows(report.rows, show, query);
+  // All courses: one tile per course. A search also finds courses, by name or teacher.
+  const tiles = report.allCourses
+    ? courseGroups(report.rows).filter((g) =>
+        searching ? hasWords(`${g.course} ${teacherByCourse[g.courseId] ?? ""}`, words) : countFor(g, show) > 0,
+      )
+    : [];
+  const tile = (g: CourseGroup) => (
+    <CourseTile
+      key={g.courseId}
+      group={g}
+      show={show}
+      teacher={teacherByCourse[g.courseId]}
+      href={studentListHref({ month: monthValue, courseId: g.courseId, teacherId, show })}
+    />
   );
-  // One fold per course, in the order the rows arrive (course, then name). Its chips count the whole course, filtered or not.
-  const courses = [...new Map(shown.map((r) => [r.courseId, r.course])).entries()].map(([courseId, course]) => ({
-    courseId,
-    course,
-    rows: shown.filter((r) => r.courseId === courseId),
-    total: report.rows.filter((r) => r.courseId === courseId).length,
-    notPaid: report.rows.filter((r) => r.courseId === courseId && r.status === "not-paid").length,
-  }));
 
   return (
     <div className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold break-words">{report.heading}</h2>
-        <p className="text-muted-foreground text-sm">{report.label}</p>
-      </div>
-
       {/* The server's totals. Tapping one lists only those rows. */}
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Show">
+      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Show">
         <Total label="Registered" value={report.totals.registered} active={show === "all"} onClick={() => setShow("all")} solid="#6b2fb3" tint="#f1e8fb" ink="#4a1f7d" />
         <Total label="Paid" value={report.totals.paid} active={show === "paid"} onClick={() => setShow("paid")} solid="#1F8A4C" tint="#E4F5EA" ink="#0F5130" />
         <Total label="Not paid" value={report.totals.notPaid} active={show === "not-paid"} onClick={() => setShow("not-paid")} solid="#B45309" tint="#FFE9CF" ink="#6B3200" />
@@ -114,55 +138,107 @@ export function ReportScreen({ report }: { report: StudentListReport }) {
         </p>
       ) : (
         <>
-          <Input
-            type="search"
-            aria-label="Search name or card number"
-            placeholder="Search name or card number"
-            className="h-12 text-base"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <Button variant="outline" className="h-11 w-full gap-1.5" onClick={exportPdf} disabled={exporting}>
-            <Download className="size-4" aria-hidden />
-            {exporting ? "Preparing…" : "Download PDF"}
-          </Button>
-          {(show !== "all" || words.length > 0) && (
+          <div className="flex gap-2">
+            <Input
+              type="search"
+              aria-label={report.allCourses ? "Search student, card number or course" : "Search name or card number"}
+              placeholder={report.allCourses ? "Find student or course" : "Name or card number"}
+              className="h-12 min-w-0 flex-1 text-base"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Button variant="outline" className="h-12 shrink-0 gap-1.5" onClick={exportPdf} disabled={exporting} aria-label="Download PDF">
+              <Download className="size-4" aria-hidden />
+              {exporting ? "…" : "PDF"}
+            </Button>
+          </div>
+          {(searching || (!report.allCourses && show !== "all")) && (
             <p className="text-muted-foreground text-xs">
               Listing {shown.length} of {report.rows.length}. The PDF always has every row.
             </p>
           )}
 
-          {shown.length === 0 ? (
-            <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">Nobody matches.</p>
-          ) : report.allCourses ? (
-            <div className="space-y-2">
-              {courses.map((c) => (
-                // Keyed on searching too, so a search opens the folds that hold a match and clearing it closes them again.
-                <details key={`${c.courseId}:${words.length > 0}`} open={words.length > 0 || courses.length === 1} className="rounded-2xl border bg-white">
-                  <summary className="cursor-pointer px-3 py-3">
-                    <span className="text-sm font-semibold break-words">{c.course}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[#f1e8fb] px-2.5 py-0.5 text-xs font-semibold text-[#4a1f7d]">
-                        {c.total} {c.total === 1 ? "student" : "students"}
-                      </span>
-                      {c.notPaid > 0 && (
-                        <span className="rounded-full bg-[#FFE9CF] px-2.5 py-0.5 text-xs font-semibold text-[#6B3200]">{c.notPaid} not paid</span>
-                      )}
-                      {c.rows.length < c.total && <span className="text-muted-foreground text-xs">{c.rows.length} listed below</span>}
-                    </span>
-                  </summary>
-                  <Rows rows={c.rows} />
-                </details>
-              ))}
-            </div>
+          {!report.allCourses ? (
+            shown.length === 0 ? (
+              <Nobody />
+            ) : (
+              <div className="rounded-2xl border bg-white">
+                <Rows rows={shown} />
+              </div>
+            )
+          ) : !searching ? (
+            tiles.length === 0 ? (
+              <Nobody />
+            ) : (
+              <>
+                <h2 className="pt-1 text-sm font-semibold">
+                  {tiles.length} {tiles.length === 1 ? "course" : "courses"}. Tap one to see its students.
+                </h2>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{tiles.map(tile)}</ul>
+              </>
+            )
           ) : (
-            <div className="rounded-2xl border bg-white">
-              <Rows rows={shown} />
-            </div>
+            <>
+              {tiles.length > 0 && (
+                <>
+                  <h2 className="pt-1 text-sm font-semibold">Courses ({tiles.length})</h2>
+                  <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">{tiles.map(tile)}</ul>
+                </>
+              )}
+              <h2 className="pt-1 text-sm font-semibold">Students ({shown.length})</h2>
+              {shown.length === 0 ? (
+                <Nobody />
+              ) : (
+                <div className="rounded-2xl border bg-white">
+                  <Rows rows={shown} withCourse />
+                </div>
+              )}
+            </>
           )}
         </>
       )}
     </div>
+  );
+}
+
+function Nobody() {
+  return <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">Nobody matches.</p>;
+}
+
+/** One course: how many students the chosen filter means, and how the course splits into paid, not paid and free. */
+function CourseTile({ group, show, teacher, href }: { group: CourseGroup; show: ShowFilter; teacher?: string; href: string }) {
+  const col = accentColor(group.courseId);
+  const what = show === "all" ? (group.total === 1 ? "student" : "students") : STATUS[show].label.toLowerCase();
+  return (
+    <li className="min-w-0">
+      <Link
+        href={href}
+        data-course={group.courseId}
+        data-name={group.course}
+        data-counts={`${group.total}/${group.paid}/${group.notPaid}/${group.free}`}
+        className="focus-visible:ring-ring flex h-full flex-col gap-1.5 rounded-2xl border-2 p-2.5 focus-visible:ring-2 focus-visible:outline-none"
+        style={{ backgroundColor: col.tint, borderColor: col.edge, color: col.ink }}
+      >
+        <span className="block text-sm leading-snug font-bold break-words">{courseTitle(group.course, teacher)}</span>
+        {teacher && <span className="block text-xs font-medium break-words">{teacher}</span>}
+        <span className="mt-auto flex items-baseline gap-1">
+          <span className="text-2xl font-bold tabular-nums">{countFor(group, show)}</span>
+          <span className="text-xs font-semibold">{what}</span>
+        </span>
+        <span className="flex h-1.5 overflow-hidden rounded-full bg-white" aria-hidden>
+          <span className="bg-[#1F8A4C]" style={{ width: `${(group.paid / group.total) * 100}%` }} />
+          <span className="bg-[#E8851C]" style={{ width: `${(group.notPaid / group.total) * 100}%` }} />
+          <span className="bg-[#9b97ad]" style={{ width: `${(group.free / group.total) * 100}%` }} />
+        </span>
+        {show === "all" && (
+          <span
+            className={`self-start rounded-full px-2 py-0.5 text-xs font-semibold ${group.notPaid > 0 ? "bg-[#FFE9CF] text-[#6B3200]" : "bg-[#E4F5EA] text-[#0F5130]"}`}
+          >
+            {group.notPaid > 0 ? `${group.notPaid} not paid` : "Nobody owes"}
+          </span>
+        )}
+      </Link>
+    </li>
   );
 }
 
@@ -188,23 +264,24 @@ function Total({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className="focus-visible:ring-ring min-h-16 rounded-2xl border-2 px-3 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+      className="focus-visible:ring-ring min-h-14 min-w-0 rounded-xl border-2 px-0.5 py-1.5 text-center focus-visible:ring-2 focus-visible:outline-none"
       style={active ? { backgroundColor: solid, borderColor: solid, color: "#ffffff" } : { backgroundColor: tint, borderColor: tint, color: ink }}
     >
-      <span className="block text-xs font-semibold">{label}</span>
-      <span className="block text-2xl font-bold tabular-nums">{value}</span>
+      <span className="block text-xl leading-tight font-bold tabular-nums">{value}</span>
+      <span className="block text-[11px] leading-tight font-semibold">{label}</span>
     </button>
   );
 }
 
-function Rows({ rows }: { rows: StudentListReport["rows"] }) {
+function Rows({ rows, withCourse }: { rows: StudentListReport["rows"]; withCourse?: boolean }) {
   return (
-    <ul className="divide-y border-t">
+    <ul className="divide-y">
       {rows.map((r) => (
         // The same student appears once per course, so the key is both.
         <li key={`${r.courseId}:${r.studentId}`} data-row className="flex items-center gap-3 px-3 py-2.5">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium break-words">{r.name}</span>
+            {withCourse && <span className="text-muted-foreground block text-xs break-words">{r.course}</span>}
             <span className="text-muted-foreground block font-mono text-xs">{r.cardNumber ?? "—"}</span>
           </span>
           <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS[r.status].className}`}>

@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { courseDisplayName } from "@/lib/course-name";
 import { db } from "@/lib/db";
+import { parseMonthParam } from "@/lib/report-half-no-charge";
 import {
   buildStudentList,
   currentColomboMonth,
   reportableCourses,
 } from "@/lib/report-student-list";
+import { courseTitle, monthKey, parseShow, stepMonth, studentListHref } from "@/lib/student-list-view";
 
 import { BackToReports } from "../back-to-reports";
 import { ReportScreen } from "../report-screen";
@@ -37,10 +39,9 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
   const teacherId = toId(params.teacherId);
   const courseId = toId(params.courseId);
 
-  const asked = toStr(params.month);
-  const now = currentColomboMonth();
-  const [year, month] =
-    asked && /^\d{4}-\d{2}$/.test(asked) ? asked.split("-").map(Number) : [now.year, now.month];
+  // A real month from 2000 to 2100, else this month: the arrows below do arithmetic on it.
+  const { year, month } = parseMonthParam(toStr(params.month), currentColomboMonth());
+  const show = parseShow(toStr(params.show));
 
   // Independent reads, so they run side by side. On a remote database every
   // query is a few hundred milliseconds of round trip; asked one after another
@@ -63,18 +64,43 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
     ? (await db.teacher.findUnique({ where: { id: teacherScoped }, select: { name: true } }))?.name ?? null
     : null;
 
-  const monthValue = `${year}-${String(month).padStart(2, "0")}`;
+  const monthValue = monthKey(year, month);
+  const teacherByCourse = Object.fromEntries(courses.map((c) => [c.id, c.teacher.name]));
+  // Set only when one course was asked for AND this login may see it.
+  const course = report.course;
+  const before = stepMonth(year, month, -1);
+  const after = stepMonth(year, month, 1);
+  const monthHref = (m: { year: number; month: number }) =>
+    studentListHref({ month: monthKey(m.year, m.month), courseId, teacherId, show });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-3">
       <div>
-        <BackToReports />
-        <h1 className="text-2xl font-semibold tracking-tight">Student list report</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Who has paid for a course in a given month. Read-only, by billing month —
-          a fee stamped for that month counts however late it was taken.
-        </p>
+        {courseId ? (
+          <Button asChild variant="ghost" className="-ml-3 h-11 px-3">
+            <Link href={studentListHref({ month: monthValue, teacherId, show })}>&larr; All courses</Link>
+          </Button>
+        ) : (
+          <BackToReports />
+        )}
+        <h1 className="text-2xl font-semibold tracking-tight break-words">
+          {course ? courseTitle(course.name, course.teacher) : "Student list"}
+        </h1>
+        {course && <p className="text-muted-foreground text-sm">{course.teacher}</p>}
       </div>
+
+      <nav aria-label="Month" className="flex items-center gap-2">
+        <MonthArrow href={before && monthHref(before)} label="Previous month">
+          <ChevronLeft className="size-5" aria-hidden />
+        </MonthArrow>
+        <p className="min-w-0 flex-1 text-center">
+          <span className="block text-lg leading-tight font-bold">{report.label}</span>
+          <span className="text-muted-foreground block text-xs">Billing month</span>
+        </p>
+        <MonthArrow href={after && monthHref(after)} label="Next month">
+          <ChevronRight className="size-5" aria-hidden />
+        </MonthArrow>
+      </nav>
 
       {blocked && (
         <p className="border-destructive bg-destructive-soft text-destructive rounded-lg border px-4 py-3 text-sm">
@@ -84,13 +110,13 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
 
       {/* Folded so the figures come first. Keyed on the selection, so it closes again once a new one is shown. */}
       <details key={`${courseId ?? ""}|${teacherId ?? ""}|${monthValue}`} className="bg-muted rounded-2xl border">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-1 [&::-webkit-details-marker]:hidden">
           <SlidersHorizontal className="size-5 shrink-0" aria-hidden />
           <span className="min-w-0">
-            <span className="block text-sm font-semibold">{isTeacher ? "Change month or course" : "Change month, teacher or course"}</span>
-            <span className="text-muted-foreground block text-xs">
-              {report.label} · {(isTeacher ? ownName : teachers.find((t) => t.id === teacherId)?.name) ?? "All teachers"}
-            </span>
+            <span className="block text-sm font-semibold">{isTeacher ? "Jump to a course or month" : "Pick a teacher, course or month"}</span>
+            {teacherId && !isTeacher && (
+              <span className="text-muted-foreground block text-xs">{teachers.find((t) => t.id === teacherId)?.name}</span>
+            )}
           </span>
         </summary>
         <form className="grid grid-cols-2 items-end gap-3 border-t p-3">
@@ -132,7 +158,28 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
       </details>
 
       {/* Keyed on the selection: a new selection remounts rather than syncing. */}
-      <ReportScreen key={`${courseId ?? ""}|${teacherId ?? ""}|${monthValue}`} report={report} />
+      <ReportScreen
+        key={`${courseId ?? ""}|${teacherId ?? ""}|${monthValue}|${show}`}
+        report={report}
+        initialShow={show}
+        monthValue={monthValue}
+        teacherId={teacherId}
+        teacherByCourse={teacherByCourse}
+      />
     </div>
+  );
+}
+
+/** A 44 px step to the month before or after; greyed where there is none. */
+function MonthArrow({ href, label, children }: { href: string | null; label: string; children: React.ReactNode }) {
+  const box = "grid size-11 shrink-0 place-items-center rounded-xl border bg-white";
+  return href ? (
+    <Link href={href} aria-label={label} className={`${box} focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none`}>
+      {children}
+    </Link>
+  ) : (
+    <span className={`${box} opacity-40`} aria-hidden>
+      {children}
+    </span>
   );
 }

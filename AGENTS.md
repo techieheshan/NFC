@@ -467,8 +467,9 @@ test points at the sentence to update. Checklist:
   `payslips/page.tsx` and `payslips/voucher/page.tsx` accept any `YYYY-MM` and reach
   `monthInstants`, which throws a RangeError ("Invalid time value") for a well-formed year such
   as `0999` or `9999` (checked on `monthInstants`), so `?month=0999-05` shows the error page
-  instead of the current month; `reports/page.tsx` and `reports/not-paid/page.tsx` also accept
-  any `YYYY-MM` (month `00`, `13`…). The new `/reports/half-no-charge` bounds the year to
+  instead of the current month; `reports/not-paid/page.tsx` also accepts
+  any `YYYY-MM` (month `00`, `13`…); the student list, now `reports/student-list/page.tsx`, uses
+  `parseMonthParam` since it gained month arrows. The new `/reports/half-no-charge` bounds the year to
   2000-2100 and takes a real month only (`parseMonthParam` in `report-half-no-charge.ts`,
   junk means the current month); the later job can reuse it.
 - **KNOWN ISSUE, old Receipts page (decided: not fixed now; a later small job):**
