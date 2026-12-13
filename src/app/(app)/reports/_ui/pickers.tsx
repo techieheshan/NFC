@@ -55,8 +55,9 @@ export function Trigger({
   label,
   value,
   wrap,
+  bare,
   ...props
-}: { icon: keyof typeof ICONS; label: string; value: string; /** Show a long value on two lines instead of cutting it. */ wrap?: boolean } & React.ComponentProps<"button">) {
+}: { icon: keyof typeof ICONS; label: string; value: string; /** Show a long value on two lines instead of cutting it. */ wrap?: boolean; /** No arrow, for a narrow box. */ bare?: boolean } & React.ComponentProps<"button">) {
   const Icon = ICONS[icon];
   return (
     <button
@@ -69,7 +70,7 @@ export function Trigger({
         <span className="text-muted-foreground block text-[11px] leading-tight">{label}</span>
         <span className={`block text-sm font-semibold ${wrap ? "break-words" : "truncate"}`}>{value}</span>
       </span>
-      <ChevronDown className="size-4 shrink-0" aria-hidden />
+      {!bare && <ChevronDown className="size-4 shrink-0" aria-hidden />}
     </button>
   );
 }

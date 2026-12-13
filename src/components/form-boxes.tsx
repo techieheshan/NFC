@@ -198,7 +198,7 @@ type TimeProps = ValueProps & {
 /** "14:05" → "2:05 PM". */
 export function clockText(value: string): string {
   const m = /^(\d{2}):(\d{2})/.exec(value);
-  if (!m) return "Choose a time";
+  if (!m) return "Choose";
   const h = Number(m[1]);
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
 }
@@ -231,7 +231,7 @@ function TimeInner(props: TimeProps) {
       <Sheet
         title={label}
         hint="Hour, then minutes, then Set."
-        trigger={<Trigger wrap icon="time" label={label} id={id} aria-invalid={invalid || undefined} onClick={open} value={clockText(value)} />}
+        trigger={<Trigger wrap bare icon="time" label={label} id={id} aria-invalid={invalid || undefined} onClick={open} value={clockText(value)} />}
       >
         {(close) => (
           <>
