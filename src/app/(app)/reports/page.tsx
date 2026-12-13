@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { CalendarDays, CircleAlert, Clock, Percent, ReceiptText, Users, Wallet, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { courseDisplayName } from "@/lib/course-name";
+import { DAY_COLORS } from "@/lib/day-colors";
 import { db } from "@/lib/db";
 import {
   buildStudentList,
@@ -14,7 +16,7 @@ import { ReportScreen } from "./report-screen";
 
 export const metadata = { title: "Reports" };
 
-const FIELD = "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
+const FIELD = "border-input bg-background h-11 w-full min-w-0 rounded-md border px-3 py-1 text-base shadow-xs";
 
 function toStr(v: string | string[] | undefined): string | undefined {
   const raw = Array.isArray(v) ? v[0] : v;
@@ -23,6 +25,44 @@ function toStr(v: string | string[] | undefined): string | undefined {
 function toId(v: string | string[] | undefined): number | undefined {
   const n = Number(toStr(v));
   return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+const TILE =
+  "focus-visible:ring-ring flex h-auto min-h-14 items-center justify-start gap-2 rounded-2xl border-2 px-3 text-sm leading-tight font-semibold whitespace-normal focus-visible:ring-2 focus-visible:outline-none";
+
+/** Borrows a weekday's swatch: a set of clearly different, non-status colours. */
+function tileColors(day: keyof typeof DAY_COLORS, current?: boolean) {
+  const col = DAY_COLORS[day];
+  return current
+    ? { backgroundColor: col.solid, borderColor: col.solid, color: "#ffffff" }
+    : { backgroundColor: col.tint, borderColor: col.edge, color: col.ink };
+}
+
+/** One big coloured way into a report; the one on screen is filled. */
+function ReportTile({
+  href,
+  day,
+  icon: Icon,
+  current,
+  children,
+}: {
+  href: string;
+  day: keyof typeof DAY_COLORS;
+  icon: LucideIcon;
+  current?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={TILE}
+      style={tileColors(day, current)}
+    >
+      <Icon className="size-5 shrink-0" aria-hidden />
+      <span className="min-w-0">{children}</span>
+    </Link>
+  );
 }
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
@@ -64,25 +104,35 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const monthValue = `${year}-${String(month).padStart(2, "0")}`;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-4">
       {/* The other reports live under /reports/*; this is the way in. */}
-      <nav className="flex flex-wrap gap-2">
-        <Button asChild variant="secondary" className="h-12 px-4 text-base"><Link href="/reports">Student list</Link></Button>
-        <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/class-schedule">Class schedule</Link></Button>
-        <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/timetable">Timetable</Link></Button>
+      <nav aria-label="Reports" className="grid grid-cols-2 gap-2">
+        <ReportTile href="/reports" day="MON" icon={Users} current>Student list</ReportTile>
+        <ReportTile href="/reports/class-schedule" day="TUE" icon={CalendarDays}>Class schedule</ReportTile>
+        <ReportTile href="/reports/timetable" day="WED" icon={Clock}>Timetable</ReportTile>
         {!isTeacher && (
           <>
-            <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/not-paid">Not paid</Link></Button>
-            <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/monthly-income">Month-end</Link></Button>
+            <ReportTile href="/reports/not-paid" day="SAT" icon={CircleAlert}>Not paid</ReportTile>
+            <ReportTile href="/reports/monthly-income" day="FRI" icon={Wallet}>Month-end</ReportTile>
           </>
         )}
         {/* The review of what staff recorded as Half or No charge: the admin's, so only the admin sees the way in. */}
         {user.role === "ADMIN" && (
-          <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/half-no-charge">Half &amp; No charge</Link></Button>
+          <Button asChild variant="outline" className={TILE} style={tileColors("THU")}>
+            <Link href="/reports/half-no-charge">
+              <Percent className="size-5 shrink-0" aria-hidden />
+              Half &amp; No charge
+            </Link>
+          </Button>
         )}
         {/* Every payment day by day, with receipt numbers: money detail, so the admin's alone, like the button above. */}
         {user.role === "ADMIN" && (
-          <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/payment-details">Payment details</Link></Button>
+          <Button asChild variant="outline" className={TILE} style={tileColors("SUN")}>
+            <Link href="/reports/payment-details">
+              <ReceiptText className="size-5 shrink-0" aria-hidden />
+              Payment details
+            </Link>
+          </Button>
         )}
       </nav>
 
@@ -100,8 +150,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </p>
       )}
 
-      <form className="flex flex-wrap items-end gap-3 rounded-xl border p-4">
-        <div className="space-y-2">
+      <form className="bg-muted grid grid-cols-2 items-end gap-3 rounded-xl border p-3">
+        <div className="col-span-2 space-y-2">
           <label htmlFor="teacherId" className="block text-sm font-medium">Teacher</label>
           {isTeacher ? (
             // Fixed, and not a form field at all — there is nothing to submit.
@@ -116,7 +166,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           )}
         </div>
 
-        <div className="min-w-56 flex-1 space-y-2">
+        <div className="col-span-2 space-y-2">
           <label htmlFor="courseId" className="block text-sm font-medium">Course</label>
           <select id="courseId" name="courseId" className={`${FIELD} w-full`} defaultValue={courseId ?? ""}>
             {/* A teacher's "all" is all of THEIR courses: the option submits an
@@ -128,13 +178,13 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </select>
         </div>
 
-        <div className="space-y-2">
+        <div className="col-span-2 space-y-2">
           <label htmlFor="month" className="block text-sm font-medium">Month</label>
           <input id="month" name="month" type="month" className={FIELD} defaultValue={monthValue} />
         </div>
 
-        <Button type="submit">Show</Button>
-        <Button asChild variant="ghost"><Link href="/reports">Clear</Link></Button>
+        <Button type="submit" className="h-11">Show</Button>
+        <Button asChild variant="outline" className="h-11 bg-white"><Link href="/reports">Clear</Link></Button>
       </form>
 
       {/* Keyed on the selection: a new selection remounts rather than syncing. */}
