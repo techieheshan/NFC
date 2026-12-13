@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { KeyRound, Pencil, Plus } from "lucide-react";
+import { KeyRound, Pencil, Phone, Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,14 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 import type { ActionState } from "./actions";
 
@@ -69,7 +61,7 @@ export function TeacherManager({
             {rows.filter((r) => r.active).length} active of {rows.length}
           </p>
         </div>
-        <Button onClick={() => setCreating(true)} className="gap-2">
+        <Button onClick={() => setCreating(true)} className="h-11 shrink-0 gap-2">
           <Plus className="size-4" aria-hidden />
           Add teacher
         </Button>
@@ -87,84 +79,25 @@ export function TeacherManager({
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>NIC</TableHead>
-                <TableHead>Phone</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead>Login</TableHead>
-                <TableHead className="w-28">Status</TableHead>
-                <TableHead className="w-56 text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id} className={row.active ? "" : "opacity-60"}>
-                  <TableCell className="font-medium">{row.name}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.nic ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.phone ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.joinDate ?? "—"}
-                  </TableCell>
-                  <TableCell>
-                    {row.username ? (
-                      <span className="font-mono text-xs">{row.username}</span>
-                    ) : (
-                      <Badge variant="outline">No login</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={row.active ? "default" : "secondary"}>
-                      {row.active ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => setEditing(row)}
-                      >
-                        <Pencil className="size-3.5" aria-hidden />
-                        Edit
-                      </Button>
-                      {row.userId && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setResetting(row)}
-                        >
-                          <KeyRound className="size-3.5" aria-hidden />
-                          Password
-                        </Button>
-                      )}
-                      <form action={toggleAction}>
-                        <input type="hidden" name="id" value={row.id} />
-                        <input
-                          type="hidden"
-                          name="active"
-                          value={row.active ? "false" : "true"}
-                        />
-                        <Button variant="outline" size="sm" type="submit">
-                          {row.active ? "Deactivate" : "Reactivate"}
-                        </Button>
-                      </form>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <>
+          <ul className="space-y-2">
+            {rows.filter((r) => r.active).map((row) => (
+              <TeacherCard key={row.id} row={row} toggleAction={toggleAction} onEdit={setEditing} onReset={setResetting} />
+            ))}
+          </ul>
+          {rows.some((r) => !r.active) && (
+            <details className="rounded-2xl border">
+              <summary className="text-muted-foreground flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">
+                Turned off ({rows.filter((r) => !r.active).length})
+              </summary>
+              <ul className="space-y-2 p-3 pt-0">
+                {rows.filter((r) => !r.active).map((row) => (
+                  <TeacherCard key={row.id} row={row} toggleAction={toggleAction} onEdit={setEditing} onReset={setResetting} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
 
       <TeacherDialog
@@ -192,6 +125,71 @@ export function TeacherManager({
         />
       )}
       </div>
+  );
+}
+
+/**
+ * One teacher: name and status, the phone as a tap-to-call link, the login name (or "No login"), then Edit and Password side by side and
+ * Deactivate full width. Same three actions as the old table row, every button 44 px.
+ */
+function TeacherCard({
+  row,
+  toggleAction,
+  onEdit,
+  onReset,
+}: {
+  row: TeacherRow;
+  toggleAction: (formData: FormData) => Promise<void>;
+  onEdit: (row: TeacherRow) => void;
+  onReset: (row: TeacherRow) => void;
+}) {
+  return (
+    <li className={`rounded-2xl border bg-white p-3 ${row.active ? "" : "opacity-70"}`}>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
+            <span className="break-words">{row.name}</span>
+            {!row.active && <Badge variant="secondary">Off</Badge>}
+          </p>
+          <p className="text-muted-foreground text-sm">{row.phone ?? "No phone"}</p>
+        </div>
+        {row.phone && (
+          <a
+            href={`tel:${row.phone}`}
+            aria-label={`Call ${row.name}`}
+            className="focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full bg-[#f1e8fb] text-[#6b2fb3] focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Phone className="size-5" aria-hidden />
+          </a>
+        )}
+      </div>
+      <p className="text-muted-foreground mt-1 text-sm">
+        Login: {row.username ? <span className="font-mono text-xs">{row.username}</span> : "none"}
+        {row.nic ? ` · NIC ${row.nic}` : ""}
+        {row.joinDate ? ` · joined ${row.joinDate}` : ""}
+      </p>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <Button variant="outline" className="h-11 gap-1 px-1 text-sm" onClick={() => onEdit(row)}>
+          <Pencil className="size-4 shrink-0" aria-hidden />
+          Edit
+        </Button>
+        {row.userId ? (
+          <Button variant="outline" className="h-11 gap-1 px-1 text-sm" onClick={() => onReset(row)}>
+            <KeyRound className="size-4 shrink-0" aria-hidden />
+            Password
+          </Button>
+        ) : (
+          <span />
+        )}
+        <form action={toggleAction} className="flex">
+          <input type="hidden" name="id" value={row.id} />
+          <input type="hidden" name="active" value={row.active ? "false" : "true"} />
+          <Button variant="outline" type="submit" className="h-11 flex-1 px-1 text-sm">
+            {row.active ? "Deactivate" : "Reactivate"}
+          </Button>
+        </form>
+      </div>
+    </li>
   );
 }
 
