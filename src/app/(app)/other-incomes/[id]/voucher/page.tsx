@@ -40,10 +40,11 @@ export default async function IncomeVoucherPage({ params }: PageProps<"/other-in
       </div>
 
       <div id="voucher" className="space-y-4 rounded-xl border bg-white p-6 text-black">
-        <div className="flex items-start justify-between gap-4 border-b pb-3">
+        <div className="flex items-start justify-between gap-4 border-b border-black pb-3">
           <div>
             <p className="text-lg font-semibold">Income voucher</p>
-            <p className="text-sm">{income.cancelled ? "CANCELLED" : "Money received"}</p>
+            {/* A cancelled voucher must not pass for a receipt at a glance. */}
+            <p className={income.cancelled ? "mt-1 inline-block border-2 border-black px-2 text-xl font-bold tracking-widest" : "text-sm"}>{income.cancelled ? "CANCELLED" : "Money received"}</p>
           </div>
           <p className="text-lg font-semibold tabular-nums">{incomeVoucherRef(income.id)}</p>
         </div>
@@ -59,8 +60,8 @@ export default async function IncomeVoucherPage({ params }: PageProps<"/other-in
           {income.cancelled && (<><dt className="font-medium">Cancelled</dt><dd>{income.cancelledBy ?? "an admin"}: {income.cancelReason}</dd></>)}
         </dl>
         <div className="grid grid-cols-2 gap-8 pt-8 text-xs">
-          <p className="border-t pt-1">Received by (signature)</p>
-          <p className="border-t pt-1">Checked by (signature)</p>
+          <p className="border-t border-black pt-1">Received by (signature)</p>
+          <p className="border-t border-black pt-1">Checked by (signature)</p>
         </div>
       </div>
     </div>

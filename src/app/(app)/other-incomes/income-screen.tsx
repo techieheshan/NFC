@@ -186,10 +186,13 @@ function AddDialog({
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">How it came in</legend>
+            {/* What is SENT is this hidden field. React 19 resets the form after a refused save, which put the radios back to
+                Cash underneath while the screen still showed Bank, and the next save recorded a bank transfer as cash. */}
+            <input type="hidden" name="method" value={method} />
             <div className="grid grid-cols-2 gap-2">
               {(["CASH", "BANK"] as const).map((m) => (
                 <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${method === m ? "border-primary border-2 font-medium" : ""}`}>
-                  <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />
+                  <input type="radio" name="methodChoice" value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />
                   {m === "CASH" ? <Banknote className="size-4" aria-hidden /> : <Building2 className="size-4" aria-hidden />}
                   {m === "CASH" ? "Cash" : "Bank transfer"}
                 </label>
