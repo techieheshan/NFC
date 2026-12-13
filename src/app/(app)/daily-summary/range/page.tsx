@@ -36,7 +36,6 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
   const unreconciled = reconcileWarning(r);
   const cancelled = cancelledLine(b.cancelled);
   const withPayments = r.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);
-  const noPayments = r.courses.filter((c) => !withPayments.includes(c));
   const docQuery = `from=${b.from}&to=${b.to}`;
   const btn = "flex h-12 items-center justify-center gap-2 rounded-xl text-base font-bold";
 
@@ -160,7 +159,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
                 <ClassBlock c={c} breakdown={b.breakdown} />
               </li>
             ))}
-            {noPayments.length > 0 && <li className="text-muted-foreground break-words text-xs">No payments: {noPayments.map((c) => c.course).join(", ")}</li>}
+            {withPayments.length === 0 && <li className="text-muted-foreground text-sm">No course took a payment.</li>}
           </ul>
         </details>
       </section>

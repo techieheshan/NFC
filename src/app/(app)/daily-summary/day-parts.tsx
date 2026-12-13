@@ -210,7 +210,6 @@ function SectionIcon({ color, children }: { color: string; children: ReactNode }
 /** "By course", "Admission and smart card replacement", "Collected by staff". */
 export function DetailSections({ report, staff, breakdown }: { report: DailySummary; staff: readonly StaffCollected[]; breakdown?: readonly CourseBreakdown[] }) {
   const withPayments = report.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);
-  const noPayments = report.courses.filter((c) => !withPayments.includes(c));
   return (
     <section className="divide-y rounded-xl border">
       <Expander label="By course" row icon={<SectionIcon color="bg-[#f1e8fb] text-[#4a1f7d]"><BookOpen className="size-4" /></SectionIcon>}>
@@ -221,7 +220,6 @@ export function DetailSections({ report, staff, breakdown }: { report: DailySumm
             </li>
           ))}
           {withPayments.length === 0 && <li className="text-muted-foreground text-sm">No course took a payment.</li>}
-          {noPayments.length > 0 && <li className="text-muted-foreground break-words text-xs">No payments: {noPayments.map((c) => c.course).join(", ")}</li>}
         </ul>
       </Expander>
       <Expander label="Admission and smart card replacement" row icon={<SectionIcon color="bg-[#e3eefc] text-[#123a6b]"><IdCard className="size-4" /></SectionIcon>}>
