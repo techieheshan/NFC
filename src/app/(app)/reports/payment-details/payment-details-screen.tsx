@@ -3,6 +3,7 @@ import { Ban, ChevronDown, ChevronRight, Download, Printer } from "lucide-react"
 
 import { Button } from "@/components/ui/button";
 import { to12Hour } from "@/lib/colombo-time";
+import { DAY_COLORS, weekdayOf } from "@/lib/day-colors";
 import { dayLong, dayShort, money, type DayStats, type PaymentDetails, type PaymentRec } from "@/lib/payment-details";
 
 import { csvHref, printHref, screenHref } from "./links";
@@ -38,13 +39,13 @@ export function PaymentDetailsScreen({ details, openDay }: { details: PaymentDet
       </div>
 
       <section className="space-y-2">
-        <h2 className="font-medium">Summary by day</h2>
+        <h2 className="text-base font-bold">Summary by day</h2>
         <ul className="space-y-2">
           {details.days.map(({ d, list, st }) => {
             const open = d === openDay;
             const empty = list.length === 0;
             return (
-              <li key={d} id={`day-${d}`} className="rounded-xl border">
+              <li key={d} id={`day-${d}`} className="overflow-hidden rounded-2xl border-2" style={{ borderColor: empty ? "#e6e0f3" : DAY_COLORS[weekdayOf(d)].edge }}>
                 {empty ? (
                   <div className="text-muted-foreground flex min-h-12 items-center justify-between gap-2 px-3 py-2 text-sm">
                     <span>{dayLong(d)}</span>
@@ -55,11 +56,12 @@ export function PaymentDetailsScreen({ details, openDay }: { details: PaymentDet
                     href={open ? screenHref(from, to) : `${screenHref(from, to, d)}#day-${d}`}
                     aria-expanded={open}
                     className="flex min-h-12 items-center gap-2 px-3 py-2 text-sm"
+                    style={{ backgroundColor: DAY_COLORS[weekdayOf(d)].tint, color: DAY_COLORS[weekdayOf(d)].ink }}
                   >
                     {open ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{dayLong(d)}</span>
-                      <span className="text-muted-foreground block text-xs">
+                      <span className="block text-xs">
                         {st.rows} {st.rows === 1 ? "payment" : "payments"} · {st.receipts} {st.receipts === 1 ? "receipt" : "receipts"}
                         {st.canc > 0 && <span className="text-destructive"> · {st.canc} cancelled</span>}
                       </span>
@@ -72,19 +74,19 @@ export function PaymentDetailsScreen({ details, openDay }: { details: PaymentDet
             );
           })}
         </ul>
-        <div className="bg-muted flex min-h-12 items-center justify-between rounded-xl px-3 text-sm font-semibold">
+        <div data-total className="flex min-h-12 items-center justify-between gap-2 rounded-2xl bg-[#6b2fb3] px-3 py-1 text-sm font-bold text-white">
           <span>Total, {grand.rows} payments · {grand.receipts} receipts</span>
           <span className="tabular-nums">{money(grand.total)}</span>
         </div>
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-medium">Class fees by tier</h2>
+        <h2 className="text-base font-bold">Class fees by tier</h2>
         {details.tiers.length === 0 ? (
           <p className="text-muted-foreground text-sm">No class fees in this range.</p>
         ) : (
-          <table className="w-full overflow-hidden rounded-xl border text-sm">
-            <thead className="bg-muted text-left">
+          <table className="w-full overflow-hidden rounded-2xl border bg-white text-sm">
+            <thead className="bg-[#f1e8fb] text-left text-[#4a1f7d]">
               <tr>
                 <th className="p-3 font-medium">Tier</th>
                 <th className="p-3 text-right font-medium">Payments</th>
@@ -113,18 +115,18 @@ export function PaymentDetailsScreen({ details, openDay }: { details: PaymentDet
 
 function Tiles({ st }: { st: DayStats }) {
   const tiles = [
-    { label: "Total collected", value: `Rs. ${money(st.total)}`, wide: true },
-    { label: "Class fees", value: money(st.cls) },
-    { label: "Admission", value: money(st.adm) },
-    { label: "Smart card", value: money(st.card) },
-    { label: "Payments / receipts", value: `${st.rows} / ${st.receipts}` },
+    { label: "Total collected", value: `Rs. ${money(st.total)}`, wide: true, color: "bg-[#6b2fb3] text-white" },
+    { label: "Class fees", value: money(st.cls), color: "bg-[#e3eefc] text-[#123a6b]" },
+    { label: "Admission", value: money(st.adm), color: "bg-[#e4f6ea] text-[#0f4f2c]" },
+    { label: "Smart card", value: money(st.card), color: "bg-[#ffead0] text-[#6a3200]" },
+    { label: "Payments / receipts", value: `${st.rows} / ${st.receipts}`, color: "bg-[#ebeaf0] text-[#3a3650]" },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {tiles.map((t) => (
-        <div key={t.label} className={`rounded-xl border p-3 ${t.wide ? "bg-primary text-primary-foreground col-span-2 sm:col-span-1" : ""}`}>
-          <dt className={`text-xs ${t.wide ? "" : "text-muted-foreground"}`}>{t.label}</dt>
-          <dd className="text-lg font-semibold tabular-nums">{t.value}</dd>
+        <div key={t.label} className={`min-w-0 rounded-2xl px-3 py-2 ${t.color} ${t.wide ? "col-span-2 sm:col-span-4" : ""}`}>
+          <dt className="text-xs font-semibold">{t.label}</dt>
+          <dd className={`font-bold tabular-nums break-words ${t.wide ? "text-3xl" : "text-xl"}`}>{t.value}</dd>
         </div>
       ))}
     </dl>
