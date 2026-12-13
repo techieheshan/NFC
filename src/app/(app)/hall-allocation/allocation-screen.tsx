@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { AlertTriangle, ChevronRight, DoorOpen, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, DoorOpen, Pencil, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { hallColor } from "@/lib/hall-colors";
 import { HallIcon } from "@/lib/hall-icons";
 import type { AllocatedClass } from "@/lib/halls";
 
@@ -45,7 +46,8 @@ export function AllocationScreen({
   const [message, setMessage] = useState<{ kind: "warn" | "error"; text: string } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [pickingKey, setPickingKey] = useState<string | null>(null);
-  const [onlyNone, setOnlyNone] = useState(false);
+  // Which classes are listed: all, only those with no hall, or only one hall. A filter, never a copy of the rows (rule 17).
+  const [filter, setFilter] = useState<"all" | "none" | number>("all");
 
   function move(klass: AllocatedClass, hallId: string) {
     setBusyKey(klass.key);
@@ -70,7 +72,11 @@ export function AllocationScreen({
   }
 
   const unassigned = classes.filter((c) => !c.hall).length;
-  const shown = onlyNone ? classes.filter((c) => !c.hall) : classes;
+  const shown = classes.filter((c) => (filter === "all" ? true : filter === "none" ? !c.hall : c.hall?.id === filter));
+  // Halls that have a class today, with how many (the chips under the day bar). Counted from the same rows the cards show.
+  const used = new Map<number, { hall: NonNullable<AllocatedClass["hall"]>; count: number }>();
+  for (const c of classes) if (c.hall) used.set(c.hall.id, { hall: c.hall, count: (used.get(c.hall.id)?.count ?? 0) + 1 });
+  const usedList = [...used.values()].sort((a, b) => a.hall.name.localeCompare(b.hall.name));
   const picking = classes.find((c) => c.key === pickingKey) ?? null;
 
   return (
@@ -104,65 +110,85 @@ export function AllocationScreen({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-muted-foreground mr-auto text-sm">
-              {classes.length} {classes.length === 1 ? "class" : "classes"}
-              {unassigned > 0 && ` · ${unassigned} with no hall`}
-            </p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Show classes in">
+            <FilterChip active={filter === "all"} onClick={() => setFilter("all")} color="#6b2fb3" tint="#f1e8fb" ink="#4a1f7d">
+              All · {classes.length}
+            </FilterChip>
             {unassigned > 0 && (
-              <button
-                type="button"
-                aria-pressed={onlyNone}
-                onClick={() => setOnlyNone((v) => !v)}
-                className={`min-h-11 rounded-full border px-4 text-sm font-medium ${onlyNone ? "border-[#E8851C] bg-[#FFE9CF] text-[#6B3200]" : "bg-white"}`}
-              >
-                {onlyNone ? "Show all" : "Only no hall"}
-              </button>
+              <FilterChip active={filter === "none"} onClick={() => setFilter("none")} color="#E8851C" tint="#FFE9CF" ink="#6B3200">
+                No hall · {unassigned}
+              </FilterChip>
             )}
+            {usedList.map(({ hall, count }) => {
+              const col = hallColor(hall.id);
+              return (
+                <FilterChip key={hall.id} active={filter === hall.id} onClick={() => setFilter(hall.id)} color={col.solid} tint={col.tint} ink={col.ink}>
+                  <HallIcon icon={hall.icon} className="size-4" />
+                  {hall.name} · {count}
+                </FilterChip>
+              );
+            })}
           </div>
 
-          <ul className="space-y-2">
-            {shown.map((c) => (
-              <li key={c.key} className="rounded-2xl border bg-white p-3">
-                <p className="text-base font-semibold break-words">{c.course}</p>
-                <p className="text-muted-foreground text-sm">
-                  {c.teacher} · {c.startTime}–{c.endTime}
-                  {c.kind === "ADDITIONAL" && " · additional class"}
-                </p>
-
-                <button
-                  type="button"
-                  disabled={pending && busyKey === c.key}
-                  onClick={() => setPickingKey(c.key)}
-                  className={`focus-visible:ring-ring mt-3 flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 text-left focus-visible:ring-2 focus-visible:outline-none ${
-                    c.hall ? "bg-[#f8f4fd]" : "border-[#E8851C] bg-[#FFF3E3]"
-                  }`}
-                  aria-label={`Hall for ${c.course}: ${c.hall?.name ?? "none yet"}. Tap to change.`}
+          <ul className="space-y-3">
+            {shown.length === 0 && <li className="text-muted-foreground rounded-2xl border border-dashed p-6 text-center text-sm">No classes match.</li>}
+            {shown.map((c) => {
+              const col = c.hall ? hallColor(c.hall.id) : null;
+              const saving = pending && busyKey === c.key;
+              return (
+                <li
+                  key={c.key}
+                  className="overflow-hidden rounded-2xl border bg-white"
+                  style={{ borderLeft: `8px solid ${col ? col.solid : "#E8851C"}` }}
                 >
-                  <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${c.hall ? "bg-[#f1e8fb] text-[#6b2fb3]" : "bg-[#FFE9CF] text-[#6B3200]"}`}>
-                    {c.hall ? <HallIcon icon={c.hall.icon} className="size-5" /> : <DoorOpen className="size-5" aria-hidden />}
-                  </span>
-                  <span className="min-w-0 flex-1 text-base font-medium">{c.hall ? c.hall.name : "No hall yet"}</span>
-                  <span className="text-muted-foreground text-sm">{pending && busyKey === c.key ? "Saving…" : "Change"}</span>
-                  <ChevronRight className="text-muted-foreground size-5 shrink-0" aria-hidden />
-                </button>
+                  <div className="p-3">
+                    <p className="text-base leading-snug font-semibold break-words">{c.course}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="rounded-full bg-[#f1e8fb] px-2.5 py-0.5 text-sm font-semibold text-[#4a1f7d]">
+                        {c.startTime}–{c.endTime}
+                      </span>
+                      <span className="text-muted-foreground text-sm">
+                        {c.teacher}
+                        {c.kind === "ADDITIONAL" && " · additional class"}
+                      </span>
+                    </div>
 
-                {c.overridden && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1 text-sm text-[#6b2fb3]">Moved for this day · usually {c.defaultHall?.name ?? "no hall"}</span>
-                    <Button
-                      variant="outline"
-                      className="h-11 gap-1.5"
-                      disabled={pending && busyKey === c.key}
-                      onClick={() => move(c, "")}
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setPickingKey(c.key)}
+                      className="focus-visible:ring-ring mt-3 flex min-h-16 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+                      style={{ backgroundColor: col ? col.tint : "#FFF3E3", borderColor: col ? col.edge : "#E8851C", color: col ? col.ink : "#6B3200" }}
+                      aria-label={`Hall for ${c.course}: ${c.hall?.name ?? "none yet"}. Tap to change.`}
                     >
-                      <RotateCcw className="size-4" aria-hidden />
-                      Back to usual
-                    </Button>
+                      <span className="grid size-11 shrink-0 place-items-center rounded-full text-white" style={{ backgroundColor: col ? col.solid : "#E8851C" }}>
+                        {c.hall ? <HallIcon icon={c.hall.icon} className="size-6" /> : <DoorOpen className="size-6" aria-hidden />}
+                      </span>
+                      <span className="min-w-0 flex-1 text-lg leading-tight font-bold break-words">{c.hall ? c.hall.name : "No hall yet"}</span>
+                      <span
+                        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
+                        style={{ backgroundColor: col ? col.solid : "#E8851C" }}
+                      >
+                        <Pencil className="size-4" aria-hidden />
+                        {saving ? "Saving…" : c.hall ? "Change" : "Choose"}
+                      </span>
+                    </button>
+
+                    {c.overridden && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#f1e8fb] p-2">
+                        <span className="min-w-0 flex-1 px-1 text-sm font-medium text-[#4a1f7d]">
+                          Moved for this day · usually {c.defaultHall?.name ?? "no hall"}
+                        </span>
+                        <Button variant="outline" className="h-11 gap-1.5 bg-white" disabled={saving} onClick={() => move(c, "")}>
+                          <RotateCcw className="size-4" aria-hidden />
+                          Back to usual
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
@@ -217,22 +243,36 @@ function HallSheet({
         <div className="grid grid-cols-2 gap-2">
           {halls.map((h) => {
             const current = klass.hall?.id === h.id;
+            const usual = klass.defaultHall?.id === h.id;
             const note = clash[h.id];
+            const col = hallColor(h.id);
             return (
               <button
                 key={h.id}
                 type="button"
                 aria-pressed={current}
                 onClick={() => onChoose(h.id)}
-                className={`focus-visible:ring-ring flex min-h-16 flex-col items-start gap-1 rounded-xl border p-2.5 text-left focus-visible:ring-2 focus-visible:outline-none ${
-                  current ? "border-primary bg-[#f1e8fb] ring-primary ring-2" : "bg-white"
-                }`}
+                className="focus-visible:ring-ring flex min-h-24 flex-col items-start gap-1.5 rounded-xl border-2 p-2.5 text-left focus-visible:ring-2 focus-visible:outline-none"
+                style={
+                  current
+                    ? { backgroundColor: col.solid, borderColor: col.solid, color: "#ffffff" }
+                    : { backgroundColor: col.tint, borderColor: col.edge, color: col.ink }
+                }
               >
                 <span className="flex w-full items-center gap-2">
-                  <HallIcon icon={h.icon} className="size-5 shrink-0 text-[#6b2fb3]" />
-                  <span className="min-w-0 flex-1 text-sm font-semibold break-words">{h.name}</span>
+                  <span
+                    className="grid size-9 shrink-0 place-items-center rounded-full"
+                    style={current ? { backgroundColor: "#ffffff", color: col.solid } : { backgroundColor: col.solid, color: "#ffffff" }}
+                  >
+                    <HallIcon icon={h.icon} className="size-5" />
+                  </span>
+                  {current && <Check className="ml-auto size-5 shrink-0" aria-label="Current hall" />}
                 </span>
-                {note && <span className="text-xs font-medium text-[#92400e]">In use: {note}</span>}
+                <span className="text-sm leading-tight font-bold break-words">{h.name}</span>
+                {usual && !current && <span className="text-xs font-semibold opacity-80">Usual hall</span>}
+                {note && (
+                  <span className="rounded-md bg-[#FFE9CF] px-1.5 py-0.5 text-xs font-semibold text-[#6B3200]">In use: {note}</span>
+                )}
               </button>
             );
           })}
@@ -257,5 +297,33 @@ function HallSheet({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  color,
+  tint,
+  ink,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  color: string;
+  tint: string;
+  ink: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className="flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-semibold"
+      style={active ? { backgroundColor: color, borderColor: color, color: "#ffffff" } : { backgroundColor: tint, borderColor: tint, color: ink }}
+    >
+      {children}
+    </button>
   );
 }
