@@ -43,7 +43,7 @@ export function instituteLines(report: MonthlyIncome): [string, string][] {
   ];
   if (i.otherIncome) lines.push(["Other income", i.otherIncome]);
   if (i.extraPayments) lines.push(["Extra payments", i.extraPayments]);
-  lines.push(["Xenon expenses", `-${i.xenonExpenses}`]);
+  lines.push(["Xenon expenses", i.xenonExpenses === "0.00" ? "0.00" : `-${i.xenonExpenses}`]);
   if (i.adjustments)
     lines.push(
       ["Recovered from teachers and staff (salary adjustments)", i.adjustments.recovered],

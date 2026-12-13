@@ -105,7 +105,7 @@ export function IncomeScreen({ report, pdf }: { report: MonthlyIncome; pdf: Reac
           <Line label="Smart-card income" value={i.smartCardIncome} />
           {i.otherIncome && <Line label="Other income" value={i.otherIncome} />}
           {i.extraPayments && <Line label="Extra payments" value={i.extraPayments} />}
-          <Line label="Xenon expenses" value={`-${i.xenonExpenses}`} muted />
+          <Line label="Xenon expenses" value={i.xenonExpenses === "0.00" ? "0.00" : `-${i.xenonExpenses}`} muted />
           {i.adjustments && (
             <>
               <Line label="Recovered from teachers and staff (salary adjustments)" value={i.adjustments.recovered} />
