@@ -15,15 +15,18 @@ export function ReportHeader({
   hint,
   sub,
   back = { href: "/reports", label: "Back to Reports" },
+  action,
 }: {
   title: string;
   hint?: string;
   /** Part of what is being looked at (a teacher's name), so it shows on phones too. */
   sub?: string;
   back?: { href: string; label: string };
+  /** A small link or button at the right end of the line. */
+  action?: React.ReactNode;
 }) {
   return (
-    <div className="-mt-3 sm:mt-0">
+    <div>
       <div className="flex items-center gap-2">
         <Link
           href={back.href}
@@ -32,10 +35,11 @@ export function ReportHeader({
         >
           <ChevronLeft className="size-6" aria-hidden />
         </Link>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl leading-tight font-semibold tracking-tight break-words">{title}</h1>
           {sub && <p className="text-muted-foreground text-sm break-words">{sub}</p>}
         </div>
+        {action}
       </div>
       {hint && <p className="text-muted-foreground mt-1 hidden text-sm sm:block">{hint}</p>}
     </div>

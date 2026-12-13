@@ -58,7 +58,7 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">User Roles</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
             Who can sign in, grouped by role.
           </p>
         </div>

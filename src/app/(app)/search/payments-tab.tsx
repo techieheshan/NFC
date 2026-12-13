@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { PaymentKind } from "@prisma/client";
 
+import { ReportHeader } from "@/app/(app)/reports/_ui/parts";
 import { DateBox, SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
@@ -103,14 +104,12 @@ export async function PaymentsSearchPage({ searchParams }: PageProps<"/search">)
         ].filter(Boolean).join(" · ");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Read-only. Card numbers match on any part, so the last few printed
-          digits are enough.
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <ReportHeader
+        title="Search"
+        hint="Read-only. Card numbers match on any part, so the last few printed digits are enough."
+        back={{ href: "/search", label: "Back" }}
+      />
 
       {/* The card front door. Tapping opens the profile directly — the same
           continuous reader the attendance counter arms. */}

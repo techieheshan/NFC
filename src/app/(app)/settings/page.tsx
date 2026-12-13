@@ -19,7 +19,7 @@ export default async function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           The institute&apos;s configurable values, in one place. Nothing here is
           hardcoded in the app — these rows are what it reads.
         </p>

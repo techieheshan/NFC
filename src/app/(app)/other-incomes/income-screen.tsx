@@ -52,7 +52,7 @@ export function IncomeScreen({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Other incomes</h1>
-          <p className="text-muted-foreground text-sm">Money that came in with no bill: a donation, rent, a supplier refund.</p>
+          <p className="hidden sm:block text-muted-foreground text-sm">Money that came in with no bill: a donation, rent, a supplier refund.</p>
         </div>
         <Button className="min-h-11 gap-2" onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />

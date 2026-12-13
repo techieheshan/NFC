@@ -45,7 +45,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
         <h1 className="text-2xl font-semibold tracking-tight">
           {user.role === "ADMIN" ? "Receipts & Cancel" : "Receipts"}
         </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           Find a receipt to reprint.
           {user.role === "ADMIN" &&
             " Cancelling voids the whole receipt, with a reason on record."}

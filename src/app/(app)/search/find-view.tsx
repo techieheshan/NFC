@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { ArrowLeft, Ban, CheckCircle2, CircleAlert, MinusCircle, Search, X } from "lucide-react";
+import { Ban, CheckCircle2, CircleAlert, MinusCircle, Search, X } from "lucide-react";
 
+import { StudentFace } from "@/components/student-face";
 import { Button } from "@/components/ui/button";
 import type { FindFilters, FindResult, MonthStatus } from "@/lib/find-students";
 
+import { ReportHeader } from "../reports/_ui/parts";
 import { FilterSheet, type FilterOptions } from "./find-filters";
 import { FindPdfButton } from "./find-pdf-button";
 import { clearFilters, findHref, PAYMENTS_TAB, SEARCH_START, withoutParam, type FindParams } from "./links";
@@ -47,19 +49,17 @@ export function FindView({
   const close = result.hits.filter((h) => h.close);
 
   return (
-    <div className="mx-auto max-w-lg space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <Button asChild variant="ghost" className="-ml-3 h-11 px-3">
-          <Link href={SEARCH_START}><ArrowLeft className="size-4" aria-hidden /> Back</Link>
-        </Button>
-        <Button asChild variant="ghost" className="h-11 px-3">
-          <Link href={PAYMENTS_TAB}>Payments search</Link>
-        </Button>
-      </div>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Find a student</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Name in any order, part of a card number, or the last digits of a phone.</p>
-      </div>
+    <div className="mx-auto max-w-lg space-y-3">
+      <ReportHeader
+        title="Find a student"
+        hint="Name in any order, part of a card number, or the last digits of a phone."
+        back={{ href: SEARCH_START, label: "Back" }}
+        action={
+          <Button asChild variant="ghost" className="-mr-2 h-11 shrink-0 px-2 text-[#4a1f7d]">
+            <Link href={PAYMENTS_TAB}>Payments search</Link>
+          </Button>
+        }
+      />
 
       {/* keyed on the search (rule 17): a new search remounts the box with its own default */}
       <form key={JSON.stringify(params)} method="get" action="/search" className="flex gap-2" role="search">
@@ -151,21 +151,12 @@ function Rows({ hits }: { hits: FindResult["hits"] }) {
         const s = STATUS[h.status];
         const line = [h.cardNumber ?? "No card number", h.school, h.year].filter(Boolean).join(" · ");
         return (
-          <li key={h.id}>
-            <Link href={`/students/${h.id}`} className="flex min-h-16 items-center gap-3 px-3 py-2">
-              <span className="bg-secondary text-primary grid size-12 shrink-0 place-items-center overflow-hidden rounded-full text-base font-semibold">
-                {h.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={h.photoUrl} alt="" className="size-full object-cover" loading="lazy" />
-                ) : (
-                  initials(h.name)
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium break-words">{h.name}</span>
-                <span className="text-muted-foreground block text-xs break-words">{line}</span>
-              </span>
-              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${s.cls}`}>
+          <li key={h.id} className="flex items-center gap-3 py-2 pl-2">
+            <StudentFace src={h.photoUrl} name={h.name} fallback={initials(h.name)} />
+            <Link href={`/students/${h.id}`} className="flex min-h-[88px] min-w-0 flex-1 flex-col justify-center gap-1 pr-3">
+              <span className="block text-base leading-snug font-semibold break-words">{h.name}</span>
+              <span className="text-muted-foreground block text-xs break-words">{line}</span>
+              <span className={`inline-flex w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${s.cls}`}>
                 <s.Icon className="size-3.5" aria-hidden />
                 {s.word}
               </span>

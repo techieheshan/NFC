@@ -35,7 +35,7 @@ export default async function SalaryAdjustmentsPage({ searchParams }: PageProps<
         <h1 className="text-xl font-semibold">Salary adjustments</h1>
         <Button asChild className="min-h-11"><Link href="/salary-adjustments/new">New adjustment</Link></Button>
       </div>
-      <p className="text-muted-foreground text-sm">Share an expense with teachers or staff, or pay them part of an income as a bonus. Teachers see it as a line on their payslip; staff are on the monthly list.</p>
+      <p className="text-muted-foreground hidden text-sm sm:block">Share an expense with teachers or staff, or pay them part of an income as a bonus. Teachers see it as a line on their payslip; staff are on the monthly list.</p>
       <form method="get" className="bg-muted flex flex-wrap items-end gap-3 rounded-xl border p-3">
         <div className="min-w-44 flex-1">
           <MonthBox name="month" label="Payroll month" defaultValue={value} />

@@ -46,7 +46,7 @@ export default async function SetupPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Setup</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Things set once and touched rarely.</p>
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">Things set once and touched rarely.</p>
       </div>
 
       <ul className="space-y-2">

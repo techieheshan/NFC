@@ -32,7 +32,7 @@ export function StreamsScreen({ streams, subjects }: { streams: StreamRow[]; sub
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Streams &amp; subjects</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           Which subjects each stream offers. Registration uses this to narrow what staff pick from. Turning one off here only removes
           the link, never the subject.
         </p>

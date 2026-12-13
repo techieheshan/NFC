@@ -83,7 +83,7 @@ export function AllocationScreen({
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Hall Allocation</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           Which room each class is in {date === today ? "today" : "on this day"}. A move here is for that one day only; the usual hall stays as it is.
         </p>
       </div>

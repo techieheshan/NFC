@@ -26,7 +26,7 @@ export default async function StaffPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Staff people</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           Who can sign the day. Logins and passwords are on User Roles; this list only shows what each person may sign.
         </p>
       </div>

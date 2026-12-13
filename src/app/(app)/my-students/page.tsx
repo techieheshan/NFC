@@ -1,6 +1,7 @@
 import { Phone, Search, User } from "lucide-react";
 import Link from "next/link";
 
+import { StudentFace } from "@/components/student-face";
 import { SelectBox } from "@/components/form-boxes";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
@@ -138,15 +139,8 @@ export default async function MyStudentsPage({ searchParams }: PageProps<"/my-st
             const chipState = s.dropped ? "dropped" : s.state;
             const chip = chipState ? statusChip(chipState) : null;
             return (
-              <li key={s.id} className="flex min-h-[68px] items-center gap-2.5 border-b py-2.5 pr-1.5 pl-3 last:border-b-0">
-                <span className="flex h-[54px] w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#f1eaff]">
-                  {s.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- stored, already-compressed photo; same pattern as the student profile
-                    <img src={s.photoUrl} alt="" width={44} height={54} loading="lazy" decoding="async" className="size-full object-cover" />
-                  ) : (
-                    <User className="size-6 text-[#8133d6]" aria-hidden />
-                  )}
-                </span>
+              <li key={s.id} className="flex min-h-[104px] items-center gap-2.5 border-b py-2 pr-1.5 pl-2 last:border-b-0">
+                <StudentFace src={s.photoUrl} name={s.name} fallback={<User className="size-8" aria-hidden />} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] leading-snug font-semibold break-words">{s.name}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5">

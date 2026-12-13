@@ -96,7 +96,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="flex-1 px-4 pt-3 pb-6 sm:pt-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   );
