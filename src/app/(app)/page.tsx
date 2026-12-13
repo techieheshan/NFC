@@ -5,6 +5,8 @@ import { auth } from "@/auth";
 import { navFor } from "@/config/nav";
 import { BIG_TILE_KEYS, GROUP_CLASS, groupOf, isAdminOnly } from "@/lib/dashboard-tiles";
 
+import { TeacherDashboard } from "./teacher-dashboard";
+
 /**
  * Main Dashboard — the tile grid.
  *
@@ -20,6 +22,9 @@ import { BIG_TILE_KEYS, GROUP_CLASS, groupOf, isAdminOnly } from "@/lib/dashboar
 export default async function DashboardPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  // A teacher gets their own home (hello, today's classes, four buttons); ADMIN and STAFF keep the tile grid.
+  if (session.user.role === "TEACHER") return <TeacherDashboard user={session.user} />;
 
   const tiles = navFor(session.user.role, "terminal");
   const big = tiles.filter((t) => (BIG_TILE_KEYS as readonly string[]).includes(t.key));
