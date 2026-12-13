@@ -7,6 +7,7 @@ import { courseDisplayName } from "@/lib/course-name";
 import { db } from "@/lib/db";
 import { buildNotPaid, currentColomboMonth } from "@/lib/report-not-paid";
 
+import { BackToReports } from "../back-to-reports";
 import { NotPaidScreen } from "./not-paid-report";
 
 export const metadata = { title: "Not paid" };
@@ -63,6 +64,7 @@ export default async function NotPaidPage({ searchParams }: PageProps<"/reports/
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
+        <BackToReports />
         <h1 className="text-2xl font-semibold tracking-tight">Not paid</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Who owes a month, by billing month — the same check the counter&apos;s

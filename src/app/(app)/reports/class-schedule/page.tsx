@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { buildClassSchedule } from "@/lib/report-class-schedule";
 import { DAYS, DAY_LABEL } from "@/lib/schedule-time";
 
+import { BackToReports } from "../back-to-reports";
 import { ScheduleScreen } from "./schedule-report";
 
 export const metadata = { title: "Class schedule" };
@@ -57,6 +58,7 @@ export default async function ClassSchedulePage({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
+        <BackToReports />
         <h1 className="text-2xl font-semibold tracking-tight">Class schedule</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           The recurring weekly timetable — active classes only. Read-only.

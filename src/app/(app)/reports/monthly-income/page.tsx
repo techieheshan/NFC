@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { buildMonthlyIncome, currentColomboMonth } from "@/lib/report-monthly-income";
 
+import { BackToReports } from "../back-to-reports";
 import { IncomeScreen } from "./income-report";
 
 export const metadata = { title: "Month-end roll-up" };
@@ -30,6 +31,7 @@ export default async function MonthlyIncomePage({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
+        <BackToReports />
         <h1 className="text-2xl font-semibold tracking-tight">Month-end roll-up</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           The month closed off: each teacher&rsquo;s share, what the institute kept,

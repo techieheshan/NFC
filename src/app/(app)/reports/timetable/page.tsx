@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { buildTimetable, currentColomboDate } from "@/lib/report-timetable";
 import { courseScopeFor } from "@/lib/reports";
 
+import { BackToReports } from "../back-to-reports";
 import { TimetableScreen } from "./timetable-report";
 
 export const metadata = { title: "Timetable" };
@@ -60,6 +61,7 @@ export default async function TimetablePage({ searchParams }: PageProps<"/report
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
+        <BackToReports />
         <h1 className="text-2xl font-semibold tracking-tight">Timetable</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           The week by room. Built from the same resolver the allocation screen
