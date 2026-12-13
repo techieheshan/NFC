@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
-import { DoorOpen, Pencil, Plus, Power } from "lucide-react";
+import { Pencil, Plus, Power } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,30 +9,21 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { hallColor } from "@/lib/hall-colors";
-import { HallIcon } from "@/lib/hall-icons";
-import {
-  DAYS,
-  DAY_LABEL,
-  attendanceWindow,
-  formatTime,
-} from "@/lib/schedule-time";
+import { DAYS } from "@/lib/schedule-time";
 
 import type { ActionState, HallOption, ScheduleFilters, ScheduleRow } from "./actions";
+import { ClassCard } from "./class-card";
 import { CoursePicker, type CourseOption } from "./course-picker";
+import { DayFold } from "./day-fold";
+import { DayChips, FormFooter, FormSection, TimeFields } from "./form-parts";
 import { HallField } from "./hall-field";
 import { WindowFields } from "./window-fields";
 
 const EMPTY: ActionState = { ok: false };
-
-const SELECT_CLASS =
-  "border-input bg-background focus-visible:ring-ring h-11 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none";
 
 type Props = {
   initialRows: ScheduleRow[];
@@ -109,27 +100,38 @@ export function ScheduleManager({
             const dayRows = rows.filter((r) => r.dayOfWeek === d);
             if (dayRows.length === 0) return null;
             return (
-              <details key={d} open={rows.every((r) => r.dayOfWeek === d)} className="rounded-2xl border bg-white">
-                <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-3">
-                  <span className="min-w-0 flex-1 text-base font-semibold">{DAY_LABEL[d]}</span>
-                  <span className="rounded-full bg-[#f1e8fb] px-2.5 py-0.5 text-sm font-semibold text-[#4a1f7d]">
-                    {dayRows.length} {dayRows.length === 1 ? "class" : "classes"}
-                  </span>
-                </summary>
-                <ul className="space-y-3 p-3 pt-1">
-                  {dayRows.map((row) => (
-                    <ScheduleCard
-                      key={row.id}
-                      row={row}
-                      onEdit={() => setEditing(row)}
-                      toggleAction={async (fd) => {
+              <DayFold key={d} day={d} count={dayRows.length} open={rows.every((r) => r.dayOfWeek === d)}>
+                {dayRows.map((row) => (
+                  <ClassCard
+                    key={row.id}
+                    day={row.dayOfWeek}
+                    row={row}
+                    hall={row.defaultHall}
+                    sub={`${row.teacher} · ${row.grade}`}
+                    chip={row.active ? undefined : "Off"}
+                    dimmed={!row.active}
+                  >
+                    <Button variant="outline" className="h-11 flex-1 gap-1.5" onClick={() => setEditing(row)}>
+                      <Pencil className="size-4" aria-hidden />
+                      Edit
+                    </Button>
+                    <form
+                      action={async (fd) => {
                         await toggleAction(fd);
                         onChanged();
                       }}
-                    />
-                  ))}
-                </ul>
-              </details>
+                      className="flex-1"
+                    >
+                      <input type="hidden" name="id" value={row.id} />
+                      <input type="hidden" name="active" value={row.active ? "false" : "true"} />
+                      <Button variant="outline" type="submit" className="h-11 w-full gap-1.5">
+                        <Power className="size-4" aria-hidden />
+                        {row.active ? "Turn off" : "Turn on"}
+                      </Button>
+                    </form>
+                  </ClassCard>
+                ))}
+              </DayFold>
             );
           })}
         </div>
@@ -194,15 +196,6 @@ function ScheduleDialog({
   // the rejected submission — otherwise a validation error clears the user's work.
   const v = state.values;
 
-  /**
-   * `defaultValue` on a <select> is only honoured at mount, so React's
-   * post-action form reset drops the selection back to the placeholder — and
-   * because that placeholder is `disabled`, the browser then omits `dayOfWeek`
-   * from the submission entirely and every retry fails.
-   *
-   * Keying these two on the echoed value remounts them with the right default
-   * after a rejected submit, which fixes it without making them controlled.
-   */
   const dayDefault = v?.dayOfWeek ?? row?.dayOfWeek ?? "";
   const activeDefault = v ? v.active === "on" : row ? row.active : true;
 
@@ -212,168 +205,45 @@ function ScheduleDialog({
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>{isCreate ? "Add schedule" : "Edit schedule"}</DialogTitle>
-            <DialogDescription>
-              A recurring weekly session. The same course can run on several days.
-            </DialogDescription>
+            <DialogDescription>Every week, same day and time.</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
+          <div className="space-y-3 py-3">
             {row && <input type="hidden" name="id" value={row.id} />}
 
-            <CoursePicker
-              courses={courses}
-              defaultValue={v?.courseId ? Number(v.courseId) : row?.courseId}
-            />
+            <FormSection step={1} title="Class">
+              <CoursePicker courses={courses} defaultValue={v?.courseId ? Number(v.courseId) : row?.courseId} />
+            </FormSection>
 
-            <div className="space-y-2">
-              <Label htmlFor="dayOfWeek">Day of week</Label>
-              <select
-                key={`day-${dayDefault}`}
-                id="dayOfWeek"
-                name="dayOfWeek"
-                className={SELECT_CLASS}
-                defaultValue={dayDefault}
-                required
-              >
-                <option value="" disabled>
-                  Select day…
-                </option>
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {DAY_LABEL[d]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <FormSection step={2} title="When">
+              <DayChips value={dayDefault} />
+              <TimeFields start={v?.startTime ?? row?.startTime ?? ""} end={v?.endTime ?? row?.endTime ?? ""} />
+            </FormSection>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="startTime">Start time</Label>
-                <Input
-                  id="startTime"
-                  className="h-11"
-                  name="startTime"
-                  type="time"
-                  defaultValue={v?.startTime ?? row?.startTime ?? ""}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="endTime">End time</Label>
-                <Input
-                  id="endTime"
-                  className="h-11"
-                  name="endTime"
-                  type="time"
-                  defaultValue={v?.endTime ?? row?.endTime ?? ""}
-                  required
-                />
-              </div>
-            </div>
-
-            <HallField
-              name="defaultHallId"
-              label="Default hall"
-              value={v?.defaultHallId ?? (row?.defaultHall ? String(row.defaultHall.id) : "")}
-              halls={halls}
-              current={row?.defaultHall}
-            />
+            <FormSection step={3} title="Where">
+              <HallField
+                name="defaultHallId"
+                label="Usual hall"
+                value={v?.defaultHallId ?? (row?.defaultHall ? String(row.defaultHall.id) : "")}
+                halls={halls}
+                current={row?.defaultHall}
+              />
+            </FormSection>
 
             <WindowFields
               opensBefore={Number(v?.attendanceOpensBeforeMin ?? row?.attendanceOpensBeforeMin ?? 30)}
               closesBefore={Number(v?.attendanceClosesBeforeMin ?? row?.attendanceClosesBeforeMin ?? 30)}
             />
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                key={`active-${activeDefault}`}
-                id="active"
-                name="active"
-                defaultChecked={activeDefault}
-              />
-              <Label htmlFor="active" className="min-h-11 flex-1 font-normal">
-                Active
-              </Label>
-            </div>
-
-            {state.error && (
-              <p role="alert" className="text-destructive text-sm">
-                {state.error}
-              </p>
-            )}
+            <Label htmlFor="active" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-3 text-base font-semibold">
+              <Checkbox key={`active-${activeDefault}`} id="active" name="active" className="size-6" defaultChecked={activeDefault} />
+              Active (on the timetable)
+            </Label>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" className="h-11" disabled={pending}>
-              {pending ? "Saving…" : isCreate ? "Create" : "Save"}
-            </Button>
-          </DialogFooter>
+          <FormFooter error={state.error} pending={pending} submitLabel={isCreate ? "Create" : "Save"} onCancel={() => onOpenChange(false)} />
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function ScheduleCard({
-  row,
-  onEdit,
-  toggleAction,
-}: {
-  row: ScheduleRow;
-  onEdit: () => void;
-  toggleAction: (formData: FormData) => Promise<void>;
-}) {
-  const w = attendanceWindow(row);
-  const col = row.defaultHall ? hallColor(row.defaultHall.id) : null;
-  return (
-    <li
-      className={`overflow-hidden rounded-2xl border bg-white ${row.active ? "" : "opacity-70"}`}
-      style={{ borderLeft: `8px solid ${row.active ? (col ? col.solid : "#E8851C") : "#c9c6d1"}` }}
-    >
-      <div className="p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-[#f1e8fb] px-3 py-1 text-base font-bold text-[#4a1f7d] tabular-nums">
-            {formatTime(row.startTime)} – {formatTime(row.endTime)}
-          </span>
-          {!row.active && <span className="rounded-full bg-[#eceaf1] px-2.5 py-0.5 text-xs font-semibold text-[#4a4658]">Off</span>}
-        </div>
-        <p className="mt-2 text-base leading-snug font-semibold break-words">{row.course}</p>
-        <p className="text-muted-foreground text-sm">
-          {row.teacher} · {row.grade}
-        </p>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span
-            className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
-            style={col ? { backgroundColor: col.tint, color: col.ink } : { backgroundColor: "#FFE9CF", color: "#6B3200" }}
-          >
-            {row.defaultHall ? <HallIcon icon={row.defaultHall.icon} className="size-4" /> : <DoorOpen className="size-4" aria-hidden />}
-            {row.defaultHall ? row.defaultHall.name : "No hall yet"}
-          </span>
-          {/* The attendance window this row implies, so staff can sanity-check the offsets without opening the form. */}
-          <span className="text-muted-foreground text-xs tabular-nums">
-            marks {w.opens}–{w.closes}
-          </span>
-        </div>
-
-        <div className="mt-3 flex gap-2">
-          <Button variant="outline" className="h-11 flex-1 gap-1.5" onClick={onEdit}>
-            <Pencil className="size-4" aria-hidden />
-            Edit
-          </Button>
-          <form action={toggleAction} className="flex-1">
-            <input type="hidden" name="id" value={row.id} />
-            <input type="hidden" name="active" value={row.active ? "false" : "true"} />
-            <Button variant="outline" type="submit" className="h-11 w-full gap-1.5">
-              <Power className="size-4" aria-hidden />
-              {row.active ? "Turn off" : "Turn on"}
-            </Button>
-          </form>
-        </div>
-      </div>
-    </li>
   );
 }
