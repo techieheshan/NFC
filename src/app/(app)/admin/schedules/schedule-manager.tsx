@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { DoorOpen, Pencil, Plus, Power } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -16,18 +15,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { hallColor } from "@/lib/hall-colors";
+import { HallIcon } from "@/lib/hall-icons";
 import {
   DAYS,
   DAY_LABEL,
-  DAY_SHORT,
   attendanceWindow,
   formatTime,
 } from "@/lib/schedule-time";
@@ -40,7 +32,7 @@ import { WindowFields } from "./window-fields";
 const EMPTY: ActionState = { ok: false };
 
 const SELECT_CLASS =
-  "border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none";
+  "border-input bg-background focus-visible:ring-ring h-11 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none";
 
 type Props = {
   initialRows: ScheduleRow[];
@@ -80,13 +72,13 @@ export function ScheduleManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           {rows.filter((r) => r.active).length} active of {rows.length}
         </p>
         <Button
           onClick={() => setCreating(true)}
-          className="gap-2"
+          className="h-11 gap-2"
           disabled={courses.length === 0}
         >
           <Plus className="size-4" aria-hidden />
@@ -111,81 +103,35 @@ export function ScheduleManager({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-20">Day</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Grade</TableHead>
-                <TableHead>Time</TableHead>
-                <TableHead className="w-24">Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const w = attendanceWindow(row);
-                return (
-                  <TableRow key={row.id} className={row.active ? "" : "opacity-60"}>
-                    <TableCell className="font-medium">
-                      {DAY_SHORT[row.dayOfWeek]}
-                    </TableCell>
-                    <TableCell className="max-w-72">
-                      {/* Composed names get long; truncate rather than let the
-                          Actions column slide off the right edge. */}
-                      <div className="truncate font-medium" title={row.course}>
-                        {row.course}
-                      </div>
-                      <div className="text-muted-foreground text-xs">{row.subject}</div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{row.teacher}</TableCell>
-                    <TableCell className="text-muted-foreground">{row.grade}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="tabular-nums">
-                        {formatTime(row.startTime)} – {formatTime(row.endTime)}
-                      </div>
-                      {/* The attendance window this row implies, so staff can
-                          sanity-check the offsets without opening the form. */}
-                      <div className="text-muted-foreground text-xs tabular-nums">
-                        marks {w.opens}–{w.closes}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={row.active ? "default" : "secondary"}>
-                        {row.active ? "Active" : "Inactive"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setEditing(row)}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          Edit
-                        </Button>
-                        <form action={async (fd) => { await toggleAction(fd); onChanged(); }}>
-                          <input type="hidden" name="id" value={row.id} />
-                          <input
-                            type="hidden"
-                            name="active"
-                            value={row.active ? "false" : "true"}
-                          />
-                          <Button variant="outline" size="sm" type="submit">
-                            {row.active ? "Deactivate" : "Reactivate"}
-                          </Button>
-                        </form>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="space-y-3">
+          {/* One fold per weekday (Monday first), each with its classes in time order. The list already arrives sorted that way. */}
+          {DAYS.map((d) => {
+            const dayRows = rows.filter((r) => r.dayOfWeek === d);
+            if (dayRows.length === 0) return null;
+            return (
+              <details key={d} open={rows.every((r) => r.dayOfWeek === d)} className="rounded-2xl border bg-white">
+                <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-3">
+                  <span className="min-w-0 flex-1 text-base font-semibold">{DAY_LABEL[d]}</span>
+                  <span className="rounded-full bg-[#f1e8fb] px-2.5 py-0.5 text-sm font-semibold text-[#4a1f7d]">
+                    {dayRows.length} {dayRows.length === 1 ? "class" : "classes"}
+                  </span>
+                </summary>
+                <ul className="space-y-3 p-3 pt-1">
+                  {dayRows.map((row) => (
+                    <ScheduleCard
+                      key={row.id}
+                      row={row}
+                      onEdit={() => setEditing(row)}
+                      toggleAction={async (fd) => {
+                        await toggleAction(fd);
+                        onChanged();
+                      }}
+                    />
+                  ))}
+                </ul>
+              </details>
+            );
+          })}
         </div>
       )}
 
@@ -262,7 +208,7 @@ function ScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>{isCreate ? "Add schedule" : "Edit schedule"}</DialogTitle>
@@ -305,6 +251,7 @@ function ScheduleDialog({
                 <Label htmlFor="startTime">Start time</Label>
                 <Input
                   id="startTime"
+                  className="h-11"
                   name="startTime"
                   type="time"
                   defaultValue={v?.startTime ?? row?.startTime ?? ""}
@@ -315,6 +262,7 @@ function ScheduleDialog({
                 <Label htmlFor="endTime">End time</Label>
                 <Input
                   id="endTime"
+                  className="h-11"
                   name="endTime"
                   type="time"
                   defaultValue={v?.endTime ?? row?.endTime ?? ""}
@@ -343,7 +291,7 @@ function ScheduleDialog({
                 name="active"
                 defaultChecked={activeDefault}
               />
-              <Label htmlFor="active" className="font-normal">
+              <Label htmlFor="active" className="min-h-11 flex-1 font-normal">
                 Active
               </Label>
             </div>
@@ -356,15 +304,76 @@ function ScheduleDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" className="h-11" disabled={pending}>
               {pending ? "Saving…" : isCreate ? "Create" : "Save"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ScheduleCard({
+  row,
+  onEdit,
+  toggleAction,
+}: {
+  row: ScheduleRow;
+  onEdit: () => void;
+  toggleAction: (formData: FormData) => Promise<void>;
+}) {
+  const w = attendanceWindow(row);
+  const col = row.defaultHall ? hallColor(row.defaultHall.id) : null;
+  return (
+    <li
+      className={`overflow-hidden rounded-2xl border bg-white ${row.active ? "" : "opacity-70"}`}
+      style={{ borderLeft: `8px solid ${row.active ? (col ? col.solid : "#E8851C") : "#c9c6d1"}` }}
+    >
+      <div className="p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[#f1e8fb] px-3 py-1 text-base font-bold text-[#4a1f7d] tabular-nums">
+            {formatTime(row.startTime)} – {formatTime(row.endTime)}
+          </span>
+          {!row.active && <span className="rounded-full bg-[#eceaf1] px-2.5 py-0.5 text-xs font-semibold text-[#4a4658]">Off</span>}
+        </div>
+        <p className="mt-2 text-base leading-snug font-semibold break-words">{row.course}</p>
+        <p className="text-muted-foreground text-sm">
+          {row.teacher} · {row.grade}
+        </p>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span
+            className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
+            style={col ? { backgroundColor: col.tint, color: col.ink } : { backgroundColor: "#FFE9CF", color: "#6B3200" }}
+          >
+            {row.defaultHall ? <HallIcon icon={row.defaultHall.icon} className="size-4" /> : <DoorOpen className="size-4" aria-hidden />}
+            {row.defaultHall ? row.defaultHall.name : "No hall yet"}
+          </span>
+          {/* The attendance window this row implies, so staff can sanity-check the offsets without opening the form. */}
+          <span className="text-muted-foreground text-xs tabular-nums">
+            marks {w.opens}–{w.closes}
+          </span>
+        </div>
+
+        <div className="mt-3 flex gap-2">
+          <Button variant="outline" className="h-11 flex-1 gap-1.5" onClick={onEdit}>
+            <Pencil className="size-4" aria-hidden />
+            Edit
+          </Button>
+          <form action={toggleAction} className="flex-1">
+            <input type="hidden" name="id" value={row.id} />
+            <input type="hidden" name="active" value={row.active ? "false" : "true"} />
+            <Button variant="outline" type="submit" className="h-11 w-full gap-1.5">
+              <Power className="size-4" aria-hidden />
+              {row.active ? "Turn off" : "Turn on"}
+            </Button>
+          </form>
+        </div>
+      </div>
+    </li>
   );
 }

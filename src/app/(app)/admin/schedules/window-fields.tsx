@@ -24,6 +24,8 @@ export function WindowFields({
           <Label htmlFor="attendanceOpensBeforeMin">Opens before start (min)</Label>
           <Input
             id="attendanceOpensBeforeMin"
+            className="h-11"
+            inputMode="numeric"
             name="attendanceOpensBeforeMin"
             type="number"
             min="0"
@@ -35,6 +37,8 @@ export function WindowFields({
           <Label htmlFor="attendanceClosesBeforeMin">Closes before end (min)</Label>
           <Input
             id="attendanceClosesBeforeMin"
+            className="h-11"
+            inputMode="numeric"
             name="attendanceClosesBeforeMin"
             type="number"
             min="0"

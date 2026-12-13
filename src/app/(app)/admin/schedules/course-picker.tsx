@@ -50,7 +50,7 @@ export function CoursePicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            className="w-full justify-between font-normal"
+            className="h-11 w-full justify-between font-normal"
           >
             <span className={cn("truncate", !selected && "text-muted-foreground")}>
               {selected ? selected.label : "Select course…"}

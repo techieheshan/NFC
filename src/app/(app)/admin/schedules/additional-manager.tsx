@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
-import { Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { DoorOpen, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,14 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { friendlyDate } from "@/lib/friendly-date";
+import { hallColor } from "@/lib/hall-colors";
+import { HallIcon } from "@/lib/hall-icons";
 import { attendanceWindow, formatTime } from "@/lib/schedule-time";
 
 import type { ActionState, AdditionalRow, DateRange, HallOption } from "./actions";
@@ -73,13 +67,13 @@ export function AdditionalManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           {rows.length} one-off {rows.length === 1 ? "class" : "classes"}
         </p>
         <Button
           onClick={() => setCreating(true)}
-          className="gap-2"
+          className="h-11 gap-2"
           disabled={courses.length === 0}
         >
           <Plus className="size-4" aria-hidden />
@@ -97,86 +91,74 @@ export function AdditionalManager({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-28">Date</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Time</TableHead>
-                <TableHead>Note</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const w = attendanceWindow(row);
-                const used = row.attendanceCount > 0;
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="whitespace-nowrap font-medium tabular-nums">
-                      {row.date}
-                      {row.date < today && (
-                        <Badge variant="secondary" className="ml-1.5">
-                          Past
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">{row.course}</TableCell>
-                    <TableCell className="text-muted-foreground">{row.teacher}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="tabular-nums">
-                        {formatTime(row.startTime)} – {formatTime(row.endTime)}
-                      </div>
-                      <div className="text-muted-foreground text-xs tabular-nums">
-                        marks {w.opens}–{w.closes}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground max-w-40 truncate">
-                      {row.note ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setEditing(row)}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          Edit
-                        </Button>
-                        {used ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5"
-                            disabled
-                            title={`${row.attendanceCount} attendance record(s) — kept as history`}
-                          >
-                            <Lock className="size-3.5" aria-hidden />
-                            Used
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5"
-                            onClick={() => setDeleting(row)}
-                          >
-                            <Trash2 className="size-3.5" aria-hidden />
-                            Delete
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <ul className="space-y-3">
+          {rows.map((row) => {
+            const w = attendanceWindow(row);
+            const used = row.attendanceCount > 0;
+            const past = row.date < today;
+            const col = row.hall ? hallColor(row.hall.id) : null;
+            return (
+              <li
+                key={row.id}
+                className={`overflow-hidden rounded-2xl border bg-white ${past ? "opacity-80" : ""}`}
+                style={{ borderLeft: `8px solid ${past ? "#c9c6d1" : col ? col.solid : "#E8851C"}` }}
+              >
+                <div className="p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#e3f0fb] px-3 py-1 text-base font-bold text-[#0b3a63]">{friendlyDate(row.date)}</span>
+                    {past && <span className="rounded-full bg-[#eceaf1] px-2.5 py-0.5 text-xs font-semibold text-[#4a4658]">Past</span>}
+                  </div>
+                  <p className="mt-2 text-base leading-snug font-semibold break-words">{row.course}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {row.teacher} · <span className="tabular-nums">{formatTime(row.startTime)} – {formatTime(row.endTime)}</span>
+                  </p>
+                  {row.note && <p className="mt-1 text-sm break-words">{row.note}</p>}
+
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span
+                      className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
+                      style={col ? { backgroundColor: col.tint, color: col.ink } : { backgroundColor: "#FFE9CF", color: "#6B3200" }}
+                    >
+                      {row.hall ? <HallIcon icon={row.hall.icon} className="size-4" /> : <DoorOpen className="size-4" aria-hidden />}
+                      {row.hall ? row.hall.name : "No hall yet"}
+                    </span>
+                    <span className="text-muted-foreground text-xs tabular-nums">
+                      marks {w.opens}–{w.closes}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex gap-2">
+                    <Button variant="outline" className="h-11 flex-1 gap-1.5" onClick={() => setEditing(row)}>
+                      <Pencil className="size-4" aria-hidden />
+                      Edit
+                    </Button>
+                    {used ? (
+                      <Button
+                        variant="outline"
+                        className="h-11 flex-1 gap-1.5"
+                        disabled
+                        title={`${row.attendanceCount} attendance record(s) — kept as history`}
+                      >
+                        <Lock className="size-4" aria-hidden />
+                        Used
+                      </Button>
+                    ) : (
+                      <Button variant="outline" className="h-11 flex-1 gap-1.5 text-destructive" onClick={() => setDeleting(row)}>
+                        <Trash2 className="size-4" aria-hidden />
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                  {used && (
+                    <p className="text-muted-foreground mt-1.5 text-xs">
+                      {row.attendanceCount} attendance record{row.attendanceCount === 1 ? "" : "s"} marked, so it is kept as history.
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <AdditionalDialog
@@ -252,7 +234,7 @@ function AdditionalDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>
@@ -276,6 +258,7 @@ function AdditionalDialog({
               <Label htmlFor="date">Date</Label>
               <Input
                 id="date"
+                className="h-11"
                 name="date"
                 type="date"
                 defaultValue={v?.date ?? row?.date ?? today}
@@ -288,6 +271,7 @@ function AdditionalDialog({
                 <Label htmlFor="startTime">Start time</Label>
                 <Input
                   id="startTime"
+                  className="h-11"
                   name="startTime"
                   type="time"
                   defaultValue={v?.startTime ?? row?.startTime ?? ""}
@@ -298,6 +282,7 @@ function AdditionalDialog({
                 <Label htmlFor="endTime">End time</Label>
                 <Input
                   id="endTime"
+                  className="h-11"
                   name="endTime"
                   type="time"
                   defaultValue={v?.endTime ?? row?.endTime ?? ""}
@@ -323,6 +308,7 @@ function AdditionalDialog({
               <Label htmlFor="note">Note (optional)</Label>
               <Input
                 id="note"
+                className="h-11"
                 name="note"
                 defaultValue={v?.note ?? row?.note ?? ""}
                 placeholder="e.g. Poya day extra class"
@@ -338,10 +324,10 @@ function AdditionalDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" className="h-11" disabled={pending}>
               {pending ? "Saving…" : isCreate ? "Create" : "Save"}
             </Button>
           </DialogFooter>
@@ -400,10 +386,10 @@ function DeleteDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="destructive" disabled={pending}>
+            <Button type="submit" variant="destructive" className="h-11" disabled={pending}>
               {pending ? "Deleting…" : "Delete"}
             </Button>
           </DialogFooter>

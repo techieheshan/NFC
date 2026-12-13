@@ -73,7 +73,7 @@ export function SchedulesScreen({
       </div>
 
       <Tabs defaultValue={tab}>
-        <TabsList>
+        <TabsList className="w-full group-data-horizontal/tabs:h-[52px]">
           <TabsTrigger value="weekly">Weekly timetable</TabsTrigger>
           <TabsTrigger value="additional">Additional classes</TabsTrigger>
         </TabsList>

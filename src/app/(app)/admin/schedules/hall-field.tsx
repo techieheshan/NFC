@@ -6,7 +6,7 @@ import { HallIcon } from "@/lib/hall-icons";
 import type { HallOption } from "./actions";
 
 const SELECT_CLASS =
-  "border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs";
+  "border-input bg-background flex h-11 w-full rounded-md border px-3 py-1 text-base shadow-xs";
 
 /**
  * The room a class meets in by default.
@@ -38,7 +38,7 @@ export function HallField({
     <div className="space-y-2">
       <Label htmlFor={name}>{label}</Label>
       <div className="flex items-center gap-2">
-        <span className="bg-secondary text-secondary-foreground grid size-9 shrink-0 place-items-center rounded-md">
+        <span className="bg-secondary text-secondary-foreground grid size-11 shrink-0 place-items-center rounded-md">
           <HallIcon icon={icon} className="size-4" />
         </span>
         <select
