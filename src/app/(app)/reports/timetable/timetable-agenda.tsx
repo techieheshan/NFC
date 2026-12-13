@@ -5,6 +5,7 @@ import { CalendarPlus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { to12Hour } from "@/lib/colombo-time";
+import { DAY_COLORS, weekdayOf } from "@/lib/day-colors";
 import { HallIcon } from "@/lib/hall-icons";
 import type { AgendaDay } from "@/lib/timetable-agenda";
 
@@ -42,6 +43,7 @@ export function TimetableAgenda({
     <div className={`space-y-4 ${className}`}>
       {days.map((day) => {
         const isToday = day.date === today;
+        const col = DAY_COLORS[weekdayOf(day.date)];
         return (
           <section
             key={day.date}
@@ -51,41 +53,39 @@ export function TimetableAgenda({
             aria-label={`${day.label} ${day.date}`}
           >
             <h2
-              className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${
-                isToday ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-              }`}
+              className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-base font-bold text-white ${isToday ? "ring-4 ring-[#6b2fb3]" : ""}`}
+              style={{ backgroundColor: col.solid }}
             >
               <span>
                 {day.label}
-                <span className={`ml-2 font-normal ${isToday ? "opacity-90" : "text-muted-foreground"}`}>
-                  {day.date}
-                </span>
+                <span className="ml-2 text-sm font-normal">{day.date}</span>
               </span>
-              {isToday && <span className="rounded bg-white/20 px-2 py-0.5 text-xs">Today</span>}
+              {isToday && <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-[#4a1f7d]">Today</span>}
             </h2>
 
             {day.entries.length === 0 ? (
-              <p className="text-muted-foreground px-3 py-3 text-sm">No classes.</p>
+              <p className="text-muted-foreground px-3 py-2 text-sm">No classes.</p>
             ) : (
               <ul className="mt-2 space-y-2">
                 {day.entries.map((e) => (
                   <li
                     key={e.key}
-                    className={`bg-card rounded-xl border p-3 ${e.additional ? "border-l-primary border-l-4" : ""}`}
+                    className={`rounded-xl border-2 p-3 ${e.additional ? "border-dashed" : ""}`}
+                    style={{ backgroundColor: col.tint, borderColor: e.additional ? col.solid : col.tint, color: col.ink }}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-base font-semibold tabular-nums">
                         {to12Hour(e.startTime)} – {to12Hour(e.endTime)}
                       </p>
                       {e.additional && (
-                        <Badge variant="outline" className="shrink-0 gap-1">
+                        <Badge variant="outline" className="shrink-0 gap-1 bg-white">
                           <CalendarPlus className="size-3" aria-hidden />
                           Additional
                         </Badge>
                       )}
                     </div>
                     <p className="mt-0.5 leading-snug font-medium break-words">{e.course}</p>
-                    <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
                       <span>{e.teacher}</span>
                       <span className="inline-flex items-center gap-1">
                         {e.hall ? <HallIcon icon={e.hall.icon} className="size-3.5" /> : null}
@@ -93,7 +93,7 @@ export function TimetableAgenda({
                       </span>
                     </p>
                     {e.overridden && (
-                      <p className="text-primary mt-1 text-xs">Moved here for the day</p>
+                      <p className="mt-1 text-xs font-bold">Moved here for the day</p>
                     )}
                   </li>
                 ))}
