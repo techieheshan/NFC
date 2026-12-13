@@ -16,7 +16,7 @@ import {
 export const metadata = { title: "Classes / Courses" };
 
 const SELECT_CLASS =
-  "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
+  "border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-base shadow-xs";
 
 /** Prisma Decimal -> fixed 2dp string for display and number inputs. */
 function money(value: unknown): string {
@@ -116,7 +116,7 @@ export default async function CoursesPage({
   const filters = (
     <form
       method="get"
-      className="bg-muted flex flex-wrap items-end gap-3 rounded-xl border p-4"
+      className="bg-muted grid grid-cols-2 items-end gap-3 rounded-xl border p-3"
     >
       <div className="space-y-1.5">
         <label htmlFor="teacher" className="block text-sm font-medium">
@@ -156,15 +156,16 @@ export default async function CoursesPage({
         </select>
       </div>
 
-      <Button type="submit" variant="secondary">
-        Filter
-      </Button>
-
-      {filtered && (
-        <Button asChild variant="ghost">
-          <Link href="/admin/courses">Clear</Link>
+      <div className="col-span-2 flex gap-2">
+        <Button type="submit" className="h-11 flex-1">
+          Filter
         </Button>
-      )}
+        {filtered && (
+          <Button asChild variant="outline" className="h-11 flex-1 bg-white">
+            <Link href="/admin/courses">Clear</Link>
+          </Button>
+        )}
+      </div>
     </form>
   );
 
