@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { cloneElement, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, UserRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -19,7 +19,7 @@ import { hasWords, monthKey, searchWords } from "@/lib/student-list-view";
  * pages pass plain data only (a path and the filters to keep).
  */
 
-const ICONS = { teacher: UserRound, course: BookOpen, date: CalendarDays } as const;
+const ICONS = { teacher: UserRound, course: BookOpen, date: CalendarDays, list: ListFilter } as const;
 type Keep = Record<string, string | number | null | undefined>;
 
 export function Sheet({
@@ -50,7 +50,13 @@ export function Sheet({
 }
 
 /** A two-line "label over value" button that opens a sheet. */
-export function Trigger({ icon, label, value, ...props }: { icon: keyof typeof ICONS; label: string; value: string } & React.ComponentProps<"button">) {
+export function Trigger({
+  icon,
+  label,
+  value,
+  wrap,
+  ...props
+}: { icon: keyof typeof ICONS; label: string; value: string; /** Show a long value on two lines instead of cutting it. */ wrap?: boolean } & React.ComponentProps<"button">) {
   const Icon = ICONS[icon];
   return (
     <button
@@ -61,7 +67,7 @@ export function Trigger({ icon, label, value, ...props }: { icon: keyof typeof I
       <Icon className="size-5 shrink-0 text-[#6b2fb3]" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="text-muted-foreground block text-[11px] leading-tight">{label}</span>
-        <span className="block truncate text-sm font-semibold">{value}</span>
+        <span className={`block text-sm font-semibold ${wrap ? "break-words" : "truncate"}`}>{value}</span>
       </span>
       <ChevronDown className="size-4 shrink-0" aria-hidden />
     </button>
@@ -142,13 +148,18 @@ export function MonthSheet({
   sub,
   hint,
   hrefFor,
+  onPick,
+  trigger,
 }: {
   year: number;
   month: number;
   label: string;
   sub: string;
   hint: string;
-  hrefFor: (key: string) => string;
+  hrefFor?: (key: string) => string;
+  onPick?: (key: string) => void;
+  /** Replaces the big month button. */
+  trigger?: React.ReactElement<React.ComponentProps<"button">>;
 }) {
   const [shownYear, setShownYear] = useState(year);
   return (
@@ -156,6 +167,9 @@ export function MonthSheet({
       title="Choose a month"
       hint={hint}
       trigger={
+        trigger ? (
+          cloneElement(trigger, { onClick: () => setShownYear(year) })
+        ) : (
         <button
           type="button"
           onClick={() => setShownYear(year)}
@@ -167,6 +181,7 @@ export function MonthSheet({
           </span>
           <span className="text-muted-foreground block text-xs">{sub}</span>
         </button>
+        )
       }
     >
       {(close) => (
@@ -183,16 +198,15 @@ export function MonthSheet({
           <div className="grid grid-cols-3 gap-2">
             {MONTH_SHORT.map((name, i) => {
               const chosen = shownYear === year && i + 1 === month;
-              return (
-                <Link
-                  key={name}
-                  href={hrefFor(monthKey(shownYear, i + 1))}
-                  onClick={close}
-                  aria-current={chosen ? "true" : undefined}
-                  className={`grid h-14 place-items-center rounded-2xl border-2 text-base font-bold ${chosen ? "border-[#6b2fb3] bg-[#6b2fb3] text-white" : "border-[#f1e8fb] bg-[#f1e8fb] text-[#4a1f7d]"}`}
-                >
+              const cls = `grid h-14 place-items-center rounded-2xl border-2 text-base font-bold ${chosen ? "border-[#6b2fb3] bg-[#6b2fb3] text-white" : "border-[#f1e8fb] bg-[#f1e8fb] text-[#4a1f7d]"}`;
+              return hrefFor ? (
+                <Link key={name} href={hrefFor(monthKey(shownYear, i + 1))} onClick={close} aria-current={chosen ? "true" : undefined} className={cls}>
                   {name}
                 </Link>
+              ) : (
+                <button key={name} type="button" onClick={() => { onPick?.(monthKey(shownYear, i + 1)); close(); }} aria-pressed={chosen} className={cls}>
+                  {name}
+                </button>
               );
             })}
           </div>
@@ -214,15 +228,22 @@ export function CalendarSheet({
   trigger,
   hrefFor,
   onPick,
+  start,
+  max,
+  onClear,
 }: {
+  /** The chosen day, or "" when there is none (then give `start`). */
   value: string;
   title: string;
   hint: string;
   trigger: React.ReactNode;
   hrefFor?: (date: string) => string;
   onPick?: (date: string) => void;
+  start?: string;
+  max?: string;
+  onClear?: () => void;
 }) {
-  const [y0, m0] = value.split("-").map(Number);
+  const [y0, m0] = (value || start || "").split("-").map(Number);
   const [shown, setShown] = useState({ year: y0, month: m0 });
   const step = (delta: number) => {
     const n = shown.month - 1 + delta;
@@ -252,10 +273,13 @@ export function CalendarSheet({
               return hrefFor ? (
                 <Link key={d} href={hrefFor(d)} onClick={close} aria-current={on ? "date" : undefined} aria-label={friendlyDate(d)} className={cls}>{Number(d.slice(8))}</Link>
               ) : (
-                <button key={d} type="button" onClick={() => { onPick?.(d); close(); }} aria-pressed={on} aria-label={friendlyDate(d)} className={cls}>{Number(d.slice(8))}</button>
+                <button key={d} type="button" disabled={max !== undefined && d > max} onClick={() => { onPick?.(d); close(); }} aria-pressed={on} aria-label={friendlyDate(d)} className={`${cls} disabled:opacity-30`}>{Number(d.slice(8))}</button>
               );
             })}
           </div>
+          {onClear && (
+            <Button variant="outline" className="h-12 shrink-0" onClick={() => { onClear(); close(); }}>No date</Button>
+          )}
         </>
       )}
     </Sheet>

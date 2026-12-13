@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DateBox, SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { formatCents } from "@/lib/cents";
@@ -13,7 +14,6 @@ import { IncomeScreen } from "./income-screen";
 
 export const metadata = { title: "Other incomes" };
 
-const FIELD = "border-input bg-background h-11 rounded-md border px-3 py-1 text-sm shadow-xs";
 
 const toStr = (v: string | string[] | undefined) => {
   const raw = Array.isArray(v) ? v[0] : v;
@@ -40,22 +40,17 @@ export default async function OtherIncomesPage({ searchParams }: PageProps<"/oth
 
   const filterUi = (
     <form method="get" className="bg-muted flex flex-wrap items-end gap-3 rounded-xl border p-3">
-      <div className="space-y-1">
-        <label htmlFor="from" className="block text-sm font-medium">From</label>
-        <input id="from" name="from" type="date" className={FIELD} defaultValue={from} />
+      <div className="w-full sm:w-auto sm:min-w-44 sm:flex-1">
+        <DateBox name="from" label="From" defaultValue={from} today={today} />
       </div>
-      <div className="space-y-1">
-        <label htmlFor="to" className="block text-sm font-medium">To</label>
-        <input id="to" name="to" type="date" className={FIELD} defaultValue={to} />
+      <div className="w-full sm:w-auto sm:min-w-44 sm:flex-1">
+        <DateBox name="to" label="To" defaultValue={to} today={today} />
       </div>
-      <div className="space-y-1">
-        <label htmlFor="category" className="block text-sm font-medium">Category</label>
-        <select id="category" name="category" className={FIELD} defaultValue={category ?? ""}>
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.label}</option>
-          ))}
-        </select>
+      <div className="min-w-44 flex-1">
+        <SelectBox
+          name="category" label="Category" defaultValue={category ?? ""}
+          options={[{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: String(c.id), label: c.label }))]}
+        />
       </div>
       <Button type="submit" variant="secondary" className="min-h-11">Filter</Button>
       {user.role === "ADMIN" && (

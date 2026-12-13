@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DateBox, SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
@@ -23,8 +24,6 @@ import { SchedulesScreen } from "./schedules-screen";
 
 export const metadata = { title: "Schedules" };
 
-const SELECT_CLASS =
-  "border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-base shadow-xs";
 
 function toId(value: string | string[] | undefined): number | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -101,39 +100,24 @@ export default async function SchedulesPage({
   const timetableFilterUi = (
     <details open={timetableFiltered} className="bg-muted rounded-xl border">
       <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">{timetableFiltered ? "Filter (on)" : "Filter by teacher, grade or day"}</summary>
-      <form method="get" className="grid grid-cols-2 items-end gap-3 p-3 pt-0">
+      <form method="get" className="grid grid-cols-1 items-end gap-3 p-3 pt-0 sm:grid-cols-2">
         <input type="hidden" name="tab" value="weekly" />
-        <div className="space-y-1.5">
-          <label htmlFor="teacher" className="block text-sm font-medium">Teacher</label>
-          <select id="teacher" name="teacher" className={SELECT_CLASS} defaultValue={scheduleFilters.teacherId ?? ""}>
-            <option value="">All teachers</option>
-            {teachers.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
+        <SelectBox
+          name="teacher" label="Teacher" icon="teacher" defaultValue={String(scheduleFilters.teacherId ?? "")}
+          options={[{ value: "", label: "All teachers" }, ...teachers.map((t) => ({ value: String(t.id), label: t.name }))]}
+        />
+        <SelectBox
+          name="grade" label="Grade" defaultValue={String(scheduleFilters.gradeId ?? "")}
+          options={[{ value: "", label: "All grades" }, ...grades.map((g) => ({ value: String(g.id), label: g.label }))]}
+        />
+        <div className="min-w-0 sm:col-span-2">
+          <SelectBox
+            name="day" label="Day" defaultValue={scheduleFilters.day ?? ""}
+            options={[{ value: "", label: "All days" }, ...DAYS.map((d) => ({ value: d, label: DAY_LABEL[d] }))]}
+          />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="grade" className="block text-sm font-medium">Grade</label>
-          <select id="grade" name="grade" className={SELECT_CLASS} defaultValue={scheduleFilters.gradeId ?? ""}>
-            <option value="">All grades</option>
-            {grades.map((g) => (
-              <option key={g.id} value={g.id}>{g.label}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="col-span-2 space-y-1.5">
-          <label htmlFor="day" className="block text-sm font-medium">Day</label>
-          <select id="day" name="day" className={SELECT_CLASS} defaultValue={scheduleFilters.day ?? ""}>
-            <option value="">All days</option>
-            {DAYS.map((d) => (
-              <option key={d} value={d}>{DAY_LABEL[d]}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="col-span-2 flex gap-2">
+        <div className="flex gap-2 sm:col-span-2">
           <Button type="submit" className="h-11 flex-1">Filter</Button>
           {timetableFiltered && (
             <Button asChild variant="outline" className="h-11 flex-1 bg-white">
@@ -149,17 +133,11 @@ export default async function SchedulesPage({
   const additionalFilterUi = (
     <details open={Boolean(dateRange.from || dateRange.to)} className="bg-muted rounded-xl border">
       <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">{Boolean(dateRange.from || dateRange.to) ? "Filter (on)" : "Filter by date"}</summary>
-      <form method="get" className="grid grid-cols-2 items-end gap-3 p-3 pt-0">
+      <form method="get" className="grid grid-cols-1 items-end gap-3 p-3 pt-0 sm:grid-cols-2">
         <input type="hidden" name="tab" value="additional" />
-        <div className="space-y-1.5">
-          <label htmlFor="from" className="block text-sm font-medium">From</label>
-          <input id="from" name="from" type="date" className={SELECT_CLASS} defaultValue={dateRange.from ?? ""} />
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="to" className="block text-sm font-medium">To</label>
-          <input id="to" name="to" type="date" className={SELECT_CLASS} defaultValue={dateRange.to ?? ""} />
-        </div>
-        <div className="col-span-2 flex gap-2">
+        <DateBox name="from" label="From" defaultValue={dateRange.from ?? ""} today={today} optional />
+        <DateBox name="to" label="To" defaultValue={dateRange.to ?? ""} today={today} optional />
+        <div className="flex gap-2 sm:col-span-2">
           <Button type="submit" className="h-11 flex-1">Filter</Button>
           {(dateRange.from || dateRange.to) && (
             <Button asChild variant="outline" className="h-11 flex-1 bg-white">

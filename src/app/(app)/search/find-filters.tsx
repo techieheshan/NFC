@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 
+import { SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -15,7 +16,6 @@ export type FilterOptions = {
   courses: { id: number; label: string }[];
 };
 
-const FIELD = "border-input bg-background h-12 w-full rounded-xl border px-3 text-base shadow-xs";
 const STATUSES = [
   { value: "", label: "Everyone" },
   { value: "active", label: "Active (in a class now)" },
@@ -73,27 +73,18 @@ export function FilterSheet({ params, options, active }: { params: FindParams; o
         <form ref={formRef} method="get" action="/search" onChange={recount} className="space-y-4 px-4">
           <input type="hidden" name="view" value="find" />
           {params.q && <input type="hidden" name="q" value={params.q} />}
-          <div className="space-y-1.5">
-            <label htmlFor="f-school" className="block text-sm font-medium">School</label>
-            <select id="f-school" name="school" className={FIELD} defaultValue={params.school ?? ""}>
-              <option value="">Any school</option>
-              {options.schools.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="f-year" className="block text-sm font-medium">Year</label>
-            <select id="f-year" name="year" className={FIELD} defaultValue={params.year ?? ""}>
-              <option value="">Any year</option>
-              {options.grades.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="f-course" className="block text-sm font-medium">Course</label>
-            <select id="f-course" name="course" className={FIELD} defaultValue={params.course ?? ""}>
-              <option value="">Any course</option>
-              {options.courses.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-          </div>
+          <SelectBox
+            name="school" label="School" defaultValue={params.school ?? ""} onPick={recount}
+            options={[{ value: "", label: "Any school" }, ...options.schools.map((s) => ({ value: s, label: s }))]}
+          />
+          <SelectBox
+            name="year" label="Year" defaultValue={params.year ?? ""} onPick={recount}
+            options={[{ value: "", label: "Any year" }, ...options.grades.map((g) => ({ value: String(g.id), label: g.label }))]}
+          />
+          <SelectBox
+            name="course" label="Course" icon="course" defaultValue={params.course ?? ""} onPick={recount}
+            options={[{ value: "", label: "Any course" }, ...options.courses.map((c) => ({ value: String(c.id), label: c.label }))]}
+          />
           <fieldset className="space-y-1.5">
             <legend className="mb-1.5 block text-sm font-medium">Status</legend>
             <div className="grid grid-cols-2 gap-2">

@@ -1,6 +1,7 @@
 import { Phone, Search, User } from "lucide-react";
 import Link from "next/link";
 
+import { SelectBox } from "@/components/form-boxes";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
 import { db } from "@/lib/db";
@@ -8,12 +9,10 @@ import { loadMyStudents } from "@/lib/my-students";
 import { monthShort, parseShow, rosterMeta, statusChip, type RosterShow } from "@/lib/my-students-view";
 import { getToggle } from "@/lib/settings";
 
-import { FilterForm } from "./filter-form";
 import { RosterPdfButton } from "./roster-pdf-button";
 
 export const metadata = { title: "My Students" };
 
-const SELECT = "border-[#d8c7f9] h-[54px] w-full rounded-[14px] border bg-white px-3 text-[15px] font-semibold";
 
 function toStr(value: string | string[] | undefined): string | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -78,24 +77,19 @@ export default async function MyStudentsPage({ searchParams }: PageProps<"/my-st
         </p>
       )}
 
-      <FilterForm>
+      {/* A plain GET form: choosing a teacher or class sends it; the typed search is sent with Enter (rule 17). */}
+      <form method="get" className="space-y-3">
         {show !== "all" && <input type="hidden" name="show" value={show} />}
         {!isTeacher && (
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#6d637f]">
-            Teacher
-            <select name="teacherId" key={`t-${teacherId ?? ""}`} defaultValue={teacherId ?? ""} className={SELECT}>
-              <option value="">All teachers</option>
-              {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </label>
+          <SelectBox
+            name="teacherId" label="Teacher" icon="teacher" submit defaultValue={String(teacherId ?? "")}
+            options={[{ value: "", label: "All teachers" }, ...teachers.map((t) => ({ value: String(t.id), label: t.name }))]}
+          />
         )}
-        <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#6d637f]">
-          Class
-          <select name="courseId" key={`c-${view.selected?.id ?? ""}`} defaultValue={view.selected?.id ?? ""} className={SELECT}>
-            {view.options.length === 0 && <option value="">No classes</option>}
-            {view.options.map((o) => <option key={o.id} value={o.id}>{o.label} · {o.students}</option>)}
-          </select>
-        </label>
+        <SelectBox
+          name="courseId" label="Class" icon="course" submit defaultValue={String(view.selected?.id ?? "")}
+          options={view.options.length === 0 ? [{ value: "", label: "No classes" }] : view.options.map((o) => ({ value: String(o.id), label: `${o.label} · ${o.students}` }))}
+        />
         <div className="relative">
           <Search className="absolute top-3.5 left-3.5 size-5 text-[#6d637f]" aria-hidden />
           <input
@@ -104,7 +98,7 @@ export default async function MyStudentsPage({ searchParams }: PageProps<"/my-st
           />
         </div>
         <noscript><button type="submit" className="min-h-11 rounded-lg border px-4 text-sm font-semibold">Show</button></noscript>
-      </FilterForm>
+      </form>
 
       {view.counts && (
         <div className="flex gap-2">

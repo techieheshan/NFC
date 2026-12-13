@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ChevronDown, ChevronUp, Download, Printer } from "lucide-react";
 
+import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
+import { colomboNow } from "@/lib/colombo-time";
 import { requireNavAccess } from "@/lib/authz";
 import { decimalToCents, formatDeduction, formatMoney } from "@/lib/cents";
 import { dayLabelShort } from "@/lib/daily-summary-dates";
@@ -14,7 +16,6 @@ import { ReconcileNotice } from "../reconcile-notice";
 
 export const metadata = { title: "Daily Summary, several days" };
 
-const FIELD = "border-input bg-background h-11 w-full rounded-md border px-3 text-base shadow-xs";
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
@@ -41,16 +42,10 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
     <div className="mx-auto w-full max-w-[720px] space-y-4">
       <h1 className="text-xl font-semibold tracking-tight">Daily Summary</h1>
 
-      <form method="get" className="bg-muted grid grid-cols-2 gap-3 rounded-xl border p-3">
-        <div>
-          <label htmlFor="from" className="block text-sm font-medium">From</label>
-          <input id="from" name="from" type="date" className={`${FIELD} mt-1`} defaultValue={b.from} />
-        </div>
-        <div>
-          <label htmlFor="to" className="block text-sm font-medium">To</label>
-          <input id="to" name="to" type="date" className={`${FIELD} mt-1`} defaultValue={b.to} />
-        </div>
-        <Button type="submit" variant="secondary" className="col-span-2 h-11">Apply</Button>
+      <form method="get" className="bg-muted grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-2">
+        <DateBox name="from" label="From" defaultValue={b.from} today={colomboNow().date} max={colomboNow().date} />
+        <DateBox name="to" label="To" defaultValue={b.to} today={colomboNow().date} max={colomboNow().date} />
+        <Button type="submit" variant="secondary" className="h-11 sm:col-span-2">Apply</Button>
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

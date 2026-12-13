@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
@@ -12,7 +13,6 @@ import { AllocationScreen } from "./allocation-screen";
 
 export const metadata = { title: "Hall Allocation" };
 
-const FIELD = "border-input bg-background h-11 min-w-0 flex-1 rounded-xl border px-3 text-base shadow-xs";
 const STEP = "focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-xl border bg-white focus-visible:ring-2 focus-visible:outline-none";
 
 export default async function HallAllocationPage({
@@ -51,9 +51,9 @@ export default async function HallAllocationPage({
         </Link>
       </div>
       <form className="flex items-center gap-2">
-        <label htmlFor="date" className="sr-only">Pick a day</label>
-        <input id="date" name="date" type="date" className={FIELD} defaultValue={date} />
-        <Button type="submit" variant="secondary" className="h-11">Go</Button>
+        <div className="min-w-0 flex-1">
+          <DateBox name="date" label="Pick a day" defaultValue={date} today={today} submit />
+        </div>
         {date !== today && (
           <Button asChild variant="outline" className="h-11"><Link href="/hall-allocation">Today</Link></Button>
         )}

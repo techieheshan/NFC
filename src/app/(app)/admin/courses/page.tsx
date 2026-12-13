@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { courseDisplayName } from "@/lib/course-name";
@@ -15,8 +16,6 @@ import {
 
 export const metadata = { title: "Classes / Courses" };
 
-const SELECT_CLASS =
-  "border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-base shadow-xs";
 
 /** Prisma Decimal -> fixed 2dp string for display and number inputs. */
 function money(value: unknown): string {
@@ -116,47 +115,18 @@ export default async function CoursesPage({
   const filters = (
     <form
       method="get"
-      className="bg-muted grid grid-cols-2 items-end gap-3 rounded-xl border p-3"
+      className="bg-muted grid grid-cols-1 items-end gap-3 rounded-xl border p-3 sm:grid-cols-2"
     >
-      <div className="space-y-1.5">
-        <label htmlFor="teacher" className="block text-sm font-medium">
-          Teacher
-        </label>
-        <select
-          id="teacher"
-          name="teacher"
-          className={SELECT_CLASS}
-          defaultValue={teacherFilter ?? ""}
-        >
-          <option value="">All teachers</option>
-          {teachers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectBox
+        name="teacher" label="Teacher" icon="teacher" defaultValue={String(teacherFilter ?? "")}
+        options={[{ value: "", label: "All teachers" }, ...teachers.map((t) => ({ value: String(t.id), label: t.name }))]}
+      />
+      <SelectBox
+        name="grade" label="Grade" defaultValue={String(gradeFilter ?? "")}
+        options={[{ value: "", label: "All grades" }, ...grades.map((g) => ({ value: String(g.id), label: g.label }))]}
+      />
 
-      <div className="space-y-1.5">
-        <label htmlFor="grade" className="block text-sm font-medium">
-          Grade
-        </label>
-        <select
-          id="grade"
-          name="grade"
-          className={SELECT_CLASS}
-          defaultValue={gradeFilter ?? ""}
-        >
-          <option value="">All grades</option>
-          {grades.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="col-span-2 flex gap-2">
+      <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" className="h-11 flex-1">
           Filter
         </Button>
