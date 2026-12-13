@@ -24,3 +24,10 @@ export function weekdayOf(date: string): DayOfWeek {
   const t = Date.parse(`${date}T00:00:00Z`);
   return Number.isNaN(t) ? "MON" : BY_UTC_DAY[new Date(t).getUTCDay()];
 }
+
+const SWATCHES = Object.values(DAY_COLORS);
+
+/** The same non-primary swatches for telling other things apart (streams on the setup screen), chosen from the record's id. */
+export function accentColor(id: number): DayColor {
+  return SWATCHES[((Math.trunc(id) % SWATCHES.length) + SWATCHES.length) % SWATCHES.length];
+}
