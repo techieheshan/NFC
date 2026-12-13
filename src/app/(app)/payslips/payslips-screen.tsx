@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Download, Lock, Receipt } from "lucide-react";
 
 import { downloadReportPdf } from "@/components/reports/report-pdf";
+import { CollectionBreakdownList } from "@/components/collection-breakdown-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -162,6 +163,13 @@ export function PayslipsScreen({
                       ))}
                     </TableBody>
                   </Table>
+                </div>
+              )}
+
+              {s.breakdown && s.breakdown.length > 0 && (
+                <div className="border-t px-4 py-3 text-sm">
+                  <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">Who paid what</p>
+                  <CollectionBreakdownList breakdown={s.breakdown} />
                 </div>
               )}
 

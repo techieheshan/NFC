@@ -82,7 +82,7 @@ export function CoursePicker({
                       )}
                       aria-hidden
                     />
-                    <span className="truncate">{course.label}</span>
+                    <span className="break-words">{course.label}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

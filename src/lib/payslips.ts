@@ -1,6 +1,7 @@
 import "server-only";
 
 import { colomboDateValue, colomboDayStartUtc, colomboNow } from "@/lib/colombo-time";
+import { buildCollectionBreakdown, toBreakdownPayment, type CourseBreakdown } from "@/lib/collection-breakdown";
 import { courseDisplayName } from "@/lib/course-name";
 import { db } from "@/lib/db";
 
@@ -137,6 +138,11 @@ export type Payslip = {
   tierCounts: PayslipTierCount[];
   /** The sheet's body: one line per course × billing month × rate. */
   lines: PayslipLineRow[];
+  /**
+   * Who paid what, by course → billing month → tier → price (`buildCollectionBreakdown`), the SAME payments the lines are made from.
+   * Present only when the caller asked for it (`withBreakdown`), so every other slip is exactly what it was.
+   */
+  breakdown?: CourseBreakdown[];
   /** Cards counted line by line — a student paying two months counts twice. */
   lineCards: number;
   /**
@@ -206,8 +212,10 @@ export async function buildPayslips(options: {
   month: number;
   teacherIds?: number[];
   includeInstitute: boolean;
+  /** Add `breakdown` to each slip. Off unless asked, so no other caller's output changes. */
+  withBreakdown?: boolean;
 }): Promise<PayslipReport> {
-  const { year, month, teacherIds, includeInstitute } = options;
+  const { year, month, teacherIds, includeInstitute, withBreakdown } = options;
   const paidWindow = monthInstants(year, month);
   const dateWindow = monthDates(year, month);
 
@@ -255,7 +263,10 @@ export async function buildPayslips(options: {
           billingMonth: true,
           // The tier is read for the voucher's "3 full, 25 half" line. Labels
           // come from the reference table — never a hardcoded list of tiers.
-          feeTier: { select: { code: true, label: true } },
+          feeTier: { select: { code: true, label: true, multiplier: true } },
+          // For the breakdown only: the combo a payment was charged under. Reading more columns changes no figure.
+          comboApplied: true,
+          combo: { select: { id: true, name: true } },
           // NULL = the full fee. Compared in code below, never filtered in SQL: `<> 'NO_CHARGE'`
           // would drop the NULL rows, which are almost every row there is.
           chargeMode: true,
@@ -428,6 +439,13 @@ export async function buildPayslips(options: {
       courses: rows.filter((r) => Number(r.collected) > 0),
       payingStudents: new Set(mineAll.map((p) => p.studentId)).size,
       lines,
+      ...(withBreakdown
+        ? {
+            breakdown: buildCollectionBreakdown(
+              mineAll.map((p) => toBreakdownPayment(p, courseDisplayName(teacher.courses.find((c) => c.id === p.courseId)!))),
+            ),
+          }
+        : {}),
       lineCards: lines.reduce((s, l) => s + l.cards, 0),
       ...(halfLines.length > 0
         ? { halfMonths: { cards: halfLines.reduce((s, l) => s + l.cards, 0), gross: money(halfLines.reduce((s, l) => s + Number(l.gross), 0)) } }

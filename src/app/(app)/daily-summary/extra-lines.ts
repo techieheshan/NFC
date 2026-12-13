@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/cents";
+import type { CourseBreakdown } from "@/lib/collection-breakdown";
 import type { DailySummary } from "@/lib/reports";
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -53,4 +54,32 @@ export const ADMISSION_NOTE = "Admission includes the first smart card";
 export function reconcileWarning(report: Pick<DailySummary, "courses">): string | null {
   const n = report.courses.filter((c) => !c.reconciles).length;
   return n === 0 ? null : `${n} row(s) do not reconcile. A payment used a tier outside Full/Half/25%, or a student's enrolment changed. Check these courses.`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Job 3: the per-course "who paid" headline. The old line (`Full 10 · 25% 0`) counted STUDENTS per tier but sat next to an
+// amount that adds up every PAYMENT, so "Full 10" next to 13,200 read as 10 x the full fee when it was really, say, 10 students
+// and 11 payments (one paid two months), or a Half-month payer counted under their tier. The new headline says students AND
+// payments, names the tiers from the reference table, and the "who paid what" block below it shows every price. ONE source for
+// the day screen and the range screen. A saved day has no breakdown (the snapshot predates it) and keeps the old line.
+// ---------------------------------------------------------------------------------------------------------------
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export type PaidLines = { headline: string; tiers: string | null };
+
+export function paidLines(
+  c: Pick<DailySummary["courses"][number], "paidFull" | "paidHalf" | "paidQuarter" | "free">,
+  breakdown: CourseBreakdown | undefined,
+): PaidLines {
+  if (!breakdown) {
+    // The old wording, byte for byte.
+    const paid = c.paidFull + c.paidHalf + c.paidQuarter;
+    return { headline: `${paid} paid · Full ${c.paidFull}${c.paidHalf > 0 ? ` · Half ${c.paidHalf}` : ""} · 25% ${c.paidQuarter} · ${c.free} free`, tiers: null };
+  }
+  const { students, payments, tiers } = breakdown.payers;
+  return {
+    headline: `${plural(students, "student", "students")} paid · ${plural(payments, "payment", "payments")}`,
+    tiers: `By tier: ${tiers.length === 0 ? "none" : tiers.map((t) => `${t.label} ${t.students}`).join(" · ")} · ${c.free} free`,
+  };
 }

@@ -10,7 +10,9 @@ import {
   type Candidate,
 } from "@/lib/attendance-match";
 import { requireOperationalAccess } from "@/lib/authz";
-import { studentArrears, studentArrearsMany } from "@/lib/student-arrears";
+import { SETTLED_PAYMENT_WHERE, studentArrears, studentArrearsMany } from "@/lib/student-arrears";
+import { bandMonth, billingMonthLabel, dayLabel, paidWhen } from "@/lib/class-facts-format";
+import { loadPanel } from "@/app/(app)/payment/actions";
 import { normalizeCardNumber, normalizeCardUid } from "@/lib/card-uid";
 import {colomboDateValue, colomboNow } from "@/lib/colombo-time";
 import { courseDisplayName } from "@/lib/course-name";
@@ -527,6 +529,120 @@ export async function loadClassAttendance(input: {
     rate: held === 0 ? null : Math.round((present / held) * 100),
     isNew: mine.every((r) => iso(r.date) === today),
     recent,
+  };
+}
+
+/**
+ * The counter result panel's facts for one or more classes of one student: the class's own payment status, tier, last
+ * payment, last attendance. READ-ONLY, guarded like every action here, and a NEW action: `loadClassAttendance` above is
+ * untouched, so phones still running the old cached app keep working.
+ *
+ * One round trip, a handful of indexed reads in parallel (never a loop of queries over many rows; a student has a
+ * few classes). Money is by `paidAt`; a cancelled payment is never "the last payment"; Half and No-charge months are
+ * labelled. "Last attended" is the last day BEFORE today, because the panel is drawn right after today's mark was
+ * written. The status words come from `studentArrears`, the one arrears rule (rule 22): this adds no second one.
+ * `amount` is the server's own monthly price for the class (from `loadPanel`, untouched), and only when asked for
+ * and the class is owed: the browser never works out a price.
+ */
+export type ClassFact = {
+  courseId: number;
+  status: "paid" | "owes" | "free";
+  /** "Oct 2026, Nov 2026": the months this class still owes, oldest first. */
+  owed: string | null;
+  tier: { code: string; label: string } | null;
+  lastPayment: {
+    day: string;
+    time: string;
+    forMonth: string;
+    tier: string | null;
+    amount: string;
+    mode: "HALF" | "NO_CHARGE" | null;
+  } | null;
+  lastAttended: { day: string } | null;
+  /** Classes this student has attended in this one so far this month, today included. */
+  monthCount: number;
+  amount: string | null;
+};
+
+export type ClassFacts = { month: string; facts: ClassFact[] };
+
+export async function loadClassFacts(input: {
+  studentId: number;
+  courseIds: number[];
+  withAmount?: boolean;
+}): Promise<ClassFacts> {
+  await requireOperationalAccess();
+
+  const studentId = id.parse(input.studentId);
+  const courseIds = z.array(id).min(1).max(8).parse(input.courseIds);
+  const now = colomboNow();
+  const [y, m] = now.date.split("-").map(Number);
+  const monthStart = colomboDateValue(`${y}-${String(m).padStart(2, "0")}-01`);
+  const today = colomboDateValue(now.date);
+
+  const [arrears, enrolments, ...perCourse] = await Promise.all([
+    studentArrears(studentId),
+    db.enrollment.findMany({
+      where: { studentId, status: "ACTIVE", courseId: { in: courseIds } },
+      select: { courseId: true, feeTier: { select: { code: true, label: true } } },
+    }),
+    ...courseIds.map((courseId) =>
+      Promise.all([
+        db.payment.findFirst({
+          where: { ...SETTLED_PAYMENT_WHERE, studentId, courseId },
+          orderBy: [{ paidAt: "desc" }, { id: "desc" }],
+          select: { paidAt: true, billingYear: true, billingMonth: true, amount: true, chargeMode: true, feeTier: { select: { label: true } } },
+        }),
+        db.attendance.findFirst({
+          where: { studentId, courseId, date: { lt: today } },
+          orderBy: { date: "desc" },
+          select: { date: true },
+        }),
+        db.attendance.count({ where: { studentId, courseId, date: { gte: monthStart, lte: today } } }),
+      ]),
+    ),
+  ]);
+
+  const byCourse = new Map(arrears.courses.map((c) => [c.courseId, c]));
+  const tierOf = new Map(enrolments.map((e) => [e.courseId, e.feeTier]));
+
+  // The price comes from the payment screen's own read, and only for a class that is owed.
+  let prices = new Map<number, string | null>();
+  const anyOwed = courseIds.some((c) => {
+    const a = byCourse.get(c);
+    return a && !a.free && a.owed.length > 0;
+  });
+  if (input.withAmount && anyOwed) {
+    const panel = await loadPanel({ studentId });
+    if (panel.status === "ok") prices = new Map(panel.panel.courses.map((c) => [c.courseId, c.monthly]));
+  }
+
+  return {
+    month: bandMonth(m),
+    facts: courseIds.map((courseId, i) => {
+      const [pay, last, monthCount] = perCourse[i];
+      const a = byCourse.get(courseId);
+      const status: ClassFact["status"] = !a || a.free ? "free" : a.owed.length > 0 ? "owes" : "paid";
+      const tier = tierOf.get(courseId) ?? null;
+      return {
+        courseId,
+        status,
+        owed: a && !a.free && a.owed.length > 0 ? a.owed.map((o) => o.label).join(", ") : null,
+        tier,
+        lastPayment: pay
+          ? {
+              ...paidWhen(pay.paidAt),
+              forMonth: pay.billingYear && pay.billingMonth ? billingMonthLabel(pay.billingYear, pay.billingMonth) : "—",
+              tier: pay.feeTier?.label ?? null,
+              amount: pay.amount.toFixed(2),
+              mode: pay.chargeMode === "HALF" || pay.chargeMode === "NO_CHARGE" ? pay.chargeMode : null,
+            }
+          : null,
+        lastAttended: last ? { day: dayLabel(last.date.toISOString().slice(0, 10)) } : null,
+        monthCount,
+        amount: status === "owes" ? prices.get(courseId) ?? null : null,
+      };
+    }),
   };
 }
 

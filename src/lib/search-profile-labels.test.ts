@@ -94,7 +94,8 @@ describe("Half month / No charge labels in Search and the student profile", { sk
     const out = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: String(studentId) }) } as never));
     const items = out.split("<li ").filter((x) => x.includes("shrink-0 text-right") && x.includes("CLASS"));
     const byBilling = (b: string) => items.find((x) => x.includes(`>${b}<`))!;
-    const COURSE = `<span class="text-muted-foreground block truncate">${courseName}</span>`;
+    // Job 4 (12 Dec 2026): the course text now WRAPS (break-words) instead of being cut off; nothing else about the row changed.
+    const COURSE = `<span class="text-muted-foreground block break-words">${courseName}</span>`;
 
     // a full-fee row: the course span is followed directly by the end of its cell — nothing added
     const full = byBilling("Nov 2026");

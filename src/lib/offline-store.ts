@@ -1,6 +1,7 @@
 "use client";
 
 import type { ArrearsBadge, Candidate } from "@/lib/attendance-match";
+import type { OutboxStore } from "@/lib/outbox-logic";
 
 /**
  * The terminal's local store: the cached working set and the outbox of marks
@@ -48,6 +49,12 @@ export type OutboxItem = {
    */
   at: string;
   queuedAt: number;
+  /**
+   * Set when the server REFUSED this mark (too old, not on the timetable, malformed). A refused mark is KEPT, never
+   * deleted: it is listed under "Needs a look" until a person sends it again or removes it. ABSENT on a normal waiting
+   * item, so an older copy of the app (which never writes it) reads the same outbox.
+   */
+  failed?: { reason: string; at: number };
 };
 
 function open(): Promise<IDBDatabase> {
@@ -118,3 +125,80 @@ export async function dropFromOutbox(clientRefs: string[]): Promise<void> {
     // A failed delete only means the item is retried; the server dedupes it.
   }
 }
+
+// ---------------------------------------------------------------------------
+// Build batch job 2: marks the server refuses are KEPT (flagged `failed`, with the reason), and the device keeps
+// a per-day "Sent" count. Both live in the existing stores (the outbox item gets an optional field; the count is
+// one more key in `meta`), so DB_VERSION stays 1 and an older copy of the app reads the same database.
+// ---------------------------------------------------------------------------
+
+const SENT_KEY = "daySent";
+
+export type DaySentValue = { day: string; sent: number };
+
+export async function markOutboxFailed(items: { clientRef: string; reason: string }[], at: number): Promise<void> {
+  if (items.length === 0) return;
+  try {
+    const db = await open();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(OUTBOX, "readwrite");
+      const store = tx.objectStore(OUTBOX);
+      for (const { clientRef, reason } of items) {
+        const get = store.get(clientRef);
+        get.onsuccess = () => {
+          const cur = get.result as OutboxItem | undefined;
+          if (cur) store.put({ ...cur, failed: { reason, at } });
+        };
+      }
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Not flagged: it simply stays "waiting" and is refused (and flagged) on the next attempt.
+  }
+}
+
+export async function clearOutboxFailed(clientRefs: string[]): Promise<void> {
+  if (clientRefs.length === 0) return;
+  try {
+    const db = await open();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(OUTBOX, "readwrite");
+      const store = tx.objectStore(OUTBOX);
+      for (const ref of clientRefs) {
+        const get = store.get(ref);
+        get.onsuccess = () => {
+          const cur = get.result as OutboxItem | undefined;
+          if (cur) {
+            const { failed: _failed, ...rest } = cur;
+            void _failed;
+            store.put(rest);
+          }
+        };
+      }
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Still flagged: shown in the list again, nothing lost.
+  }
+}
+
+export const readDaySent = () =>
+  safe(run<DaySentValue | undefined>(META, "readonly", (s) => s.get(SENT_KEY)).then((v) => v ?? null), null);
+
+export const writeDaySent = (value: DaySentValue) =>
+  safe(run(META, "readwrite", (s) => s.put(value, SENT_KEY)).then(() => true), false);
+
+/** The device's real database, in the shape `flushOutbox` and the counters work against. */
+export const idbOutboxStore: OutboxStore = {
+  add: (item) => queueMark(item),
+  readAll: () => readOutbox(),
+  drop: (refs) => dropFromOutbox(refs),
+  markFailed: (items, at) => markOutboxFailed(items, at),
+  clearFailed: (refs) => clearOutboxFailed(refs),
+  readSent: () => readDaySent(),
+  writeSent: async (v) => {
+    await writeDaySent(v);
+  },
+};

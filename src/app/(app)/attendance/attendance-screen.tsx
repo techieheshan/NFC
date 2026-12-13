@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  Banknote,
   CloudOff,
   Nfc,
   QrCode,
@@ -12,30 +12,17 @@ import {
   UploadCloud,
 } from "lucide-react";
 
-import { PaymentScreen } from "@/app/(app)/payment/payment-screen";
-import type {
-  ChargeResult,
-  ComboDecision,
-  PanelResult,
-} from "@/app/(app)/payment/actions";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { colomboNow } from "@/lib/colombo-time";
 import type { Candidate } from "@/lib/attendance-match";
 import type { StudentBrief } from "@/lib/students";
 
 import type {
   AttenderHit,
-  ClassAttendance,
+  ClassFacts,
   Method,
   QueuedMark,
   ScanResult,
@@ -54,11 +41,12 @@ import {
   playAlreadyMarked,
   playMarkedButOwes,
   playNeedsChoice,
-  playPaymentSuccess,
   playReject,
   playSuccess,
   primeAudio,
 } from "./sounds";
+import { CounterTiles } from "./counter-tiles";
+import { NeedsALook } from "./needs-a-look";
 import { useOfflineAttendance } from "./use-offline-attendance";
 import { setVoiceEnabled, VOICE } from "@/lib/voice";
 
@@ -105,16 +93,9 @@ type Props = {
   }) => Promise<ScanResult>;
   undoMark: (attendanceId: number) => Promise<{ ok: boolean; error?: string }>;
   searchAttender: (query: string) => Promise<AttenderHit[]>;
-  loadClassAttendance: (input: { studentId: number; courseId: number }) => Promise<ClassAttendance>;
+  loadClassFacts: (input: { studentId: number; courseIds: number[]; withAmount?: boolean }) => Promise<ClassFacts>;
   loadWorkingSet: () => Promise<WorkingSet>;
   syncMarks: (items: QueuedMark[]) => Promise<SyncOutcome[]>;
-  // Payment engine, passed straight through to the embedded payment screen.
-  loadPanel: (input: { cardUid?: string; cardNumber?: string; studentId?: number }) => Promise<PanelResult>;
-  takePayment: (input: {
-    comboDecisions: ComboDecision[]; studentId: number; admission: boolean;
-    smartCard: boolean; classMonths: { courseId: number; year: number; month: number }[];
-  }) => Promise<ChargeResult>;
-  paymentSearch: (query: string) => Promise<StudentBrief[]>;
   /** From the Settings voice toggle. Tones play either way. */
   voiceEnabled: boolean;
 };
@@ -138,16 +119,14 @@ export function AttendanceScreen({
   markCandidate,
   undoMark,
   searchAttender,
-  loadClassAttendance,
+  loadClassFacts,
   loadWorkingSet,
   syncMarks,
-  loadPanel,
-  takePayment,
-  paymentSearch,
   voiceEnabled,
 }: Props) {
+  const router = useRouter();
   const [popup, setPopup] = useState<StreamCard | null>(null);
-  const [view, setView] = useState<"reader" | "search">("reader");
+  const [view, setView] = useState<"reader" | "search" | "failed">("reader");
   const [qrOpen, setQrOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   /**
@@ -159,7 +138,6 @@ export function AttendanceScreen({
   const [pending, setPending] = useState<{ id: string; who: Preview | null } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [paying, setPaying] = useState<{ studentId: number; name: string } | null>(null);
 
   const offline = useOfflineAttendance({ loadWorkingSet, syncMarks });
   setVoiceEnabled(voiceEnabled);
@@ -239,6 +217,7 @@ export function AttendanceScreen({
         setPending({ id: crypto.randomUUID(), who: tap.who ?? null });
         const result = await process(tap);
         setPending(null);
+        if (result.status === "marked") void offline.noteSent(1);
         push(result);
       }
       // A question just opened: anything still queued behind it is dropped, not
@@ -249,7 +228,7 @@ export function AttendanceScreen({
       setPending(null);
       setBusy(false);
     }
-  }, [process, push]);
+  }, [process, push, offline]);
 
   /**
    * Every entry point lands here.
@@ -344,7 +323,7 @@ export function AttendanceScreen({
     if (lastView.current === view) return;
     lastView.current = view;
     if (nfc.support !== "supported") return;
-    if (view === "search") stopRef.current();
+    if (view === "search" || view === "failed") stopRef.current();
     else void rearm();
   }, [view, nfc.support, rearm]);
 
@@ -403,6 +382,7 @@ export function AttendanceScreen({
             clientRef,
           });
           offline.setReachable(true);
+          if (result.status === "marked") void offline.noteSent(1);
         } catch {
           offline.setReachable(false);
           result = await offline.queueOffline(
@@ -436,13 +416,14 @@ export function AttendanceScreen({
       setUndoing(true);
       void undoMark(attendanceId)
         .then((r) => {
+          if (r.ok) void offline.noteSent(-1);
           setPopup(null);
           setNotice(r.ok ? "Mark removed." : (r.error ?? "Couldn't undo that."));
         })
         .catch(() => setNotice("Couldn't undo that — check the connection."))
         .finally(() => setUndoing(false));
     },
-    [undoMark],
+    [undoMark, offline],
   );
 
   /** Search falls back to the cached roster when the server can't answer. */
@@ -501,14 +482,27 @@ export function AttendanceScreen({
         online={offline.connected}
         stale={offline.stale}
         cacheDate={offline.cache?.date ?? null}
-        queued={offline.queued}
+        queued={offline.pending}
+        failed={view === "failed" ? 0 : offline.failedItems.length}
         syncing={offline.syncing}
-        message={offline.lastSyncMessage}
+        message={view === "failed" ? null : offline.lastSyncMessage}
         onSync={() => void offline.flush()}
+        onOpenFailed={() => setView("failed")}
       />
+
+      {view === "reader" && !isQuestion && offline.counters.markedHere > 0 && <CounterTiles counters={offline.counters} compact={popup !== null || pending !== null} />}
 
       {view === "search" ? (
         <SearchScreen search={searchStable} onPick={pick} onBack={() => setView("reader")} />
+      ) : view === "failed" ? (
+        <NeedsALook
+          items={offline.failedItems}
+          today={colomboNow().date}
+          busy={offline.syncing}
+          onBack={() => setView("reader")}
+          onSendAgain={(refs) => void offline.sendFailedAgain(refs)}
+          onRemove={(refs) => void offline.removeFailedMarks(refs)}
+        />
       ) : (
         <>
           {/*
@@ -544,15 +538,15 @@ export function AttendanceScreen({
             <Panel
               popup={popup}
               canPay={offline.connected}
-              onPay={(studentId, name) => {
-                // The till is a question: it holds the line until it closes.
-                blocked.current = true;
-                setPaying({ studentId, name });
+              onPay={(studentId) => {
+                // The payment screen is the new one (/payment-new), opened on this student; the counter's reader stops
+                // with the page and re-arms when staff come back.
+                router.push(`/payment-new/${studentId}`);
               }}
               onClose={() => setPopup(null)}
               onUndo={undo}
               undoing={undoing}
-              loadClassAttendance={loadClassAttendance}
+              loadClassFacts={loadClassFacts}
             />
           )}
 
@@ -566,6 +560,7 @@ export function AttendanceScreen({
             <ChoiceCard
               result={popup.result as Extract<ScanResult, { status: "choose" | "confirm" }>}
               pending={busy}
+              loadClassFacts={loadClassFacts}
               onChoose={(c) =>
                 choose((popup.result as Extract<ScanResult, { status: "choose" }>).student, c)
               }
@@ -579,52 +574,6 @@ export function AttendanceScreen({
       )}
 
       <QrScanner open={qrOpen} onOpenChange={setQrOpen} onDecode={(v) => tap({ cardNumber: v }, "QR")} />
-
-      {/*
-        Pay without leaving the counter. This is the EXISTING payment screen —
-        month picker, catch-up, combo prompt with the fraud check, receipt, and
-        server-side recomputation of every amount — opened on a student the
-        counter already identified. Keyed so each student gets a fresh instance.
-      */}
-      <Dialog
-        open={paying !== null}
-        onOpenChange={(o) => {
-          if (o) return;
-          setPaying(null);
-          release();
-        }}
-      >
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Banknote className="size-4" aria-hidden />
-              Take payment — {paying?.name}
-            </DialogTitle>
-            <DialogDescription>
-              Taps are ignored until this closes.
-            </DialogDescription>
-          </DialogHeader>
-          {paying && (
-            <PaymentScreen
-              key={paying.studentId}
-              embedded
-              initialStudentId={paying.studentId}
-              loadPanel={loadPanel}
-              takePayment={takePayment}
-              searchStudents={paymentSearch}
-              // The tone and the spoken confirmation both fire from
-              // `onCharged`, i.e. when the money is recorded. `onFinished`
-              // only runs once the print dialog is dismissed, which is far too
-              // late to be feedback for the person at the counter.
-              onCharged={playPaymentSuccess}
-              onFinished={() => {
-                setPaying(null);
-                release();
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -637,7 +586,7 @@ function Panel({
   onClose,
   onUndo,
   undoing,
-  loadClassAttendance,
+  loadClassFacts,
 }: {
   popup: StreamCard;
   canPay: boolean;
@@ -645,7 +594,7 @@ function Panel({
   onClose: () => void;
   onUndo: (attendanceId: number) => void;
   undoing: boolean;
-  loadClassAttendance: (input: { studentId: number; courseId: number }) => Promise<ClassAttendance>;
+  loadClassFacts: (input: { studentId: number; courseIds: number[]; withAmount?: boolean }) => Promise<ClassFacts>;
 }) {
   const r = popup.result;
 
@@ -664,7 +613,7 @@ function Panel({
       onClose={onClose}
       onUndo={onUndo}
       undoing={undoing}
-      loadClassAttendance={loadClassAttendance}
+      loadClassFacts={loadClassFacts}
     />
   );
 }
@@ -798,12 +747,16 @@ function ManualEntry({ onSubmit }: { onSubmit: (value: string) => void }) {
 
 /** Connection and sync state — it changes what a mark MEANS, so it stays visible. */
 function ConnectionBar({
-  online, stale, cacheDate, queued, syncing, message, onSync,
+  online, stale, cacheDate, queued, failed, syncing, message, onSync, onOpenFailed,
 }: {
   online: boolean; stale: boolean; cacheDate: string | null;
-  queued: number; syncing: boolean; message: string | null; onSync: () => void;
+  /** Waiting to go (not refused). */
+  queued: number;
+  /** Refused by the server and kept: listed under "Needs a look". */
+  failed: number;
+  syncing: boolean; message: string | null; onSync: () => void; onOpenFailed: () => void;
 }) {
-  if (online && queued === 0 && !stale && !message) return null;
+  if (online && queued === 0 && failed === 0 && !stale && !message) return null;
 
   return (
     <div className="space-y-2 print:hidden">
@@ -828,10 +781,22 @@ function ConnectionBar({
         <div className="bg-secondary text-secondary-foreground flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm">
           <span className="flex items-center gap-2">
             <UploadCloud className="size-4 shrink-0" aria-hidden />
-            {queued} mark{queued === 1 ? "" : "s"} waiting to sync
+            {queued} mark{queued === 1 ? "" : "s"} waiting to send
           </span>
-          <Button size="sm" variant="outline" onClick={onSync} disabled={syncing || !online}>
-            {syncing ? (<><RefreshCw className="size-3.5 animate-spin" aria-hidden />Syncing…</>) : "Sync now"}
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onSync} disabled={syncing || !online}>
+            {syncing ? (<><RefreshCw className="size-3.5 animate-spin" aria-hidden />Sending…</>) : "Send now"}
+          </Button>
+        </div>
+      )}
+
+      {failed > 0 && (
+        <div role="alert" className="border-destructive bg-destructive-soft text-destructive flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            {failed} mark{failed === 1 ? "" : "s"} need{failed === 1 ? "s" : ""} a look
+          </span>
+          <Button size="sm" variant="outline" className="min-h-11" onClick={onOpenFailed}>
+            Open
           </Button>
         </div>
       )}

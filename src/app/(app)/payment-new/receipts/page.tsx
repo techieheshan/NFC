@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, Search, X } from "lucide-react";
 
 import { colomboNow } from "@/lib/colombo-time";
-import { LAST_RECEIPTS, SEARCH_RECEIPTS, lastReceipts, searchReceipts } from "@/lib/receipt-lookup";
+import { SEARCH_RECEIPTS, dayTitle, receiptsForDefaultDay, searchReceiptTiles } from "@/lib/receipt-lookup";
 
 import { requirePaymentNewPage } from "../access";
 import { ReceiptList } from "./receipt-list";
@@ -12,9 +12,11 @@ export const metadata = { title: "Receipts" };
 const ROUTE = "/payment-new/receipts";
 
 /**
- * Board 6 — Last 10 receipts, and a search for older ones. READ-ONLY: it reads receipts and
- * opens the existing reprint; it never writes, and there is no Cancel here (that stays on
- * the admin's full Receipts page).
+ * Board 6 — the receipts of the day, and a search for older ones. It opens on EVERY receipt taken
+ * today (Colombo midnight to midnight), 30 at a time with "Show more"; if nothing was taken today
+ * it shows the most recent day that has any and says which day in the heading. READ-ONLY: it
+ * reads receipts and opens the existing reprint; it never writes, and there is no Cancel here
+ * (that stays on the admin's full Receipts page).
  *
  * The search is a plain GET form: the query is a searchParam, so a search is a fresh server
  * render and works before the page has hydrated (AGENTS rule 17 — nothing to sync into state).
@@ -32,8 +34,11 @@ export default async function PaymentNewReceiptsPage({
   const q = ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim().slice(0, 100);
   const searching = q !== "";
 
-  const result = searching ? await searchReceipts(q) : { ...(await lastReceipts()), tooShort: false };
   const today = colomboNow().date;
+  const found = searching ? await searchReceiptTiles(q) : null;
+  const dayPage = searching ? null : await receiptsForDefaultDay(today);
+  const receipts = found ? found.receipts : dayPage!.receipts;
+  const tooShort = found?.tooShort ?? false;
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-3">
@@ -79,32 +84,36 @@ export default async function PaymentNewReceiptsPage({
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold text-[#3F3A55]">
           {!searching
-            ? `Last ${LAST_RECEIPTS} receipts`
-            : result.tooShort
+            ? dayPage!.day
+              ? dayTitle(dayPage!.day, today)
+              : "Receipts"
+            : tooShort
               ? "Search"
-              : `${result.receipts.length} ${result.receipts.length === 1 ? "receipt" : "receipts"} found`}
+              : `${receipts.length} ${receipts.length === 1 ? "receipt" : "receipts"} found`}
         </span>
         <span className="text-xs text-[#5B5670]">Newest first</span>
       </div>
 
-      {result.tooShort ? (
+      {tooShort ? (
         <p className="rounded-2xl border border-dashed border-[#D8D2E6] p-5 text-center text-sm text-[#5B5670]">
           Type at least 2 letters of a name or card number, or a receipt number such as XN-1493.
         </p>
-      ) : result.receipts.length === 0 ? (
+      ) : receipts.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-[#D8D2E6] p-5 text-center text-sm text-[#5B5670]">
           {searching ? "No receipts found. Check the spelling, or try the card number or the receipt number." : "No receipts yet."}
         </p>
       ) : (
-        <ReceiptList receipts={result.receipts} today={today} />
+        // Keyed on what is listed, so a new search or a new day remounts the list (AGENTS rule 17).
+        <ReceiptList key={`${q}|${dayPage?.day ?? ""}`} receipts={receipts} today={today} day={dayPage?.day ?? null} next={dayPage?.next ?? null} />
       )}
 
-      {result.more && (
+      {found?.more && (
         <p className="text-center text-[13px] text-[#5B5670]">
-          {searching
-            ? `Showing the latest ${SEARCH_RECEIPTS}. Type more of the name or number to narrow it down.`
-            : `Showing the latest ${LAST_RECEIPTS}. Search to find older receipts.`}
+          Showing the latest {SEARCH_RECEIPTS}. Type more of the name or number to narrow it down.
         </p>
+      )}
+      {dayPage && receipts.length > 0 && (
+        <p className="text-center text-[13px] text-[#5B5670]">Older days: type a name, card number or receipt number above.</p>
       )}
     </div>
   );

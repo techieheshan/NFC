@@ -69,6 +69,7 @@ export default async function VoucherPage({ searchParams }: PageProps<"/payslips
     month: m,
     teacherIds: teachers.map((t) => t.id),
     includeInstitute: false,
+    withBreakdown: true,
   });
 
   const monthLabel = `${MONTHS[m - 1]} ${y}`;

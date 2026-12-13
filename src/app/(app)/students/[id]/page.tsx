@@ -29,7 +29,7 @@ const CELL: Record<MonthCell, string> = {
 export default async function StudentProfilePage({ params }: PageProps<"/students/[id]">) {
   // ADMIN + STAFF, from the nav config on the parent route. TEACHER is excluded
   // deliberately: this screen shows a student's whole payment history.
-  await requireNavAccess("/students");
+  const user = await requireNavAccess("/students");
 
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
@@ -118,6 +118,19 @@ export default async function StudentProfilePage({ params }: PageProps<"/student
             ))}
           </ul>
         )}
+        {profile.enrolments.some((e) => e.status === "ACTIVE") && (
+          // The tier is changed in Registration (its dialog warns that unpaid months are charged at the new tier). Only an ADMIN can:
+          // the server refuses anyone else, so staff get the sentence instead of a control that cannot work.
+          <div className="border-t p-4">
+            {user.role === "ADMIN" ? (
+              <Button asChild variant="outline" className="h-11 w-full gap-1.5 sm:w-auto">
+                <Link href={`/registration?studentId=${student.id}`}>Change fee tier</Link>
+              </Button>
+            ) : (
+              <p className="text-muted-foreground text-sm">Only an admin can change the fee tier.</p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* --- month-by-month --- */}
@@ -179,7 +192,7 @@ export default async function StudentProfilePage({ params }: PageProps<"/student
                     {p.billing && <span className="text-muted-foreground">{p.billing}</span>}
                     {p.cancelled && <Badge variant="destructive">Cancelled</Badge>}
                   </span>
-                  <span className="text-muted-foreground block truncate">{p.course ?? "—"}</span>
+                  <span className="text-muted-foreground block break-words">{p.course ?? "—"}</span>
                   {/* Only for a month that was NOT the full fee. Its own element after the course span, never part of
                       the truncated course text, so a long course name cannot cut the label off. */}
                   {p.mode && (
@@ -209,7 +222,7 @@ export default async function StudentProfilePage({ params }: PageProps<"/student
               <li key={a.id} className="flex items-center justify-between gap-3 p-3">
                 <span className="flex min-w-0 items-center gap-2">
                   <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-hidden />
-                  <span className="truncate">{a.course}</span>
+                  <span className="break-words">{a.course}</span>
                 </span>
                 <span className="text-muted-foreground shrink-0 tabular-nums">
                   {a.date} {to12Hour(a.at)}

@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { to12Hour } from "@/lib/colombo-time";
 import type { Candidate } from "@/lib/attendance-match";
 
-import type { ScanResult } from "./actions";
-import { PaymentChip, StudentFace } from "./result-panel";
+import type { ClassFacts, ScanResult } from "./actions";
+import { FactLines, StatusBand, statusOfArrears, TierChip, TONE, toneOfStatus, useClassFacts } from "./class-facts-view";
+import { StudentFace } from "./result-panel";
 
 /**
  * The counter's one blocking question.
@@ -17,17 +18,6 @@ import { PaymentChip, StudentFace } from "./result-panel";
  * only the card that asks. The confirmation card that used to live here was
  * replaced by that panel — one place where a result is drawn, not two.
  */
-function ClassLine({ c }: { c: Candidate }) {
-  return (
-    <p className="text-sm leading-tight">
-      <span className="font-medium">{c.course}</span>
-      <span className="text-muted-foreground">
-        {" "}· {c.teacher} · {to12Hour(c.startTime)}–{to12Hour(c.endTime)}
-      </span>
-    </p>
-  );
-}
-
 /**
  * The blocking card: two or more classes are open, so the counter refuses to
  * guess. This is the wrong-class guard — the one place the stream stops. It
@@ -37,16 +27,21 @@ function ClassLine({ c }: { c: Candidate }) {
 export function ChoiceCard({
   result,
   pending,
+  loadClassFacts,
   onChoose,
   onCancel,
 }: {
   result: Extract<ScanResult, { status: "choose" | "confirm" }>;
   pending: boolean;
+  /** Each class's own payment status, last payment and last attendance (null offline: the cards stay neutral). */
+  loadClassFacts: ((input: { studentId: number; courseIds: number[]; withAmount?: boolean }) => Promise<ClassFacts>) | null;
   onChoose: (candidate: Candidate) => void;
   onCancel: () => void;
 }) {
   const candidates = result.status === "choose" ? result.candidates : [result.candidate];
   const isConfirm = result.status === "confirm";
+  // One round trip for every class on offer. Keyed by the parent on the tap, so a new student starts fresh (rule 17).
+  const { facts, failed } = useClassFacts(loadClassFacts, result.student.id, candidates.map((c) => c.courseId), false);
 
   return (
     <div data-counter-popup className="border-primary bg-muted space-y-3 rounded-xl border-2 p-4">
@@ -60,44 +55,56 @@ export function ChoiceCard({
           photoUrl={result.student.photoUrl}
           name={result.student.name}
           cardNumber={result.student.cardNumber}
-          size="lg"
+          size="md"
         />
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg leading-tight font-semibold">{result.student.name}</p>
           <p className="text-muted-foreground truncate font-mono text-xs">
             {result.student.cardNumber ?? "no card number"}
           </p>
-          <div className="mt-1">
-            <PaymentChip arrears={result.arrears} />
-          </div>
         </div>
       </div>
 
-      <p className="text-sm">
+      <p className="text-xs">
         {isConfirm
           ? "This is a one-off extra class. Confirm before recording."
-          : "Two or more classes are open — pick the right one. Nothing is recorded until you do."}
+          : "Pick the right class. Nothing is recorded until you do."}
       </p>
 
       <ul className="space-y-2">
-        {candidates.map((c) => (
-          <li key={c.key}>
-            <button
-              type="button"
-              disabled={pending || Boolean(c.markedAt)}
-              onClick={() => onChoose(c)}
-              className="hover:bg-accent bg-background flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors disabled:opacity-60"
-            >
-              <ClassLine c={c} />
-              <span className="flex shrink-0 items-center gap-2">
-                <Badge variant={c.kind === "additional" ? "default" : "secondary"}>
-                  {c.kind === "additional" ? "Additional" : "Regular"}
-                </Badge>
-                {c.markedAt && <Badge variant="outline">Marked</Badge>}
-              </span>
-            </button>
-          </li>
-        ))}
+        {candidates.map((c) => {
+          const fact = facts?.facts.find((f) => f.courseId === c.courseId) ?? null;
+          const status = fact ? fact.status : failed ? statusOfArrears(result.arrears) : null;
+          const tone = status ? TONE[toneOfStatus(status)] : TONE.neutral;
+          return (
+            <li key={c.key}>
+              <button
+                type="button"
+                disabled={pending || Boolean(c.markedAt)}
+                onClick={() => onChoose(c)}
+                className={`${tone.box} flex w-full flex-col gap-1.5 rounded-lg border-2 p-2.5 text-left transition-colors disabled:opacity-60`}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className="text-base leading-tight font-bold break-words">{c.course}</span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {fact && <TierChip tier={fact.tier} />}
+                    <Badge variant={c.kind === "additional" ? "default" : "secondary"}>{c.kind === "additional" ? "Additional" : "Regular"}</Badge>
+                    {c.markedAt && <Badge variant="outline">Marked</Badge>}
+                  </span>
+                </span>
+                <span className="text-muted-foreground text-xs">
+                  {c.teacher} · {to12Hour(c.startTime)}–{to12Hour(c.endTime)}
+                </span>
+                <StatusBand compact status={status} month={facts?.month ?? null} owed={fact?.owed} state={failed ? "offline" : "loading"} />
+                {fact && (
+                  <>
+                    <FactLines compact fact={fact} />
+                  </>
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       <Button variant="outline" className="w-full" onClick={onCancel} disabled={pending}>

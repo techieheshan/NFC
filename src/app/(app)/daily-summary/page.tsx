@@ -76,6 +76,7 @@ export default async function DailySummaryPage({ searchParams }: PageProps<"/dai
       report={b.report}
       cancelled={b.cancelled}
       staff={b.staff}
+      breakdown={b.breakdown}
       otherIn={b.otherIn}
       doners={b.signers.prepared}
       notices={noticeKeys(typed, q.notice).map((k) => ({ key: k, text: NOTICE_TEXT[k] }))}

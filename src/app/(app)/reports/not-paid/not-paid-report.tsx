@@ -90,7 +90,7 @@ export function NotPaidScreen({ report, subtitle }: { report: NotPaidReport; sub
           {report.perCourse.map((c) => (
             <li key={c.courseId} className="flex items-center justify-between gap-3 p-3">
               <span className="min-w-0">
-                <span className="block truncate">{c.course}</span>
+                <span className="block break-words">{c.course}</span>
                 <span className="text-muted-foreground block text-xs">{c.teacher}</span>
               </span>
               <Badge variant="destructive">{c.count}</Badge>

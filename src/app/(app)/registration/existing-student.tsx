@@ -200,6 +200,8 @@ export function ExistingStudent({
                 onChangeFee={
                   changeFee && e.status === "ACTIVE" && isChangeable(e, feeTiers) ? () => setFeeFor(e) : undefined
                 }
+                // Not an admin: the tier is shown, and the row says why it cannot be changed (no hidden control).
+                adminOnlyNote={!changeFee && e.status === "ACTIVE" && isChangeable(e, feeTiers)}
               />
             ))}
           </ul>
@@ -436,17 +438,20 @@ function isChangeable(e: EnrolmentView, feeTiers: FeeTierOption[]): boolean {
   return tier !== undefined && isChargeableTier(tier);
 }
 
-function EnrolmentRow({
+export function EnrolmentRow({
   enrolment,
   action,
   onRemoved,
   onChangeFee,
+  adminOnlyNote = false,
 }: {
   enrolment: EnrolmentView;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   onRemoved: () => void;
   /** Set only for an ADMIN, on an active course that is not Free. */
   onChangeFee?: () => void;
+  /** A STAFF login: say that only an admin can change the fee tier. */
+  adminOnlyNote?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY);
   const used = enrolment.payments > 0 || enrolment.attendance > 0;
@@ -473,6 +478,9 @@ function EnrolmentRow({
             {history.join(" · ")} — cannot be removed
           </span>
         )}
+        {adminOnlyNote && (
+          <span className="text-muted-foreground block text-xs">Only an admin can change the fee tier</span>
+        )}
         {state.error && (
           <span className="text-destructive block text-xs">{state.error}</span>
         )}
@@ -484,7 +492,7 @@ function EnrolmentRow({
           <Button
             type="button"
             variant="outline"
-            className="h-10"
+            className="h-11"
             onClick={onChangeFee}
             aria-label={`Change fee for ${enrolment.course}`}
           >

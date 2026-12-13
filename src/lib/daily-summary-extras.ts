@@ -1,6 +1,8 @@
 import "server-only";
 
 import { colomboDateValue, colomboNextDay, colomboNow, colomboRangeUtc } from "@/lib/colombo-time";
+import { buildCollectionBreakdown, toBreakdownPayment, type CourseBreakdown } from "@/lib/collection-breakdown";
+import { courseDisplayName } from "@/lib/course-name";
 import { db } from "@/lib/db";
 import { shiftDay } from "@/lib/daily-summary-dates";
 import { COUNTED, aggregateStaff, asCents, money, type StaffCollected } from "@/lib/daily-summary-rows";
@@ -94,4 +96,25 @@ export async function dayByDay(from: string, to: string): Promise<{ days: DayFig
     days.push({ date: day, collected: money(dc), deductions: money(dd), net: money(dc - dd) });
   }
   return { days, total: { date: "total", collected: money(c), deductions: money(d), net: money(c - d) } };
+}
+
+// ---- who paid what, by course -> billing month -> tier -> price ------------------------------------------------
+
+/**
+ * The class payments `dailySummary()` adds into each course's `amount` (paidAt in the same half-open Colombo range,
+ * cancelled excluded, CLASS rows with a course), grouped by `buildCollectionBreakdown`. One query however long the
+ * range. A No-charge month (0.00) is left out of the lines, so every course's breakdown total equals its `amount`
+ * (`daily-summary-breakdown.test.ts` proves it). Display only: `dailySummary()` and its data object are untouched.
+ */
+export async function collectionBreakdownFor(from: string, to: string): Promise<CourseBreakdown[]> {
+  const rows = await db.payment.findMany({
+    where: { kind: "CLASS", cancelled: false, courseId: { not: null }, paidAt: colomboRangeUtc(from, to) },
+    select: {
+      courseId: true, studentId: true, billingYear: true, billingMonth: true, amount: true, chargeMode: true,
+      comboApplied: true, combo: { select: { id: true, name: true } },
+      feeTier: { select: { code: true, label: true, multiplier: true } },
+      course: { select: { name: true, teacher: { select: { name: true } }, subject: { select: { label: true } }, grade: { select: { label: true } }, classType: { select: { label: true } } } },
+    },
+  });
+  return buildCollectionBreakdown(rows.map((r) => toBreakdownPayment(r, courseDisplayName(r.course!))));
 }

@@ -67,7 +67,7 @@ export type TransactionSummary = Receipt & {
   hasAdmission: boolean;
 };
 
-const paymentSelect = {
+export const paymentSelect = {
   id: true,
   kind: true,
   amount: true,
@@ -93,7 +93,7 @@ const paymentSelect = {
   },
 } as const;
 
-type PaymentRow = Awaited<ReturnType<typeof db.payment.findMany<{ select: typeof paymentSelect }>>>[number];
+export type PaymentRow = Awaited<ReturnType<typeof db.payment.findMany<{ select: typeof paymentSelect }>>>[number];
 
 /**
  * Text added to a CLASS line that is not the full fee. Text only: the 58 mm layout is
@@ -126,7 +126,7 @@ function lineFor(row: PaymentRow): ReceiptLine {
 export const transactionKey = (row: { id: number; transactionRef: string | null }) =>
   row.transactionRef ? `ref:${row.transactionRef}` : `pay:${row.id}`;
 
-function toTransaction(rows: PaymentRow[]): TransactionSummary {
+export function toTransaction(rows: PaymentRow[]): TransactionSummary {
   const first = rows[0];
   const paid = colomboNow(first.paidAt);
   // ANY cancelled row voids the whole document. Cancelling always takes the
