@@ -88,27 +88,28 @@ describe("Half month / No charge labels in Search and the student profile", { sk
     for (const x of p.payments.filter((y) => y.kind !== "CLASS")) assert.equal(x.course, null);
   });
 
-  test("PROFILE PAGE: a full-fee row renders EXACTLY as before; a Half / No-charge row gets its own non-truncated label after the course span", async () => {
+  test("PROFILE PAGE: a full-fee row shows no mode label; a Half / No-charge row says so in its own wrapping line (new profile layout, Dec 2026)", async () => {
     setSession("ADMIN", w.admin.id);
     const { default: Page } = await import("@/app/(app)/students/[id]/page");
     const out = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: String(studentId) }) } as never));
-    const items = out.split("<li ").filter((x) => x.includes("shrink-0 text-right") && x.includes("CLASS"));
-    const byBilling = (b: string) => items.find((x) => x.includes(`>${b}<`))!;
-    // Job 4 (12 Dec 2026): the course text now WRAPS (break-words) instead of being cut off; nothing else about the row changed.
-    const COURSE = `<span class="text-muted-foreground block break-words">${courseName}</span>`;
+    // A payment row is an <li> holding a "what" line (course · billing month) and a "meta" line (date · tier or mode · by who).
+    const items = out.split("<li ").filter((x) => x.includes("justify-between gap-3 py-3") && x.includes(courseName));
+    const byBilling = (b: string) => items.find((x) => x.includes(`${courseName} · ${b}<`))!;
+    const metaOf = (x: string) => /text-muted-foreground block text-xs break-words">([^<]*)</.exec(x)?.[1] ?? "";
 
-    // a full-fee row: the course span is followed directly by the end of its cell — nothing added
+    // a full-fee row: nothing about Half / No charge anywhere in the row
     const full = byBilling("Nov 2026");
-    assert.ok(full.includes(`${COURSE}</span><span class="shrink-0 text-right">`), "no element between the course span and the amount cell");
+    assert.ok(full, "the full-fee row is on the page");
     assert.ok(!/Half month|No charge/.test(full));
 
-    const label = (word: string) => `${COURSE}<span class="block text-xs font-medium text-[#4C1D95]">${word}</span></span><span class="shrink-0 text-right">`;
-    assert.ok(byBilling("Oct 2026").includes(label("Half month")));
-    assert.ok(byBilling("Sep 2026").includes(label("No charge")));
-    assert.ok(byBilling("Aug 2026").includes(label("Half month")), "a cancelled Half month keeps its label (and its Cancelled chip)");
+    assert.ok(/\bHalf month\b/.test(metaOf(byBilling("Oct 2026"))));
+    assert.ok(/\bNo charge\b/.test(metaOf(byBilling("Sep 2026"))));
+    const aug = byBilling("Aug 2026");
+    assert.ok(/\bHalf month\b/.test(metaOf(aug)) && /cancelled/.test(metaOf(aug)), "a cancelled Half month keeps its label and says it was cancelled");
     for (const b of ["Oct 2026", "Sep 2026"]) {
-      assert.ok(!/\((Half month|No charge)\)/.test(byBilling(b)), "the course text carries no bracketed suffix any more");
-      assert.ok(!/truncate[^>]*>(Half month|No charge)/.test(byBilling(b)), "the label itself is not truncated");
+      const row = byBilling(b);
+      assert.ok(!/\((Half month|No charge)\)/.test(row), "the course text carries no bracketed suffix");
+      assert.ok(!row.includes("truncate"), "nothing in the row is cut off: the lines wrap");
     }
   });
 
