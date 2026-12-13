@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
+import { ReportHeader } from "@/app/(app)/reports/_ui/parts";
 import { requireNavAccess } from "@/lib/authz";
 import { formatCents } from "@/lib/cents";
 import { colomboNow } from "@/lib/colombo-time";
@@ -41,17 +42,14 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const rows = h.rows;
 
   return (
-    <div className="mx-auto w-full max-w-[720px] space-y-4 pb-8">
-      <Link href="/daily-summary" className="text-primary flex min-h-11 items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
-        <ChevronLeft className="size-4" aria-hidden /> Daily Summary
-      </Link>
-      <h1 className="text-xl font-semibold tracking-tight">History</h1>
+    <div className="mx-auto w-full max-w-[720px] space-y-3 pb-8">
+      <ReportHeader title="History" sub="Saved days" back={{ href: "/daily-summary", label: "Back to Daily Summary" }} />
 
-      <nav aria-label="Month" className="flex flex-wrap gap-2">
+      <nav aria-label="Month" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {months.map((m) => (
           <Link
             key={m} href={`/daily-summary/history?month=${m}`} aria-current={m === h.month ? "page" : undefined}
-            className={`flex min-h-11 items-center rounded-md border px-3 text-sm font-medium ${m === h.month ? "bg-primary text-primary-foreground border-primary" : "border-input bg-background"}`}
+            className={`flex min-h-11 items-center justify-center rounded-xl px-2 text-center text-sm font-bold ${m === h.month ? "bg-[#6b2fb3] text-white" : "bg-[#f1e8fb] text-[#4a1f7d]"}`}
           >
             {monthLabel(m)}
           </Link>
@@ -62,12 +60,15 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       {rows.length === 0 ? (
         <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">No saved days in this month.</p>
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <ul className="space-y-2">
           {rows.map((r) => (
-            <li key={r.date}>
-              <Link href={`/daily-summary?date=${r.date}`} className="block min-h-11 space-y-1 px-4 py-3">
+            <li key={r.date} className={`rounded-xl border border-l-[6px] ${r.checked ? "border-l-[#2e9e5b]" : "border-l-[#e8851c]"}`}>
+              <Link href={`/daily-summary?date=${r.date}`} className="block min-h-11 space-y-1 px-3 py-2.5">
                 <span className="flex items-center justify-between gap-3">
-                  <span className="font-medium">{dayLabelShort(r.date)}</span>
+                  <span className="flex items-center gap-1 font-bold">
+                    {dayLabelShort(r.date)}
+                    <ChevronRight className="text-muted-foreground size-4" aria-hidden />
+                  </span>
                   <span className="flex shrink-0 items-center gap-2">
                     <Chip tone="grey">v{r.version}</Chip>
                     {r.checked ? <Chip tone="green">Checked</Chip> : <Chip tone="amber">{NOT_CHECKED_CHIP}</Chip>}

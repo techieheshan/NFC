@@ -26,6 +26,11 @@ export function splitSigners(users: readonly SignerUser[]): { prepared: Signer[]
   return { prepared: all, checked: all.filter((u) => u.role === "ADMIN") };
 }
 
+/** What the Done by and Checked by choosers list. Done by says which kind of account it is; Checked by is admins only, so it does not. */
+export function signerOptions(list: readonly Signer[], withRole: boolean): { value: string; label: string }[] {
+  return list.map((s) => ({ value: s.id, label: withRole ? `${s.name} (${s.role === "ADMIN" ? "Admin" : "Staff"})` : s.name }));
+}
+
 /** Shown where Checked by sits when no admin account is active: nobody can check, so nothing can be printed or downloaded. */
 export const NO_ADMIN_MESSAGE = "No active admin account. Ask an owner to activate one.";
 

@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useReducer, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, History, Landmark, Pencil, Printer, ShieldCheck } from "lucide-react";
+import { Download, Landmark, Pencil, Printer, ShieldCheck } from "lucide-react";
 
+import { SelectBox } from "@/components/form-boxes";
 import { amountErrorText, formatCents, parseTypedAmount } from "@/lib/cents";
 import { MAX_BANK_LINES, computeCashFlow, type BankLine } from "@/lib/cash-flow";
-import { shiftDay } from "@/lib/daily-summary-dates";
 import type { FigureDiff } from "@/lib/saved-day/diff";
 import { changeLogNewestFirst, formatClock, formatWhen } from "@/lib/saved-day/log-rows";
 import { overBankedBanner } from "@/lib/saved-day/over-bank";
@@ -19,14 +18,14 @@ import {
 import { BankSheet } from "./bank-sheet";
 import { blockReason as blockReasonFor } from "./block-reason";
 import { CheckSheet } from "./check-sheet";
-import { Action, DateStrip } from "./day-screen";
-import { Banner, Chip, DetailSections, Expander, MoneyFlow, SELECT, type BankLineView } from "./day-parts";
+import { Action, DateStrip, DayHeader } from "./day-screen";
+import { Banner, Chip, DetailSections, Expander, MoneyFlow, type BankLineView } from "./day-parts";
 import { reconcileWarning } from "./extra-lines";
 import { LiveDiffSheet } from "./live-diff-sheet";
 import { ReconcileNotice } from "./reconcile-notice";
 import { SaveSheet } from "./save-sheet";
 import { saveDay } from "./saved-actions";
-import type { Signer } from "./signer-lists";
+import { signerOptions, type Signer } from "./signer-lists";
 import { editSessionReducer, initialEditSession } from "./edit-session";
 import type { TypedAction } from "./typed-reducer";
 
@@ -115,24 +114,14 @@ export function SavedDayScreen({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[720px] space-y-4 pb-48">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Daily Summary</h1>
-        <Link href="/daily-summary/history" className="text-primary flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium underline-offset-4 hover:underline">
-          <History className="size-4" aria-hidden /> History
-        </Link>
-      </div>
+    <div className={`mx-auto w-full max-w-[720px] space-y-2 ${editing ? "pb-32" : "pb-24"}`}>
+      <DayHeader date={date} />
 
       <DateStrip date={date} today={today} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href={`/daily-summary/range?from=${shiftDay(date, -6)}&to=${date}`} className="text-primary flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline">
-          Several days
-        </Link>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Chip tone="grey">{savedChip(saved.version, saved.doneBy.name, savedTime)}</Chip>
-          {saved.version >= 2 && <Chip tone="grey">{editedChip(saved.version)}</Chip>}
-        </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Chip tone="grey">{savedChip(saved.version, saved.doneBy.name, savedTime)}</Chip>
+        {saved.version >= 2 && <Chip tone="grey">{editedChip(saved.version)}</Chip>}
       </div>
 
       {/* the check */}
@@ -189,7 +178,8 @@ export function SavedDayScreen({
                     <span className="block text-sm font-medium">Bring-forward</span>
                     <span className="text-muted-foreground block text-xs">Opening cash · tap to change</span>
                   </span>
-                  <span className="text-lg font-semibold tabular-nums">{formatCents(bfCents)}</span>
+                  <span className="bg-background ml-auto rounded-lg border px-3 py-2 text-lg font-semibold tabular-nums">{formatCents(bfCents)}</span>
+                  <Pencil className="size-4 shrink-0 text-[#6b2fb3]" aria-hidden />
                 </button>
               )}
               {!bfParsed.ok && <p role="alert" className="text-destructive text-sm">{amountErrorText(bfParsed.reason)}</p>}
@@ -214,13 +204,10 @@ export function SavedDayScreen({
           >
             <Landmark className="size-5" aria-hidden /> Take money to bank
           </button>
-          <div>
-            <label htmlFor="edit-done-by" className="block text-sm font-medium">Done by <span className="text-destructive">*</span></label>
-            <select id="edit-done-by" className={`${SELECT} mt-1`} value={doneById} onChange={(e) => setDoneById(e.target.value)}>
-              <option value="" disabled>Select who did this…</option>
-              {doners.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.role === "ADMIN" ? "Admin" : "Staff"})</option>)}
-            </select>
-          </div>
+          <SelectBox
+            label="Done by *" icon="teacher" placeholder="Select who did this…" value={doneById} onChange={setDoneById}
+            options={signerOptions(doners, true)}
+          />
           {flow.overdrawn && <p role="alert" className="text-destructive text-sm">The bank lines add up to more than the drawer should hold. Remove or correct a line.</p>}
           {refusal && refusal.reason === "conflict" && refusal.current && (
             <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
@@ -273,23 +260,19 @@ export function SavedDayScreen({
               </button>
             </div>
           ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => sessionDispatch({ type: "start" })} disabled={settled} className="bg-primary text-primary-foreground flex h-12 items-center justify-center gap-2 rounded-md text-base font-medium disabled:opacity-50">
-                  <Pencil className="size-5" aria-hidden /> Edit
-                </button>
-                <button
-                  type="button" onClick={() => setSheet("check")} disabled={saved.check !== null || settled}
-                  className="border-input bg-background flex h-12 items-center justify-center gap-2 rounded-md border text-base font-medium disabled:opacity-50"
-                >
-                  <ShieldCheck className="size-5" aria-hidden /> {saved.check ? "Checked" : "Admin check"}
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Action href={settled ? null : docHref("print")} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
-                <Action href={settled ? null : docHref("pdf")} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />
-              </div>
-            </>
+            <div className="grid grid-cols-4 gap-2">
+              <button type="button" onClick={() => sessionDispatch({ type: "start" })} disabled={settled} className="bg-primary text-primary-foreground flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50">
+                <Pencil className="size-5" aria-hidden /> Edit
+              </button>
+              <button
+                type="button" onClick={() => setSheet("check")} disabled={saved.check !== null || settled}
+                className="border-input bg-background flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50"
+              >
+                <ShieldCheck className="size-5" aria-hidden /> {saved.check ? "Checked" : "Admin check"}
+              </button>
+              <Action compact href={settled ? null : docHref("print")} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
+              <Action compact href={settled ? null : docHref("pdf")} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />
+            </div>
           )}
         </div>
       </div>

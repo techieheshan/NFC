@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { SelectBox } from "@/components/form-boxes";
 import { formatCents } from "@/lib/cents";
 import type { BankLine } from "@/lib/cash-flow";
 import { formatClock } from "@/lib/saved-day/log-rows";
@@ -11,8 +12,7 @@ import type { SaveOutcome } from "@/lib/saved-day/store";
 
 import { saveDay } from "./saved-actions";
 import { BottomSheet, SheetRow } from "./bottom-sheet";
-import { SELECT } from "./day-parts";
-import type { Signer } from "./signer-lists";
+import { signerOptions, type Signer } from "./signer-lists";
 
 export type SheetNumbers = {
   collected: number;
@@ -92,14 +92,13 @@ export function SaveSheet({
         <SheetRow label="Left in drawer" value={formatCents(numbers.left)} strong />
       </div>
 
-      <label htmlFor="done-by" className="mt-4 block text-sm font-medium">Done by <span className="text-destructive">*</span></label>
-      <select
-        id="done-by" className={`${SELECT} mt-1`} value={doneById} onChange={(e) => setDoneById(e.target.value)}
-        aria-invalid={refusal?.reason === "done-by" || undefined}
-      >
-        <option value="" disabled>Select who did this…</option>
-        {doners.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.role === "ADMIN" ? "Admin" : "Staff"})</option>)}
-      </select>
+      <div className="mt-4">
+        <SelectBox
+          label="Done by *" icon="teacher" placeholder="Select who did this…" value={doneById} onChange={setDoneById}
+          invalid={refusal?.reason === "done-by"}
+          options={signerOptions(doners, true)}
+        />
+      </div>
 
       {refusal && refusal.reason === "conflict" && refusal.current && (
         <div role="alert" className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">

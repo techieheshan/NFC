@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Download, Printer } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, Download, Printer } from "lucide-react";
 
+import { ReportHeader } from "@/app/(app)/reports/_ui/parts";
 import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { colomboNow } from "@/lib/colombo-time";
 import { requireNavAccess } from "@/lib/authz";
 import { decimalToCents, formatDeduction, formatMoney } from "@/lib/cents";
 import { dayLabelShort } from "@/lib/daily-summary-dates";
+import { friendlyDate } from "@/lib/friendly-date";
 
 import { loadRangeBundle } from "../bundle";
 import { cancelledLine, deductionKind } from "../document/model";
@@ -36,42 +38,52 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
   const withPayments = r.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);
   const noPayments = r.courses.filter((c) => !withPayments.includes(c));
   const docQuery = `from=${b.from}&to=${b.to}`;
-  const btn = "flex h-12 items-center justify-center gap-2 rounded-md text-base font-medium";
+  const btn = "flex h-12 items-center justify-center gap-2 rounded-xl text-base font-bold";
 
   return (
-    <div className="mx-auto w-full max-w-[720px] space-y-4">
-      <h1 className="text-xl font-semibold tracking-tight">Daily Summary</h1>
+    <div className="mx-auto w-full max-w-[720px] space-y-3">
+      <ReportHeader
+        title="Daily Summary"
+        back={{ href: `/daily-summary?date=${b.to}`, label: "Back to one day" }}
+        action={
+          <Link href={`/daily-summary?date=${b.to}`} className="flex min-h-11 shrink-0 items-center rounded-xl bg-[#f1e8fb] px-3 text-sm font-bold text-[#4a1f7d]">
+            One day
+          </Link>
+        }
+      />
 
-      <form method="get" className="bg-muted grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-2">
+      <form method="get" className="grid grid-cols-2 gap-2">
         <DateBox name="from" label="From" defaultValue={b.from} today={colomboNow().date} max={colomboNow().date} />
         <DateBox name="to" label="To" defaultValue={b.to} today={colomboNow().date} max={colomboNow().date} />
-        <Button type="submit" variant="secondary" className="h-11 sm:col-span-2">Apply</Button>
+        <Button type="submit" className="col-span-2 h-12 rounded-xl text-base font-bold">Show these days</Button>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href={`/daily-summary?date=${b.to}`} className="text-primary text-sm font-medium underline-offset-4 hover:underline">One day</Link>
-        <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-sm font-medium">Range, view only</span>
-      </div>
+      <p className="text-center text-sm">
+        <span className="block font-semibold">{dayLabelShort(b.from)} – {dayLabelShort(b.to)}</span>
+        <span className="text-muted-foreground block text-xs">Range, view only</span>
+      </p>
       {b.clamped && <p role="status" className="text-sm text-amber-800">That range is longer than a year, so it was cut to {dayLabelShort(b.from)} – {dayLabelShort(b.to)}.</p>}
 
-      <p className="text-muted-foreground text-sm">{dayLabelShort(b.from)} – {dayLabelShort(b.to)}</p>
 
-      <section aria-label="Totals" className="grid grid-cols-1 gap-3 rounded-xl border p-4">
-        <Hero label="Total collected" value={formatMoney(r.totalCollected)} />
-        <Hero label="Deductions" value={formatDeduction(r.deductions.total)} />
-        <Hero label="Net" value={formatMoney(r.net)} strong />
+      <section aria-label="Totals" className="grid grid-cols-2 gap-2">
+        <Hero label="Total collected" value={formatMoney(r.totalCollected)} color="bg-[#e4f6ea] text-[#0f4f2c]" />
+        <Hero label="Deductions" value={formatDeduction(r.deductions.total)} color="bg-[#fdeaea] text-[#7a1f1f]" />
+        <Hero label="Net" value={formatMoney(r.net)} color="col-span-2 bg-[#6b2fb3] text-white" strong />
       </section>
 
       <section aria-label="Day by day" className="rounded-xl border">
         <h2 className="px-4 pt-3 text-sm font-semibold">Day by day</h2>
         <ul className="divide-y">
           {b.byDay.days.map((d) => (
-            <li key={d.date} className="flex items-center justify-between gap-3 px-4 py-2">
-              <span className="min-w-0">
-                <span className="block text-sm font-medium">{dayLabelShort(d.date)}</span>
-                <span className="text-muted-foreground block text-xs">Collected {formatMoney(d.collected)} · Deductions {formatDeduction(d.deductions)}</span>
-              </span>
-              <span className="shrink-0 text-lg font-semibold tabular-nums">{formatMoney(d.net)}</span>
+            <li key={d.date}>
+              <Link href={`/daily-summary?date=${d.date}`} className="flex min-h-12 items-center gap-2 px-4 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{dayLabelShort(d.date)}</span>
+                  <span className="text-muted-foreground block text-xs">Collected {formatMoney(d.collected)} · Deductions {formatDeduction(d.deductions)}</span>
+                </span>
+                <span className="shrink-0 text-lg font-semibold tabular-nums">{formatMoney(d.net)}</span>
+                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              </Link>
             </li>
           ))}
           <li className="bg-secondary flex items-center justify-between gap-3 px-4 py-3">
@@ -126,7 +138,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
             {r.deductionLines.map((d, i) => (
               <li key={i} className="text-sm">
                 <span className="flex justify-between gap-3"><span className="min-w-0 break-words">{d.person ? `${d.person} — ` : ""}{d.reason}</span><span className="shrink-0 tabular-nums">{formatMoney(d.amount)}</span></span>
-                <span className="text-muted-foreground block text-xs">{d.date} · {deductionKind(d)} · Authorised by {d.authorizedBy}</span>
+                <span className="text-muted-foreground block text-xs">{friendlyDate(d.date)} · {deductionKind(d)} · Authorised by {d.authorizedBy}</span>
               </li>
             ))}
           </ul>
@@ -163,11 +175,11 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
   );
 }
 
-function Hero({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Hero({ label, value, color, strong }: { label: string; value: string; color: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="text-sm">{label}</span>
-      <span className={`tabular-nums ${strong ? "text-2xl font-semibold" : "text-lg font-semibold"}`}>{value}</span>
+    <div className={`min-w-0 rounded-2xl px-3 py-2 ${color}`}>
+      <p className={`font-bold leading-tight break-words tabular-nums ${strong ? "text-3xl" : "text-xl"}`}>{value}</p>
+      <p className="text-xs font-semibold">{label}</p>
     </div>
   );
 }

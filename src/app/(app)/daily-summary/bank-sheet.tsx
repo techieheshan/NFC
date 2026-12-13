@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { TimeBox } from "@/components/form-boxes";
 import { amountErrorText, formatCents, parseTypedAmount } from "@/lib/cents";
 import { isClockTime, type BankLine } from "@/lib/cash-flow";
 import { colomboNow } from "@/lib/colombo-time";
@@ -32,7 +33,8 @@ export function BankSheet({
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // a chooser open on top (the time) takes Escape for itself
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -74,8 +76,10 @@ export function BankSheet({
 
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="bank-time" className="block text-sm font-medium">Time</label>
-            <input id="bank-time" type="time" className={`${FIELD} mt-1`} value={time} onChange={(e) => setTime(e.target.value)} />
+            <p className="text-sm font-medium">Time</p>
+            <div className="mt-1">
+              <TimeBox label="Taken at" value={time} onChange={setTime} />
+            </div>
             {timeError && <p role="alert" className="text-destructive mt-1 text-sm">{timeError}</p>}
           </div>
           <div>

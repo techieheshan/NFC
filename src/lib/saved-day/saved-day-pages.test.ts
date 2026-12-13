@@ -558,7 +558,7 @@ describe("Release 2 screens and document, rendered against a real database", { s
   });
 
   // ---- the sheets (rendered open, with props) ---------------------------------------------------
-  test("the Save sheet: title, 'These numbers are frozen as of now.', the five rows, a required Done by select with a disabled placeholder, Cancel and Save day", async () => {
+  test("the Save sheet: title, 'These numbers are frozen as of now.', the five rows, a required Done by chooser with nothing chosen, Cancel and Save day", async () => {
     const { SaveSheet } = await import("@/app/(app)/daily-summary/save-sheet");
     const doners = [{ id: w.staff.id, name: "Sadun Staff", role: "STAFF" as const }, { id: w.admin.id, name: "Nadeesha Admin", role: "ADMIN" as const }];
     const out = plain(renderToStaticMarkup(createElement(SaveSheet, {
@@ -566,8 +566,10 @@ describe("Release 2 screens and document, rendered against a real database", { s
       numbers: { collected: 375000, deductions: 95000, shouldBe: 280000, bankTotal: 150000, left: 130000 }, bankCount: 2, doners,
       bringForward: "", bank: [], onClose: () => undefined, onSaved: () => undefined,
     })));
-    for (const t of ["Save Wed 14 Oct 2026?", "These numbers are frozen as of now.", "Collected", "3,750.00", "Deductions", "950.00", "Should be in the drawer", "2,800.00", "Taken to bank (2)", "1,500.00", "Left in drawer", "1,300.00", "Done by", "Cancel", "Save day", "Sadun Staff (Staff)", "Nadeesha Admin (Admin)"]) assert.ok(out.includes(t), t);
-    assert.match(out, /<option value="" disabled(="")?[^>]*>Select who did this…<\/option>/);
+    for (const t of ["Save Wed 14 Oct 2026?", "These numbers are frozen as of now.", "Collected", "3,750.00", "Deductions", "950.00", "Should be in the drawer", "2,800.00", "Taken to bank (2)", "1,500.00", "Left in drawer", "1,300.00", "Done by", "Cancel", "Save day", "Select who did this…"]) assert.ok(out.includes(t), t);
+    // the names are listed when the chooser is opened: check what it is given
+    const { signerOptions } = await import("@/app/(app)/daily-summary/signer-lists");
+    assert.deepEqual(signerOptions(doners, true).map((o) => o.label), ["Sadun Staff (Staff)", "Nadeesha Admin (Admin)"]);
     assert.ok(/<button[^>]*disabled=""[^>]*>Save day<\/button>/.test(out), "Save day is off until Done by is chosen");
   });
 
@@ -580,16 +582,18 @@ describe("Release 2 screens and document, rendered against a real database", { s
     assert.ok(out.includes("Re-save Wed 14 Oct 2026 with the live numbers?") && out.includes("Re-save"));
   });
 
-  test("the Admin check sheet: the three numbers, an admin select (admins only), Mark as checked; with no active admin it says so and the button is off", async () => {
+  test("the Admin check sheet: the three numbers, an admin chooser (admins only), Mark as checked; with no active admin it says so and the button is off", async () => {
     const { CheckSheet } = await import("@/app/(app)/daily-summary/check-sheet");
     const admins = [{ id: w.admin.id, name: "Nadeesha Admin", role: "ADMIN" as const }, { id: admin2.id, name: "Ruwan Admin", role: "ADMIN" as const }];
     const props = { date: "2026-10-14", version: 2, shouldBe: 280000, bankTotal: 150000, left: 130000, onClose: () => undefined, onSaved: () => undefined };
     const out = plain(renderToStaticMarkup(createElement(CheckSheet, { ...props, admins })));
-    for (const t of ["Admin check", "Should be in the drawer", "2,800.00", "Taken to bank", "1,500.00", "Left in drawer", "1,300.00", "Nadeesha Admin", "Ruwan Admin", "Mark as checked", "Select an admin…"]) assert.ok(out.includes(t), t);
+    for (const t of ["Admin check", "Should be in the drawer", "2,800.00", "Taken to bank", "1,500.00", "Left in drawer", "1,300.00", "Mark as checked", "Select an admin…"]) assert.ok(out.includes(t), t);
+    const { signerOptions } = await import("@/app/(app)/daily-summary/signer-lists");
+    assert.deepEqual(signerOptions(admins, false).map((o) => o.label), ["Nadeesha Admin", "Ruwan Admin"]);
     assert.ok(!out.includes("Sadun Staff"));
     const none = plain(renderToStaticMarkup(createElement(CheckSheet, { ...props, admins: [] })));
     assert.ok(none.includes(NO_ADMIN) && /<button[^>]*disabled=""[^>]*>Mark as checked<\/button>/.test(none));
-    assert.ok(!none.includes("<select"));
+    assert.ok(!none.includes("Select an admin…"), "no chooser when there is no admin to choose");
   });
 
   test("the 'What changed' sheet lists label, saved and live for each difference, and Left in drawer both ways", async () => {

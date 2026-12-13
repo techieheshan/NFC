@@ -5,7 +5,8 @@ import { useEffect, type ReactNode } from "react";
 /** The bottom sheet R1's bank sheet uses (same look): a dimmed backdrop, a rounded panel at the bottom, Escape and a tap outside close it. */
 export function BottomSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // a chooser open on top takes Escape for itself
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
