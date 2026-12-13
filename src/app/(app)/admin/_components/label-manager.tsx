@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SUBJECT_ICON_KEYS, SubjectIcon } from "@/lib/subject-icons";
 import {
   Table,
   TableBody,
@@ -35,6 +36,8 @@ type Props = {
   createAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   updateAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   toggleAction: (formData: FormData) => Promise<void>;
+  /** Subjects only: show each row's icon and offer the picker in the create/edit sheet. Grades leave this off and look exactly as before. */
+  icons?: boolean;
 };
 
 /**
@@ -48,6 +51,7 @@ export function LabelManager({
   createAction,
   updateAction,
   toggleAction,
+  icons = false,
 }: Props) {
   const [editing, setEditing] = useState<LabelRow | null>(null);
   const [creating, setCreating] = useState(false);
@@ -91,7 +95,18 @@ export function LabelManager({
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.id} className={row.active ? "" : "opacity-60"}>
-                  <TableCell className="font-medium">{row.label}</TableCell>
+                  <TableCell className="font-medium">
+                    {icons ? (
+                      <span className="flex items-center gap-2">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f1e8fb] text-[#6b2fb3]">
+                          <SubjectIcon icon={row.icon} className="size-4" />
+                        </span>
+                        {row.label}
+                      </span>
+                    ) : (
+                      row.label
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Badge variant={row.active ? "default" : "secondary"}>
                       {row.active ? "Active" : "Inactive"}
@@ -137,6 +152,7 @@ export function LabelManager({
         placeholder={placeholder}
         action={createAction}
         submitLabel="Create"
+        icons={icons}
       />
 
       <LabelDialog
@@ -149,6 +165,7 @@ export function LabelManager({
         action={updateAction}
         submitLabel="Save"
         row={editing}
+        icons={icons}
       />
     </div>
   );
@@ -163,6 +180,7 @@ function LabelDialog({
   action,
   submitLabel,
   row,
+  icons,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -172,6 +190,7 @@ function LabelDialog({
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
   row?: LabelRow | null;
+  icons: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY);
 
@@ -201,6 +220,7 @@ function LabelDialog({
               autoComplete="off"
               required
             />
+            {icons && <IconPicker current={row?.icon ?? null} />}
             {state.error && (
               <p role="alert" className="text-destructive text-sm">
                 {state.error}
@@ -223,5 +243,34 @@ function LabelDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * ONE picker inside the sheet (not one per row). Plain radio buttons in the form, so there is no client state and no effect: the sheet is
+ * keyed on the row, so `defaultChecked` is right at mount. "None" sends an empty value, which the server stores as no icon.
+ * Each choice is a 44 px square; the selected one is ringed (no `:has()`, only the sibling `peer-checked`, fine on Chrome 102).
+ */
+function IconPicker({ current }: { current: string | null }) {
+  return (
+    <fieldset className="space-y-2 pt-2">
+      <legend className="text-sm font-medium">Icon</legend>
+      <div className="grid grid-cols-6 gap-2">
+        <label className="relative block">
+          <input type="radio" name="icon" value="" defaultChecked={current === null} className="peer sr-only" />
+          <span className="text-muted-foreground peer-checked:ring-primary peer-focus-visible:ring-ring grid size-11 place-items-center rounded-xl border text-[11px] peer-checked:ring-2 peer-focus-visible:ring-2">
+            None
+          </span>
+        </label>
+        {SUBJECT_ICON_KEYS.map((key) => (
+          <label key={key} className="relative block" title={key}>
+            <input type="radio" name="icon" value={key} defaultChecked={current === key} className="peer sr-only" aria-label={key} />
+            <span className="peer-checked:ring-primary peer-focus-visible:ring-ring peer-checked:bg-[#f1e8fb] grid size-11 place-items-center rounded-xl border peer-checked:ring-2 peer-focus-visible:ring-2">
+              <SubjectIcon icon={key} className="size-5" />
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

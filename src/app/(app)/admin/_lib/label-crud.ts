@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSetupAccess } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/prisma-errors";
+import { isSubjectIconKey } from "@/lib/subject-icons";
 
 /**
  * Subject and Grade are the same entity shape — `label` + `active` — so their
@@ -21,6 +22,8 @@ export type LabelRow = {
   id: number;
   label: string;
   active: boolean;
+  /** Subjects only: an icon key, or null for none. Grades never carry it. */
+  icon?: string | null;
 };
 
 export type ActionState = {
@@ -44,13 +47,24 @@ const labelSchema = z.object({
 
 const idSchema = z.coerce.number().int().positive();
 
+/**
+ * The optional icon on a SUBJECT form. An old client sends no `icon` field at all: that means "leave it as it is" (undefined).
+ * An empty value means "no icon" (null). Anything else must be a key the picker offers, or the request is refused — never stored.
+ */
+function readIcon(formData: FormData): { ok: true; value: string | null | undefined } | { ok: false } {
+  if (!formData.has("icon")) return { ok: true, value: undefined };
+  const raw = formData.get("icon");
+  if (raw === "") return { ok: true, value: null };
+  return isSubjectIconKey(raw) ? { ok: true, value: raw } : { ok: false };
+}
+
 export function listLabels(model: LabelModel): Promise<LabelRow[]> {
   const select = { id: true, label: true, active: true } as const;
   // Active first, then alphabetical — deactivated rows stay visible but sink.
   const orderBy = [{ active: "desc" }, { label: "asc" }] as const;
 
   return model === "subject"
-    ? db.subject.findMany({ select, orderBy: [...orderBy] })
+    ? db.subject.findMany({ select: { ...select, icon: true }, orderBy: [...orderBy] })
     : db.grade.findMany({ select, orderBy: [...orderBy] });
 }
 
@@ -68,9 +82,12 @@ export async function createLabel(
 
   const { label } = parsed.data;
 
+  const icon = model === "subject" ? readIcon(formData) : ({ ok: true, value: undefined } as const);
+  if (!icon.ok) return { ok: false, error: "Pick an icon from the list." };
+
   try {
     if (model === "subject") {
-      await db.subject.create({ data: { label } });
+      await db.subject.create({ data: { label, icon: icon.value } });
     } else {
       await db.grade.create({ data: { label } });
     }
@@ -102,9 +119,12 @@ export async function updateLabel(
 
   const { label } = parsed.data;
 
+  const icon = model === "subject" ? readIcon(formData) : ({ ok: true, value: undefined } as const);
+  if (!icon.ok) return { ok: false, error: "Pick an icon from the list." };
+
   try {
     if (model === "subject") {
-      await db.subject.update({ where: { id: id.data }, data: { label } });
+      await db.subject.update({ where: { id: id.data }, data: { label, icon: icon.value } });
     } else {
       await db.grade.update({ where: { id: id.data }, data: { label } });
     }
