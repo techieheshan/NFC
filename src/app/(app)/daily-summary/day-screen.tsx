@@ -61,6 +61,7 @@ export function DayScreen({
   const [typed, dispatch] = useReducer(typedReducer, undefined, () => initialTypedState({ ...initial, preparedId: "", checkedId: "" }, notices.map((n) => n.key)));
   const { bfText, bank, openNotices } = typed;
   const [editingBf, setEditingBf] = useState(false);
+  const [showZero, setShowZero] = useState(false);
   const [bankSheet, setBankSheet] = useState(false);
   const [saveSheet, setSaveSheet] = useState(false);
   // A save went through and the screen has not shown it yet: every action stays off while the refresh is in flight, so a quick second tap
@@ -115,6 +116,8 @@ export function DayScreen({
       )}
 
       <MoneyFlow
+        showZero={showZero}
+        onToggleZero={() => setShowZero((v) => !v)}
         report={report}
         cancelled={cancelled}
         flow={flow}
@@ -233,7 +236,7 @@ export function DayScreen({
 
 /** The title with the two other ways of looking: several days together, and the saved days. */
 export function DayHeader({ date }: { date: string }) {
-  const pill = "flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#f1e8fb] px-3 text-sm font-bold text-[#4a1f7d]";
+  const pill = "text-primary flex min-h-11 shrink-0 items-center gap-1.5 px-1.5 text-sm font-semibold";
   return (
     <div className="flex items-center gap-2">
       <h1 className="min-w-0 flex-1 text-lg leading-tight font-semibold tracking-tight">Daily Summary</h1>
@@ -249,7 +252,7 @@ export function DayHeader({ date }: { date: string }) {
 
 /** ‹ day ›. Tap the day itself for the calendar. */
 export function DateStrip({ date, today }: { date: string; today: string }) {
-  const arrow = "grid size-12 shrink-0 place-items-center rounded-xl bg-[#f1e8fb] text-[#4a1f7d]";
+  const arrow = "border-input text-primary grid size-12 shrink-0 place-items-center rounded-xl border";
   return (
     <div className="flex items-center gap-2">
       <Link href={`/daily-summary?date=${shiftDay(date, -1)}`} aria-label="Previous day" className={arrow}>
@@ -264,7 +267,7 @@ export function DateStrip({ date, today }: { date: string; today: string }) {
           hint="Tap a day."
           hrefFor={(d) => `/daily-summary?date=${d}`}
           trigger={
-            <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#6b2fb3] px-2 text-base font-bold text-white">
+            <button type="button" className="border-input text-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-2 text-base font-bold">
               <CalendarDays className="size-5 shrink-0" aria-hidden />
               <span className="min-w-0 break-words">{dayLabelShort(date)}</span>
               <ChevronDown className="size-4 shrink-0" aria-hidden />

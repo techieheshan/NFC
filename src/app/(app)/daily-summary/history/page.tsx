@@ -49,7 +49,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         {months.map((m) => (
           <Link
             key={m} href={`/daily-summary/history?month=${m}`} aria-current={m === h.month ? "page" : undefined}
-            className={`flex min-h-11 items-center justify-center rounded-xl px-2 text-center text-sm font-bold ${m === h.month ? "bg-[#6b2fb3] text-white" : "bg-[#f1e8fb] text-[#4a1f7d]"}`}
+            className={`flex min-h-11 items-center justify-center rounded-xl px-2 text-center text-sm font-bold ${m === h.month ? "bg-primary text-primary-foreground" : "border-input text-primary border"}`}
           >
             {monthLabel(m)}
           </Link>

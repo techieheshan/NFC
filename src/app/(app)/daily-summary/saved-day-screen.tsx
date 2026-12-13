@@ -64,6 +64,7 @@ export function SavedDayScreen({
   const dispatch = (action: TypedAction) => sessionDispatch({ type: "typed", action });
   const setDoneById = (id: string) => sessionDispatch({ type: "doneBy", id });
   const [editingBf, setEditingBf] = useState(false);
+  const [showZero, setShowZero] = useState(false);
   const [pending, start] = useTransition();
   const [sheet, setSheet] = useState<null | "check" | "diff" | "resave" | "bank">(null);
   // A save, edit, check or re-save went through and the screen has not shown it yet. Every action stays off until it does: the page keys this
@@ -119,22 +120,21 @@ export function SavedDayScreen({
 
       <DateStrip date={date} today={today} />
 
-      <div className="flex flex-wrap justify-center gap-2">
-        <Chip tone="grey">{savedChip(saved.version, saved.doneBy.name, savedTime)}</Chip>
-        {saved.version >= 2 && <Chip tone="grey">{editedChip(saved.version)}</Chip>}
-      </div>
-
-      {/* the check */}
-      <div className="space-y-1 text-center">
+      {/* who saved it and the check, as two quiet lines */}
+      <div className="space-y-0.5 text-center text-xs">
+        <p className="text-muted-foreground">
+          {savedChip(saved.version, saved.doneBy.name, savedTime)}
+          {saved.version >= 2 && ` · ${editedChip(saved.version)}`}
+        </p>
         {saved.check ? (
-          <>
-            <Chip tone="green">{checkedChip(saved.check.checkedByName, saved.check.markedByName)}</Chip>
-            <p className="text-muted-foreground text-xs">{formatWhen(saved.check.checkedAt)}</p>
-          </>
-        ) : saved.checkCleared ? (
-          <Chip tone="amber">{checkClearedChip(saved.checkCleared.by, saved.checkCleared.reason)}</Chip>
+          <Chip tone="green">
+            <span className="block text-xs">
+              {checkedChip(saved.check.checkedByName, saved.check.markedByName)}
+              <span className="font-normal"> · {formatWhen(saved.check.checkedAt)}</span>
+            </span>
+          </Chip>
         ) : (
-          <Chip tone="amber">{NOT_CHECKED_CHIP}</Chip>
+          <p className="font-semibold text-amber-800">{saved.checkCleared ? checkClearedChip(saved.checkCleared.by, saved.checkCleared.reason) : NOT_CHECKED_CHIP}</p>
         )}
       </div>
 
@@ -151,6 +151,9 @@ export function SavedDayScreen({
       {liveUnreadable && <Banner tone="amber" role="status">The live numbers could not be read, so this saved day cannot be compared with them.</Banner>}
 
       <MoneyFlow
+        zeroBringForward={!editing && cash.bringForward === 0}
+        showZero={showZero}
+        onToggleZero={() => setShowZero((v) => !v)}
         report={report}
         cancelled={saved.snapshot.cancelled}
         otherIn={saved.snapshot.otherIn}
@@ -260,13 +263,13 @@ export function SavedDayScreen({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-4 gap-2">
-              <button type="button" onClick={() => sessionDispatch({ type: "start" })} disabled={settled} className="bg-primary text-primary-foreground flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50">
+            <div className={`grid gap-2 ${saved.check ? "grid-cols-3" : "grid-cols-4"}`}>
+              <button type="button" onClick={() => sessionDispatch({ type: "start" })} disabled={settled} className="border-input bg-background flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50">
                 <Pencil className="size-5" aria-hidden /> Edit
               </button>
               <button
                 type="button" onClick={() => setSheet("check")} disabled={saved.check !== null || settled}
-                className="border-input bg-background flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50"
+                className={`border-input bg-background flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50 ${saved.check ? "hidden" : ""}`}
               >
                 <ShieldCheck className="size-5" aria-hidden /> {saved.check ? "Checked" : "Admin check"}
               </button>

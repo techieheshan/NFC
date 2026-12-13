@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BookOpen, ChevronDown, ChevronUp, IdCard, Users, X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import type { BankLine } from "@/lib/cash-flow";
 import { decimalToCents, formatCents, formatMoney } from "@/lib/cents";
@@ -32,18 +32,16 @@ export function Banner({ tone, children, role }: { tone: "amber" | "red"; childr
   return <div role={role} className={`rounded-md border p-3 text-sm ${cls}`}>{children}</div>;
 }
 
-/** One line of the money flow as a tinted card: purple to start with, green for money in, red for money out. The words carry the sign too. */
-export function Step({ tone, children }: { tone: "open" | "plus" | "minus"; children: ReactNode }) {
-  const color = tone === "plus" ? "border-[#2e9e5b] bg-[#e4f6ea]" : tone === "minus" ? "border-[#d64545] bg-[#fdeaea]" : "border-[#6b2fb3] bg-[#f1e8fb]";
-  return <li className={`rounded-xl border-l-[6px] px-3 py-0.5 ${color}`}>{children}</li>;
+/** One line of the money card. A line with nothing in it is `hidden` until the person asks for the zero lines. */
+export function Step({ hidden, children }: { hidden?: boolean; children: ReactNode }) {
+  return <li className={`border-b px-3 py-0.5 ${hidden ? "hidden" : ""}`}>{children}</li>;
 }
 
-export function Expander({ label, value, sub, children, row, icon }: { label: string; value?: string; sub?: string; children: ReactNode; row?: boolean; icon?: ReactNode }) {
+export function Expander({ label, value, sub, children, row, hidden }: { label: string; value?: string; sub?: string; children: ReactNode; row?: boolean; hidden?: boolean }) {
   return (
-    <details className={`group ${row ? "px-4" : ""}`}>
+    <details className={`group ${row ? "px-4" : ""} ${hidden ? "hidden" : ""}`}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-1 [&::-webkit-details-marker]:hidden">
-        {icon}
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0">
           <span className="block text-sm font-medium">{label}</span>
           {sub && <span className="text-muted-foreground block text-xs">{sub}</span>}
         </span>
@@ -86,8 +84,13 @@ export function OtherRows({ rows }: { rows: OtherInSnap["rows"] }) {
 
 /** The R1 money timeline: Bring-forward + Collected − Deductions = Should be in the drawer; − Taken to bank = Left in drawer. */
 export function MoneyFlow({
-  report, cancelled, flow, bank, bringForward, onRemoveBank, otherIn,
+  report, cancelled, flow, bank, bringForward, onRemoveBank, otherIn, showZero, onToggleZero, zeroBringForward,
 }: {
+  /** Whether the lines with nothing in them are on screen. The paper and the PDF always have them. */
+  showZero: boolean;
+  onToggleZero: () => void;
+  /** A saved day with no bring-forward: its line goes with the other empty ones. A draft keeps it, to be typed into. */
+  zeroBringForward?: boolean;
   report: DailySummary;
   /** Other income of the day. Omit (undefined) on a day with none: nothing is drawn then, and the flow is exactly the old one. */
   otherIn?: OtherInSnap;
@@ -103,12 +106,17 @@ export function MoneyFlow({
   const otherBank = otherIn && otherIn.rows.some((r) => r.method === "BANK") ? otherIn.rows.filter((r) => r.method === "BANK") : null;
   const cancelledText = cancelledLine(cancelled);
   const lastBankTime = bank.length > 0 ? bank.map((b) => b.time).sort().at(-1)! : null;
+  const noCollected = decimalToCents(report.totalCollected) === 0;
+  const noDeductions = decimalToCents(report.deductions.total) === 0;
+  const noBank = bank.length === 0;
+  const zeroLines = [zeroBringForward, noCollected, noDeductions, noBank].filter(Boolean).length;
   return (
-    <section aria-label="Money flow" className="space-y-1.5">
-        <ol className="space-y-1.5">
-          <Step tone="open">{bringForward}</Step>
+    <>
+    <section aria-label="Money flow" className="overflow-hidden rounded-xl border">
+        <ol>
+          <Step hidden={zeroBringForward && !showZero}>{bringForward}</Step>
 
-          <Step tone="plus">
+          <Step hidden={noCollected && !showZero}>
             <Expander label="+ Collected" value={formatMoney(report.totalCollected)}>
               <Detail label="Class fees" value={formatMoney(report.classTotal)} />
               {lines.map((l) => <Detail key={l.key} sub label={l.label} value={l.total} />)}
@@ -121,7 +129,7 @@ export function MoneyFlow({
           </Step>
 
           {otherCash && (
-            <Step tone="plus">
+            <Step>
               <Expander label="+ Other cash in" sub="Other incomes, taken in cash" value={formatMoney(otherIn!.cash)}>
                 <OtherRows rows={otherCash} />
                 <Detail strong label="Other cash in" value={formatMoney(otherIn!.cash)} />
@@ -129,7 +137,7 @@ export function MoneyFlow({
             </Step>
           )}
 
-          <Step tone="minus">
+          <Step hidden={noDeductions && !showZero}>
             <Expander label="− Deductions" value={formatMoney(report.deductions.total)}>
               {report.deductionLines.length === 0 && <p className="text-muted-foreground py-1 text-sm">No deductions.</p>}
               <ul className="space-y-2">
@@ -148,7 +156,7 @@ export function MoneyFlow({
         </ol>
 
       {otherBank && (
-        <div className="rounded-xl border px-3 py-1.5">
+        <div className="border-b px-3 py-0.5">
           <Expander label="Other income by bank transfer" sub="Not in the drawer" value={formatMoney(otherIn!.bank)}>
             <OtherRows rows={otherBank} />
             <Detail strong label="Other income by bank transfer" value={formatMoney(otherIn!.bank)} />
@@ -156,13 +164,13 @@ export function MoneyFlow({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#6b2fb3] px-3 py-2 text-[#4a1f7d]">
+      <div className="bg-secondary flex min-h-12 items-center justify-between gap-3 border-b px-3 py-2">
         <span className="min-w-0 break-words text-sm font-bold">Should be in the drawer</span>
-        <span className="shrink-0 text-xl font-bold tabular-nums">{formatCents(flow.shouldBe)}</span>
+        <span className="shrink-0 text-lg font-bold tabular-nums">{formatCents(flow.shouldBe)}</span>
       </div>
 
-        <ol className="space-y-1.5">
-          <Step tone="minus">
+        <ol>
+          <Step hidden={noBank && !showZero}>
             <Expander
               label="− Taken to bank"
               sub={bank.length === 0 ? "Nothing banked yet" : `${bank.length} line${bank.length === 1 ? "" : "s"} · last ${to12Hour(lastBankTime!)}`}
@@ -192,7 +200,7 @@ export function MoneyFlow({
           </Step>
         </ol>
 
-      <div className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-white ${flow.left < 0 ? "bg-red-700" : "bg-primary"}`}>
+      <div className={`flex items-center justify-between gap-3 px-3 py-2.5 text-white ${flow.left < 0 ? "bg-red-700" : "bg-primary"}`}>
         <span className="min-w-0">
           <span className="block break-words text-sm font-medium">Left in drawer</span>
           <span className="block break-words text-xs opacity-90">Suggested as tomorrow&rsquo;s bring-forward</span>
@@ -200,19 +208,24 @@ export function MoneyFlow({
         <span className="shrink-0 text-2xl font-semibold tabular-nums">{formatCents(flow.left)}</span>
       </div>
     </section>
+    {zeroLines > 0 && (
+      <button type="button" aria-pressed={showZero} onClick={onToggleZero} className="text-muted-foreground mx-auto block min-h-11 px-3 text-sm font-medium underline underline-offset-4">
+        {showZero ? "Hide lines with 0" : `Show ${zeroLines} line${zeroLines === 1 ? "" : "s"} with 0`}
+      </button>
+    )}
+    </>
   );
-}
-
-function SectionIcon({ color, children }: { color: string; children: ReactNode }) {
-  return <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full ${color}`}>{children}</span>;
 }
 
 /** "By course", "Admission and smart card replacement", "Collected by staff". */
 export function DetailSections({ report, staff, breakdown }: { report: DailySummary; staff: readonly StaffCollected[]; breakdown?: readonly CourseBreakdown[] }) {
   const withPayments = report.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);
+  // Nothing to open is not offered at all; a row that does not reconcile keeps the course list on screen.
+  const noCourses = withPayments.length === 0 && report.courses.every((c) => c.reconciles);
+  const noCards = report.admission.count === 0 && report.smartCard.count === 0;
   return (
-    <section className="divide-y rounded-xl border">
-      <Expander label="By course" row icon={<SectionIcon color="bg-[#f1e8fb] text-[#4a1f7d]"><BookOpen className="size-4" /></SectionIcon>}>
+    <section className={`divide-y rounded-xl border ${noCourses && noCards && staff.length === 0 ? "hidden" : ""}`}>
+      <Expander label="By course" row hidden={noCourses}>
         <ul className="space-y-3 pt-1">
           {withPayments.map((c) => (
             <li key={c.courseId}>
@@ -222,12 +235,12 @@ export function DetailSections({ report, staff, breakdown }: { report: DailySumm
           {withPayments.length === 0 && <li className="text-muted-foreground text-sm">No course took a payment.</li>}
         </ul>
       </Expander>
-      <Expander label="Admission and smart card replacement" row icon={<SectionIcon color="bg-[#e3eefc] text-[#123a6b]"><IdCard className="size-4" /></SectionIcon>}>
+      <Expander label="Admission and smart card replacement" row hidden={noCards}>
         <Detail label={`Admission (${report.admission.count})`} value={formatMoney(report.admission.total)} />
         <p className="text-muted-foreground pl-4 text-xs">{ADMISSION_NOTE}</p>
         <Detail label={smartCardLabel(report.smartCard.count)} value={formatMoney(report.smartCard.total)} />
       </Expander>
-      <Expander label="Collected by staff" row icon={<SectionIcon color="bg-[#e4f6ea] text-[#0f4f2c]"><Users className="size-4" /></SectionIcon>}>
+      <Expander label="Collected by staff" row hidden={staff.length === 0}>
         {staff.length === 0 && <p className="text-muted-foreground py-1 text-sm">No receipts.</p>}
         {staff.map((r) => (
           <Detail key={r.userId} label={`${r.name} · ${r.receipts} receipt${r.receipts === 1 ? "" : "s"}`} value={formatMoney(r.collected)} />

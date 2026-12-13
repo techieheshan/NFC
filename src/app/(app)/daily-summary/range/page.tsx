@@ -37,6 +37,10 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
   const cancelled = cancelledLine(b.cancelled);
   const withPayments = r.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);
   const docQuery = `from=${b.from}&to=${b.to}`;
+  const empty = (d: { collected: string; deductions: string }) => decimalToCents(d.collected) === 0 && decimalToCents(d.deductions) === 0;
+  const busyDays = b.byDay.days.filter((d) => !empty(d));
+  const emptyDays = b.byDay.days.filter(empty);
+  const noDeductions = decimalToCents(r.deductions.total) === 0;
   const btn = "flex h-12 items-center justify-center gap-2 rounded-xl text-base font-bold";
 
   return (
@@ -45,7 +49,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
         title="Daily Summary"
         back={{ href: `/daily-summary?date=${b.to}`, label: "Back to one day" }}
         action={
-          <Link href={`/daily-summary?date=${b.to}`} className="flex min-h-11 shrink-0 items-center rounded-xl bg-[#f1e8fb] px-3 text-sm font-bold text-[#4a1f7d]">
+          <Link href={`/daily-summary?date=${b.to}`} className="text-primary flex min-h-11 shrink-0 items-center px-1.5 text-sm font-semibold">
             One day
           </Link>
         }
@@ -65,30 +69,57 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
 
 
       <section aria-label="Totals" className="grid grid-cols-2 gap-2">
-        <Hero label="Total collected" value={formatMoney(r.totalCollected)} color="bg-[#e4f6ea] text-[#0f4f2c]" />
-        <Hero label="Deductions" value={formatDeduction(r.deductions.total)} color="bg-[#fdeaea] text-[#7a1f1f]" />
-        <Hero label="Net" value={formatMoney(r.net)} color="col-span-2 bg-[#6b2fb3] text-white" strong />
+        <Hero label="Total collected" value={formatMoney(r.totalCollected)} color={`border ${noDeductions ? "col-span-2" : ""}`} />
+        <Hero label="Deductions" value={formatDeduction(r.deductions.total)} color={`border ${noDeductions ? "hidden" : ""}`} />
+        <Hero label="Net" value={formatMoney(r.net)} color="col-span-2 bg-primary text-primary-foreground" strong />
       </section>
 
       <section aria-label="Day by day" className="rounded-xl border">
         <h2 className="px-4 pt-3 text-sm font-semibold">Day by day</h2>
         <ul className="divide-y">
-          {b.byDay.days.map((d) => (
+          {busyDays.map((d) => (
             <li key={d.date}>
               <Link href={`/daily-summary?date=${d.date}`} className="flex min-h-12 items-center gap-2 px-4 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{dayLabelShort(d.date)}</span>
-                  <span className="text-muted-foreground block text-xs">Collected {formatMoney(d.collected)} · Deductions {formatDeduction(d.deductions)}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    Collected {formatMoney(d.collected)}
+                    {decimalToCents(d.deductions) !== 0 && ` · Deductions ${formatDeduction(d.deductions)}`}
+                  </span>
                 </span>
                 <span className="shrink-0 text-lg font-semibold tabular-nums">{formatMoney(d.net)}</span>
                 <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
               </Link>
             </li>
           ))}
+          {emptyDays.length > 0 && (
+            <li>
+              <details className="group">
+                <summary className="text-muted-foreground flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-sm [&::-webkit-details-marker]:hidden">
+                  <span>{emptyDays.length} day{emptyDays.length === 1 ? "" : "s"} with nothing collected</span>
+                  <ChevronDown className="size-4 group-open:hidden" aria-hidden />
+                  <ChevronUp className="hidden size-4 group-open:block" aria-hidden />
+                </summary>
+                <ul className="divide-y border-t">
+                  {emptyDays.map((d) => (
+                    <li key={d.date}>
+                      <Link href={`/daily-summary?date=${d.date}`} className="flex min-h-11 items-center justify-between gap-2 px-4 text-sm">
+                        <span>{dayLabelShort(d.date)}</span>
+                        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          )}
           <li className="bg-secondary flex items-center justify-between gap-3 px-4 py-3">
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Total</span>
-              <span className="text-muted-foreground block text-xs">Collected {formatMoney(b.byDay.total.collected)} · Deductions {formatDeduction(b.byDay.total.deductions)}</span>
+              <span className="text-muted-foreground block text-xs">
+                Collected {formatMoney(b.byDay.total.collected)}
+                {!noDeductions && ` · Deductions ${formatDeduction(b.byDay.total.deductions)}`}
+              </span>
             </span>
             <span className="shrink-0 text-lg font-semibold tabular-nums">{formatMoney(b.byDay.total.net)}</span>
           </li>
@@ -122,7 +153,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
         {cancelled && <p className="text-muted-foreground pt-1 text-xs">{cancelled}</p>}
       </section>
 
-      <section className="space-y-1 rounded-xl border p-4">
+      <section className={`space-y-1 rounded-xl border p-4 ${noDeductions && r.deductionLines.length === 0 ? "hidden" : ""}`}>
         <h2 className="pb-1 text-sm font-semibold">Deductions</h2>
         <Row label="Teacher advances" value={formatDeduction(r.deductions.teacherAdvances)} />
         <Row label="Xenon expenses" value={formatDeduction(r.deductions.xenonExpenses)} />
