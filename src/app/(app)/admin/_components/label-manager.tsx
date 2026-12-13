@@ -202,7 +202,8 @@ function LabelDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* With the icon picker the sheet must not grab focus on open: on a phone that raises the keyboard over the icons. Tap the name to rename. */}
+      <DialogContent onOpenAutoFocus={icons ? (e) => e.preventDefault() : undefined}>
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
