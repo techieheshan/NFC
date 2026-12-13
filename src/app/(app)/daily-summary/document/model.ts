@@ -47,7 +47,6 @@ export type DocModel = {
   /** "Bank deposits are X more than the drawer should hold. …" on an over-banked saved day, else null. */
   overBankedNote: string | null;
   courses: DocCourseRow[];
-  noPaymentCourses: string[];
   classFees: string;
   ofWhich: OfWhichLine[];
   includedNote: string | null;
@@ -171,7 +170,6 @@ export function buildDocModel(input: {
     changeLog: sv && sv.version >= 2 ? changeLogRows(sv.log) : null,
     overBankedNote: sv && sv.overBankedBy !== null ? overBankedBanner(sv.overBankedBy) : null,
     courses,
-    noPaymentCourses: report.courses.filter((c) => !hasPayments(c)).map((c) => c.course),
     classFees: formatMoney(report.classTotal),
     ofWhich: ofWhichLines(report),
     includedNote: includedMonthsNote(report),
