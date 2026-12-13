@@ -110,7 +110,7 @@ function Trigger({ icon: Icon, label, value, ...props }: { icon: LucideIcon; lab
       <Icon className="size-5 shrink-0 text-[#6b2fb3]" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="text-muted-foreground block text-[11px] leading-tight">{label}</span>
-        <span className="block text-sm leading-snug font-semibold break-words">{value}</span>
+        <span className="block truncate text-sm font-semibold">{value}</span>
       </span>
       <ChevronDown className="size-4 shrink-0" aria-hidden />
     </button>
