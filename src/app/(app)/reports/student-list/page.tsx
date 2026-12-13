@@ -94,7 +94,7 @@ export default async function StudentListPage({ searchParams }: PageProps<"/repo
         </MonthArrow>
       </nav>
 
-      <div className={isTeacher ? "" : "grid grid-cols-2 gap-2"}>
+      <div className={isTeacher ? "" : "grid gap-2 sm:grid-cols-2"}>
         {/* A teacher never picks a teacher: theirs is fixed by their login. */}
         {!isTeacher && <TeacherPicker teachers={teachers} teacherId={teacherId} month={monthValue} show={show} />}
         <CoursePicker

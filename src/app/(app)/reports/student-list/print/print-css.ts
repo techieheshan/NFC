@@ -19,7 +19,7 @@ export const PRINT_CSS = `
 }
 /* On a phone the whole sheet is shrunk to fit the screen. Screen only: paper is always full size. */
 @media screen and (max-width: 620px) { .sl-pages { zoom: 0.55; } }
-@media screen and (max-width: 480px) { .sl-pages { zoom: 0.39; } }
+@media screen and (max-width: 480px) { .sl-pages { zoom: 0.39; align-items: center; } }
 
 .sl-sec { margin: 0 0 10px; }
 .sl-band {
