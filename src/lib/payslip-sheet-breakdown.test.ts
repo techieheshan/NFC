@@ -48,7 +48,7 @@ test("without one the sheet is exactly what it was; with one, everything it prin
   assert.ok(!plain.includes("Who paid what"));
   // The old markup is a prefix up to the new block and a suffix after it: the block is the only insertion.
   const start = rich.indexOf('<div class="mt-4 text-[11px]">');
-  const end = rich.indexOf('<div class="mt-5 flex flex-wrap');
+  const end = rich.indexOf('<div class="payslip-bottom mt-5 flex flex-wrap');
   assert.ok(start > 0 && end > start);
   assert.equal(rich.slice(0, start) + rich.slice(end), plain);
 });

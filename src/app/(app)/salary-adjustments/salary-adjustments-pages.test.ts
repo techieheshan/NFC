@@ -114,12 +114,35 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     setSession("ADMIN", w.admin.id);
     const screen = await render(payslipsPage, q({ month: "2026-11" }));
     assert.ok(screen.includes("Adjustment: T-shirts"));
-    assert.ok(screen.includes("Owes Xenon 17000.00"), "8,000.00 - 25,000.00 = -17,000.00");
+    assert.ok(screen.includes("Owes Xenon 17,000.00"), "8,000.00 - 25,000.00 = -17,000.00");
     assert.ok(screen.includes("Recovered from teachers and staff (salary adjustments)"));
     const v = await render(voucherPage, q({ month: "2026-11", teacherId: String(t1) }));
-    assert.ok(v.includes("Salary adjustments") && v.includes("agreed 2026-11-10") && v.includes("Owes Xenon 17000.00"));
+    assert.ok(v.includes("Salary adjustments") && v.includes("agreed 10 Nov 2026") && v.includes("Owes Xenon 17,000.00"));
     // the all-teachers voucher run includes a teacher whose only line is an adjustment
     assert.ok((await render(voucherPage, q({ month: "2026-11" }))).includes("Teacher Two"));
+  });
+
+  test("the Settings switches leave parts off the teacher's screen and the printed sheet, and no amount changes", async () => {
+    const off = ["payslip_show_institute_percent", "payslip_show_institute_money", "payslip_show_gross", "payslip_show_adjustment_notes"];
+    await db.setting.createMany({ data: off.map((key) => ({ key, value: "off", label: key })) });
+    freezeClock("2026-12-02T06:00:00Z");
+    try {
+      setSession("TEACHER", teacherUserId);
+      const h = await render(payslipsPage);
+      assert.ok(h.includes("Owes Xenon 17,000.00") && h.includes("Teacher share"), "the pay itself is unchanged");
+      assert.ok(!h.includes("Institute share") && !h.includes("20.00%") && !h.includes("collected 10,000.00") && !h.includes("2,000.00"));
+
+      setSession("ADMIN", w.admin.id);
+      const v = await render(voucherPage, q({ month: "2026-11", teacherId: String(t1) }));
+      assert.ok(v.includes("Owes Xenon 17,000.00") && v.includes("Teacher share") && v.includes("Salary adjustments"));
+      assert.ok(!v.includes("Institute share") && !v.includes("Inst %") && !v.includes("Gross") && !v.includes(">Who paid what<") && !v.includes("agreed 10 Nov 2026"));
+      // the admin's own screen still shows everything
+      const admin = await render(payslipsPage, q({ month: "2026-11" }));
+      assert.ok(admin.includes("Institute share") && admin.includes("20.00%"));
+    } finally {
+      await db.setting.deleteMany({ where: { key: { in: off } } });
+      freezeClock(NOW);
+    }
   });
 
   test("a TEACHER sees only their own adjustment line, and only once the month is completed", async () => {

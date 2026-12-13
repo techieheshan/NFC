@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { requireRole } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
+import { redactPayslipReport } from "@/lib/payslip-redact";
+import type { PayslipShow } from "@/lib/payslip-display";
 import {
   buildPayslips,
   lastCompletedMonth,
@@ -11,6 +13,7 @@ import {
   type PayslipReport,
 } from "@/lib/payslips";
 import { teacherIdForUser } from "@/lib/reports";
+import { getPayslipShow } from "@/lib/settings";
 
 export type PayslipView = {
   report: PayslipReport;
@@ -20,6 +23,8 @@ export type PayslipView = {
   scopedToOwnSlip: boolean;
   /** Only meaningful for a teacher — the single month they may see. */
   lockedMonthLabel: string | null;
+  /** The Settings switches: a teacher's screen and the PDF leave out what is off. */
+  show: PayslipShow;
 };
 
 export type PayslipResult =
@@ -56,6 +61,8 @@ export async function loadPayslips(input: {
   });
   if (!requested.success) return { ok: false, error: "Pick a valid month." };
 
+  const show = await getPayslipShow();
+
   if (user.role === "TEACHER") {
     const teacherId = await teacherIdForUser(user.id);
     if (teacherId === null) {
@@ -82,17 +89,22 @@ export async function loadPayslips(input: {
     return {
       ok: true,
       view: {
-        report: await buildPayslips({
-          year: allowed.year,
-          month: allowed.month,
-          teacherIds: [teacherId],
-          includeInstitute: false,
-          withBreakdown: true,
-        }),
+        // Blanked here, not just hidden on the screen: what is switched off never reaches a teacher's phone.
+        report: redactPayslipReport(
+          await buildPayslips({
+            year: allowed.year,
+            month: allowed.month,
+            teacherIds: [teacherId],
+            includeInstitute: false,
+            withBreakdown: true,
+          }),
+          show,
+        ),
         canPickMonth: false,
         canSeeInstitute: false,
         scopedToOwnSlip: true,
         lockedMonthLabel: monthLabel(allowed.year, allowed.month),
+        show,
       },
     };
   }
@@ -113,6 +125,7 @@ export async function loadPayslips(input: {
       canSeeInstitute: isAdmin,
       scopedToOwnSlip: false,
       lockedMonthLabel: null,
+      show,
     },
   };
 }

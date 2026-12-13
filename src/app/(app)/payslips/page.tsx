@@ -45,15 +45,17 @@ export default async function PayslipsPage({ searchParams }: PageProps<"/payslip
   const thisMonth = colomboNow().date.slice(0, 7);
 
   const filterUi = view.canPickMonth ? (
-    <form method="get" className="bg-muted flex flex-wrap items-end gap-3 rounded-xl border p-4">
-      <div className="min-w-44 flex-1">
-        <MonthBox name="month" label="Month" defaultValue={current} />
+    <form method="get" className="space-y-3 rounded-xl border p-3">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <MonthBox name="month" label="Month" defaultValue={current} />
+        </div>
+        <Button type="submit" variant="secondary">Show</Button>
       </div>
-      <Button type="submit" variant="secondary">Show</Button>
       {current !== thisMonth && (
-        <Button asChild variant="ghost">
-          <Link href="/payslips">This month</Link>
-        </Button>
+        <Link href="/payslips" className="text-primary inline-block py-1 text-sm font-medium">
+          Back to this month
+        </Link>
       )}
 
       {/*
@@ -64,14 +66,14 @@ export default async function PayslipsPage({ searchParams }: PageProps<"/payslip
         role itself.
       */}
       {view.report.slips.length > 0 && (
-        <div className="ml-auto flex flex-wrap items-end gap-2 border-l pl-3">
-          <div className="min-w-44 flex-1">
+        <div className="flex items-end gap-2 border-t pt-3">
+          <div className="min-w-0 flex-1">
             <SelectBox
               name="teacherId" label="Payslip for" icon="teacher" form="voucher-form" defaultValue=""
-              options={[{ value: "", label: "All teachers (one page each)" }, ...view.report.slips.map((s) => ({ value: String(s.teacherId), label: s.teacher }))]}
+              options={[{ value: "", label: "All teachers" }, ...view.report.slips.map((s) => ({ value: String(s.teacherId), label: s.teacher }))]}
             />
           </div>
-          <Button type="submit" form="voucher-form">Print payslip</Button>
+          <Button type="submit" form="voucher-form">Print</Button>
         </div>
       )}
     </form>

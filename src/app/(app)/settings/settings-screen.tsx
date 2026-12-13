@@ -20,7 +20,8 @@ type Row = SettingSpec & { value: string };
  */
 export function SettingsScreen({ rows }: { rows: Row[] }) {
   const values = rows.filter((r) => r.kind !== "toggle");
-  const toggles = rows.filter((r) => r.kind === "toggle");
+  const toggles = rows.filter((r) => r.kind === "toggle" && !r.group);
+  const payslip = rows.filter((r) => r.group === "payslip");
 
   return (
     <div className="space-y-6">
@@ -50,6 +51,21 @@ export function SettingsScreen({ rows }: { rows: Row[] }) {
         <ul className="divide-y">
           {toggles.map((row) => (
             <ToggleRow key={row.key} row={row} />
+          ))}
+        </ul>
+      </section>
+
+      <section id="payslip" className="scroll-mt-20 rounded-xl border">
+        <div className="border-b p-4">
+          <h2 className="font-medium">Payslip: what to show</h2>
+          <p className="text-muted-foreground mt-1 text-sm">
+            For the printed payslip, its PDF and the teacher&apos;s own screen. Switch something off to hide it.
+            Admin and staff screens always show everything. No amount changes.
+          </p>
+        </div>
+        <ul className="divide-y">
+          {payslip.map((row) => (
+            <SwitchRow key={row.key} row={row} />
           ))}
         </ul>
       </section>
@@ -130,6 +146,36 @@ function ToggleRow({ row }: { row: Row }) {
           {pending ? "Saving…" : on ? "Turn off" : "Turn on"}
         </Button>
       </form>
+    </li>
+  );
+}
+
+/** One line, one switch: a long list of show/hide choices without a button and a badge on every row. */
+function SwitchRow({ row }: { row: Row }) {
+  const [state, formAction, pending] = useActionState(setToggle, EMPTY);
+  const on = row.value === "on";
+
+  return (
+    <li>
+      <form action={formAction}>
+        <input type="hidden" name="key" value={row.key} />
+        <input type="hidden" name="on" value={on ? "off" : "on"} />
+        <button type="submit" role="switch" aria-checked={on} disabled={pending} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left disabled:opacity-60">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">{row.label}</span>
+            {row.help && <span className="text-muted-foreground block text-xs">{row.help}</span>}
+          </span>
+          {/* The knob moves by justify, not by a translate: the terminals' Chrome 102 ignores that property. */}
+          <span aria-hidden className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 ${on ? "bg-primary justify-end" : "bg-neutral-300 justify-start"}`}>
+            <span className="size-6 rounded-full bg-white shadow" />
+          </span>
+        </button>
+      </form>
+      {state.error && (
+        <p role="alert" className="text-destructive px-4 pb-2 text-sm">
+          {state.error}
+        </p>
+      )}
     </li>
   );
 }
