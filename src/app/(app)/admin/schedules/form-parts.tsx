@@ -1,10 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useState } from "react";
 
+import { TimeBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { DAY_COLORS } from "@/lib/day-colors";
 import { DAYS, DAY_LABEL, DAY_SHORT } from "@/lib/schedule-time";
 
@@ -60,38 +59,31 @@ const LENGTHS = [
 
 /** Start and end side by side, with "how long" buttons that fill in the end time from the start. */
 export function TimeFields({ start, end }: { start: string; end: string }) {
-  const startRef = useRef<HTMLInputElement>(null);
-  const endRef = useRef<HTMLInputElement>(null);
+  // keyed on the echoed values (rule 17): another row, or what the server sent back, is a fresh pair
+  return <TimePair key={`${start}|${end}`} start={start} end={end} />;
+}
+
+function TimePair({ start, end }: { start: string; end: string }) {
+  const [from, setFrom] = useState(start);
+  const [to, setTo] = useState(end);
 
   function setLength(minutes: number) {
-    const from = startRef.current;
-    const to = endRef.current;
-    if (!from || !to) return;
-    const m = /^(\d{2}):(\d{2})/.exec(from.value);
-    if (!m) {
-      from.focus();
-      return;
-    }
+    const m = /^(\d{2}):(\d{2})/.exec(from);
+    if (!m) return;
     // A class cannot run past midnight here: stop at 23:59.
     const total = Math.min(Number(m[1]) * 60 + Number(m[2]) + minutes, 23 * 60 + 59);
-    to.value = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    setTo(`${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`);
   }
 
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="startTime">Starts</Label>
-          <Input ref={startRef} id="startTime" name="startTime" type="time" className="h-12 text-base" defaultValue={start} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="endTime">Ends</Label>
-          <Input ref={endRef} id="endTime" name="endTime" type="time" className="h-12 text-base" defaultValue={end} required />
-        </div>
+        <TimeBox name="startTime" label="Starts" value={from} onChange={setFrom} />
+        <TimeBox name="endTime" label="Ends" value={to} onChange={setTo} openAt={from} />
       </div>
       <div className="flex gap-2" role="group" aria-label="Set the end time from the length">
         {LENGTHS.map((l) => (
-          <Button key={l.minutes} type="button" variant="outline" className="h-11 flex-1 px-1" onClick={() => setLength(l.minutes)}>
+          <Button key={l.minutes} type="button" variant="outline" className="h-11 flex-1 px-1" disabled={!from} onClick={() => setLength(l.minutes)}>
             {l.label}
           </Button>
         ))}

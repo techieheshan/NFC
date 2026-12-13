@@ -3,6 +3,8 @@
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { Lock, Pencil, Plus, Trash2 } from "lucide-react";
 
+import { colomboNow } from "@/lib/colombo-time";
+import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -284,9 +286,10 @@ function DateField({ value }: { value: string }) {
   const col = DAY_COLORS[weekdayOf(date)];
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="date">Date</Label>
       <div className="flex items-center gap-2">
-        <Input id="date" name="date" type="date" className="h-12 flex-1 text-base" defaultValue={value} onChange={(e) => setDate(e.target.value)} required />
+        <div className="min-w-0 flex-1">
+          <DateBox name="date" label="Date" value={date} onChange={setDate} today={colomboNow().date} />
+        </div>
         {date && (
           <span className="grid h-12 w-14 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: col.solid }}>
             {DAY_SHORT[weekdayOf(date)]}

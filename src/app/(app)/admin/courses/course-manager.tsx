@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { Pencil, Plus, Power } from "lucide-react";
 
+import { SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,8 +52,6 @@ export type CourseOptions = {
 
 const EMPTY: ActionState = { ok: false };
 
-const SELECT_CLASS =
-  "border-input bg-background focus-visible:ring-ring h-11 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50";
 
 type Props = {
   rows: CourseRow[];
@@ -310,14 +309,12 @@ function CourseDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="sharePreset">Institute share %</Label>
+              <p className="text-sm font-medium">Institute share %</p>
               <div className="grid gap-2 sm:grid-cols-2">
-                <select
-                  id="sharePreset"
-                  className={SELECT_CLASS}
+                <SelectBox
+                  label="Institute share"
                   value={custom ? "custom" : preset}
-                  onChange={(e) => {
-                    const next = e.target.value;
+                  onChange={(next) => {
                     if (next === "custom") {
                       setCustom(true);
                     } else {
@@ -325,14 +322,8 @@ function CourseDialog({
                       setPreset(next);
                     }
                   }}
-                >
-                  {sharePresets.map((p) => (
-                    <option key={p} value={String(p)}>
-                      {p}%
-                    </option>
-                  ))}
-                  <option value="custom">Custom…</option>
-                </select>
+                  options={[...sharePresets.map((p) => ({ value: String(p), label: `${p}%` })), { value: "custom", label: "Custom…" }]}
+                />
 
                 {custom ? (
                   <Input
@@ -411,25 +402,13 @@ function SelectField({
   defaultValue?: number;
 }) {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>{label}</Label>
-      <select
-        id={name}
-        name={name}
-        className={SELECT_CLASS}
-        defaultValue={defaultValue ?? ""}
-        required
-      >
-        <option value="" disabled>
-          Select {label.toLowerCase()}…
-        </option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectBox
+      name={name}
+      label={label}
+      placeholder={`Select ${label.toLowerCase()}…`}
+      defaultValue={String(defaultValue ?? "")}
+      options={options.map((o) => ({ value: String(o.id), label: o.label }))}
+    />
   );
 }
 

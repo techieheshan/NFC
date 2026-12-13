@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { Plus, RotateCcw, X } from "lucide-react";
 
+import { SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -401,19 +402,11 @@ export function ComboDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="listedUnder">Listed under teacher</Label>
-              <select
-                id="listedUnder"
-                className="border-input bg-background focus-visible:ring-ring h-12 w-full rounded-md border px-3 py-1 text-base shadow-xs focus-visible:ring-2 focus-visible:outline-none"
-                value={filed ?? ""}
-                onChange={(e) => setListedUnder(e.target.value === "" ? null : Number(e.target.value))}
-              >
-                {teacherChoices.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+              <SelectBox
+                label="Listed under teacher" icon="teacher" value={String(filed ?? "")}
+                onChange={(v) => setListedUnder(v === "" ? null : Number(v))}
+                options={teacherChoices.map((t) => ({ value: String(t.id), label: t.name }))}
+              />
             </div>
 
             {row && !dirty && <p className="text-muted-foreground text-sm">No fee or course is changed.</p>}

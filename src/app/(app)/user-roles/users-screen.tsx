@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { ChevronRight, KeyRound, Lock, LogOut, Power, UserPlus } from "lucide-react";
 
+import { SelectBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,8 +36,6 @@ const GROUPS = [
   { role: "TEACHER", id: "teachers", title: "Teachers", blurb: "Made together with the teacher under Setup → Teachers. Reset or turn off here." },
 ] as const;
 
-const SELECT_CLASS =
-  "border-input bg-background h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs";
 
 export function UsersScreen({ users }: { users: UserRow[] }) {
   const [creating, setCreating] = useState(false);
@@ -321,21 +320,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="role">Role</Label>
-              {/* Keyed on the echoed value: a <select> only applies
-                  defaultValue at mount, and a reset to the disabled
-                  placeholder would drop the field from the submission. */}
-              <select
-                id="role"
-                name="role"
-                key={v?.role ?? "STAFF"}
-                className={SELECT_CLASS}
-                defaultValue={v?.role ?? "STAFF"}
-                required
-              >
-                <option value="STAFF">Staff</option>
-                <option value="ADMIN">Admin</option>
-              </select>
+              <SelectBox
+                name="role" label="Role" defaultValue={v?.role ?? "STAFF"}
+                options={[{ value: "STAFF", label: "Staff" }, { value: "ADMIN", label: "Admin" }]}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>

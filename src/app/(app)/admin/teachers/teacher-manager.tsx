@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useState } from "react";
 import { KeyRound, Pencil, Phone, Plus } from "lucide-react";
 
+import { colomboNow } from "@/lib/colombo-time";
+import { DateBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -266,13 +268,7 @@ function TeacherDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="joinDate">Join date</Label>
-              <Input
-                id="joinDate"
-                name="joinDate"
-                type="date"
-                defaultValue={row?.joinDate ?? ""}
-              />
+              <DateBox name="joinDate" label="Join date" defaultValue={row?.joinDate ?? ""} today={colomboNow().date} optional />
             </div>
 
             {showUsername && (

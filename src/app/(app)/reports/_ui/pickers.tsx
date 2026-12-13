@@ -2,7 +2,7 @@
 
 import { cloneElement, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ListFilter, UserRound } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, ListFilter, UserRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -19,7 +19,7 @@ import { hasWords, monthKey, searchWords } from "@/lib/student-list-view";
  * pages pass plain data only (a path and the filters to keep).
  */
 
-const ICONS = { teacher: UserRound, course: BookOpen, date: CalendarDays, list: ListFilter } as const;
+const ICONS = { teacher: UserRound, course: BookOpen, date: CalendarDays, list: ListFilter, time: Clock } as const;
 type Keep = Record<string, string | number | null | undefined>;
 
 export function Sheet({
@@ -150,6 +150,8 @@ export function MonthSheet({
   hrefFor,
   onPick,
   trigger,
+  min,
+  max,
 }: {
   year: number;
   month: number;
@@ -160,6 +162,9 @@ export function MonthSheet({
   onPick?: (key: string) => void;
   /** Replaces the big month button. */
   trigger?: React.ReactElement<React.ComponentProps<"button">>;
+  /** YYYY-MM limits for a form (buttons only). */
+  min?: string;
+  max?: string;
 }) {
   const [shownYear, setShownYear] = useState(year);
   return (
@@ -204,7 +209,11 @@ export function MonthSheet({
                   {name}
                 </Link>
               ) : (
-                <button key={name} type="button" onClick={() => { onPick?.(monthKey(shownYear, i + 1)); close(); }} aria-pressed={chosen} className={cls}>
+                <button
+                  key={name} type="button" aria-pressed={chosen} className={`${cls} disabled:opacity-30`}
+                  disabled={(min !== undefined && monthKey(shownYear, i + 1) < min) || (max !== undefined && monthKey(shownYear, i + 1) > max)}
+                  onClick={() => { onPick?.(monthKey(shownYear, i + 1)); close(); }}
+                >
                   {name}
                 </button>
               );
@@ -248,7 +257,7 @@ export function CalendarSheet({
   const step = (delta: number) => {
     const n = shown.month - 1 + delta;
     const year = shown.year + Math.floor(n / 12);
-    if (year >= 2000 && year <= 2100) setShown({ year, month: ((n % 12) + 12) % 12 + 1 });
+    if (year >= 1950 && year <= 2100) setShown({ year, month: ((n % 12) + 12) % 12 + 1 });
   };
   const cell = "grid h-11 min-w-0 place-items-center rounded-xl text-sm font-semibold tabular-nums";
   return (
@@ -256,12 +265,18 @@ export function CalendarSheet({
       {(close) => (
         <>
           <div className="flex items-center gap-2">
-            <Button variant="outline" className="size-11 p-0" aria-label="Earlier month" onClick={() => step(-1)}>
+            <Button variant="outline" className="h-11 w-10 p-0" aria-label="Earlier year" onClick={() => step(-12)}>
+              <ChevronsLeft className="size-5" aria-hidden />
+            </Button>
+            <Button variant="outline" className="h-11 w-10 p-0" aria-label="Earlier month" onClick={() => step(-1)}>
               <ChevronLeft className="size-5" aria-hidden />
             </Button>
             <p className="flex-1 text-center text-lg font-bold">{MONTH_LONG[shown.month - 1]} {shown.year}</p>
-            <Button variant="outline" className="size-11 p-0" aria-label="Later month" onClick={() => step(1)}>
+            <Button variant="outline" className="h-11 w-10 p-0" aria-label="Later month" onClick={() => step(1)}>
               <ChevronRight className="size-5" aria-hidden />
+            </Button>
+            <Button variant="outline" className="h-11 w-10 p-0" aria-label="Later year" onClick={() => step(12)}>
+              <ChevronsRight className="size-5" aria-hidden />
             </Button>
           </div>
           <div className="grid grid-cols-7 gap-1">
