@@ -19,7 +19,7 @@ export default async function UserRolesPage() {
       <section aria-label="Card sign-in" className="space-y-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight">Card sign-in</h2>
-          <p className="text-muted-foreground mt-1 text-sm">Optional. Staff can tap a card or scan a QR instead of typing a password.</p>
+          <p className="text-muted-foreground mt-1 text-sm">Optional. Staff can tap their NFC card instead of typing a password.</p>
         </div>
         <StaffCardsScreen view={cards} />
       </section>

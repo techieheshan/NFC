@@ -206,7 +206,7 @@ describe("staff cards, QR and terminals (database)", { skip: dbSkip }, () => {
     await assert.rejects(render, /NEXT_NOT_FOUND/);
     admin();
     const h = await render();
-    assert.ok(h.includes("Staff cards and QR codes") && h.includes("Registered terminals") && h.includes("Recent sign-in attempts"));
+    assert.ok(h.includes("Staff cards") && h.includes("Registered terminals") && h.includes("Recent sign-in attempts"));
     assert.ok(h.includes("lost on the bus"), "the revoked card shows its reason");
   });
 });

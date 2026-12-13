@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { Ban, Lock, Nfc, Printer, QrCode } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
+import { Ban, Lock, Nfc, QrCode } from "lucide-react";
 
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { Badge } from "@/components/ui/badge";
@@ -12,8 +12,8 @@ import { Label } from "@/components/ui/label";
 import { to12Hour } from "@/lib/colombo-time";
 
 import {
-  createStaffQr, enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal, unlockAccount,
-  type ActionState, type CardRow, type QrResult, type StaffCardsView, type StaffCardUser, type TerminalRow,
+  enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal, unlockAccount,
+  type ActionState, type CardRow, type StaffCardsView, type StaffCardUser, type TerminalRow,
 } from "./staff-card-actions";
 
 const EMPTY: ActionState = { ok: false };
@@ -27,19 +27,8 @@ const when = (isoText: string | null) => {
 export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
   const [adding, setAdding] = useState<StaffCardUser | null>(null);
   const [revoking, setRevoking] = useState<{ card: CardRow; who: string } | null>(null);
-  const [qr, setQr] = useState<{ who: string; result: Extract<QrResult, { ok: true }> } | null>(null);
-  const [qrError, setQrError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   const [terminalAction, setTerminalAction] = useState<{ kind: "rename" | "revoke"; row: TerminalRow } | null>(null);
 
-  const makeQr = (u: StaffCardUser) => {
-    setQrError(null);
-    start(async () => {
-      const r = await createStaffQr(u.userId, "");
-      if (r.ok) setQr({ who: u.name, result: r });
-      else setQrError(r.error);
-    });
-  };
 
   const activeUsers = view.users.filter((u) => u.active);
   const inactiveUsers = view.users.filter((u) => !u.active);
@@ -68,7 +57,6 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
               {u.active && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setAdding(u)}><Nfc className="size-4" aria-hidden />Add card</Button>
-                  <Button variant="outline" className="min-h-11 gap-1.5" disabled={pending} onClick={() => makeQr(u)}><QrCode className="size-4" aria-hidden />Add QR</Button>
                 </div>
               )}
             </li>
@@ -76,9 +64,8 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
 
   return (
     <div className="space-y-6">
-      <details id="cards" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Staff cards and QR codes</summary><div className="space-y-3 p-3 pt-0">
-        <p className="text-muted-foreground text-sm">A STAFF login can sign in by tapping its card or scanning its QR on a terminal that has been signed in with a password once. Cards of students are refused. ADMIN and TEACHER logins never use cards.</p>
-        {qrError && <p role="alert" className="text-destructive text-sm">{qrError}</p>}
+      <details id="cards" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Staff cards</summary><div className="space-y-3 p-3 pt-0">
+        <p className="text-muted-foreground text-sm">A STAFF login can sign in by tapping its NFC card on a terminal that has been signed in with a password once. Cards of students are refused. ADMIN and TEACHER logins never use cards. There is no QR sign-in.</p>
         {view.users.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">There are no STAFF logins yet.</p>}
         <ul className="space-y-3">{renderUsers(activeUsers)}</ul>
         {inactiveUsers.length > 0 && (
@@ -109,7 +96,7 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
       </div></details>
 
       <details id="recent" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Recent sign-in attempts</summary><div className="space-y-3 p-3 pt-0">
-        <p className="text-muted-foreground text-xs">The last 25. The card number or QR text is never kept.</p>
+        <p className="text-muted-foreground text-xs">The last 25. The card number is never kept.</p>
         <ul className="divide-y rounded-xl border text-sm">
           {view.events.map((e) => (
             <li key={e.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
@@ -124,22 +111,6 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
       {adding && <AddCardDialog user={adding} onClose={() => setAdding(null)} />}
       {revoking && <RevokeDialog card={revoking.card} who={revoking.who} onClose={() => setRevoking(null)} />}
       {terminalAction && <TerminalDialog action={terminalAction} onClose={() => setTerminalAction(null)} />}
-      {qr && (
-        <Dialog open onOpenChange={(o) => !o && setQr(null)}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>QR for {qr.who}</DialogTitle>
-              <DialogDescription>Print it now. It is shown only once: after you close this, make a new one if it is lost.</DialogDescription>
-            </DialogHeader>
-            <div id="staff-qr" className="mx-auto w-56 bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: qr.result.svg }} />
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11 gap-2" onClick={() => window.print()}><Printer className="size-4" aria-hidden />Print</Button>
-              <Button className="min-h-11" onClick={() => setQr(null)}>Done</Button>
-            </DialogFooter>
-            <style>{`@media print { body * { visibility: hidden !important; } #staff-qr, #staff-qr * { visibility: visible !important; } #staff-qr { position: absolute; left: 0; top: 0; width: 60mm; } }`}</style>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   );
 }

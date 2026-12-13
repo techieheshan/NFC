@@ -28,6 +28,13 @@ import {
 
 const EMPTY: ActionState = { ok: false };
 
+/** The order people are thought about: admins first, then staff, then teachers. */
+const GROUPS = [
+  { role: "ADMIN", id: "admins", title: "Admins", blurb: "Run the institute. Only admins can open this page." },
+  { role: "STAFF", id: "staff", title: "Staff", blurb: "Counter and office logins. They can sign in with an NFC card." },
+  { role: "TEACHER", id: "teachers", title: "Teachers", blurb: "Made together with the teacher under Setup → Teachers. Reset or turn off here." },
+] as const;
+
 const SELECT_CLASS =
   "border-input bg-background h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs";
 
@@ -39,8 +46,6 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
   const [managing, setManaging] = useState<UserRow | null>(null);
 
   const activeAdmins = users.filter((u) => u.role === "ADMIN" && u.active).length;
-  const activeUsers = users.filter((u) => u.active);
-  const inactiveUsers = users.filter((u) => !u.active);
   const lockedUsers = users.filter((u) => u.active && u.lockedUntil && !u.isSelf);
   // Close the person sheet first, then open the existing dialog: never a dialog on top of a dialog.
   const pick = (open: (u: UserRow) => void) => (u: UserRow) => {
@@ -54,8 +59,7 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">User Roles</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Logins for this institute. Teacher logins are created with the teacher
-            under Setup → Teachers; they can be reset and deactivated here.
+            Who can sign in, grouped by role.
           </p>
         </div>
         <Button className="h-11 gap-1.5" onClick={() => setCreating(true)}>
@@ -72,24 +76,38 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
         </section>
       )}
 
-      <ul className="space-y-2">
-        {activeUsers.map((u) => (
-          <PersonRow key={u.id} u={u} onOpen={setManaging} />
-        ))}
-      </ul>
-
-      {inactiveUsers.length > 0 && (
-        <details className="rounded-2xl border">
-          <summary className="text-muted-foreground flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">
-            Turned off ({inactiveUsers.length})
-          </summary>
-          <ul className="space-y-2 p-3 pt-0">
-            {inactiveUsers.map((u) => (
-              <PersonRow key={u.id} u={u} onOpen={setManaging} />
-            ))}
-          </ul>
-        </details>
-      )}
+      {GROUPS.map((g) => {
+        const mine = users.filter((u) => u.role === g.role);
+        if (mine.length === 0) return null;
+        const on = mine.filter((u) => u.active);
+        const off = mine.filter((u) => !u.active);
+        return (
+          <section key={g.role} id={g.id} aria-label={g.title} className="scroll-mt-20 space-y-2">
+            <h2 className="flex items-baseline gap-2 text-lg font-semibold">
+              {g.title}
+              <span className="text-muted-foreground text-sm font-normal">{on.length} on{off.length > 0 ? ` · ${off.length} off` : ""}</span>
+            </h2>
+            <p className="text-muted-foreground text-sm">{g.blurb}</p>
+            <ul className="space-y-2">
+              {on.map((u) => (
+                <PersonRow key={u.id} u={u} onOpen={setManaging} />
+              ))}
+            </ul>
+            {off.length > 0 && (
+              <details className="rounded-2xl border">
+                <summary className="text-muted-foreground flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">
+                  Turned off ({off.length})
+                </summary>
+                <ul className="space-y-2 p-3 pt-0">
+                  {off.map((u) => (
+                    <PersonRow key={u.id} u={u} onOpen={setManaging} />
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        );
+      })}
 
       {managing && (
         <ManageSheet
@@ -144,7 +162,6 @@ function PersonRow({ u, onOpen }: { u: UserRow; onOpen: (u: UserRow) => void }) 
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
             <span className="break-all">{u.username}</span>
-            <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>{u.role === "ADMIN" ? "Admin" : u.role === "STAFF" ? "Staff" : "Teacher"}</Badge>
             {u.isSelf && <Badge variant="outline">You</Badge>}
           </span>
           <span className="text-muted-foreground block truncate text-sm">{u.linkedTo ?? "Not linked to a teacher or staff record"}</span>
