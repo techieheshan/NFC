@@ -63,10 +63,10 @@ export default async function SchedulesPage({
       select: {
         id: true,
         name: true,
-        grade: { select: { label: true } },
+        grade: { select: { id: true, label: true } },
         subject: { select: { label: true } },
         classType: { select: { label: true } },
-        teacher: { select: { name: true } },
+        teacher: { select: { id: true, name: true } },
       },
       orderBy: { id: "asc" },
     }),
@@ -89,7 +89,14 @@ export default async function SchedulesPage({
     }),
   ]);
 
-  const courses = courseRows.map((c) => ({ id: c.id, label: courseDisplayName(c) }));
+  const courses = courseRows.map((c) => ({
+    id: c.id,
+    label: courseDisplayName(c),
+    teacherId: c.teacher.id,
+    teacher: c.teacher.name,
+    gradeId: c.grade.id,
+    grade: c.grade.label,
+  }));
 
   const timetableFiltered =
     scheduleFilters.teacherId !== undefined ||
