@@ -37,9 +37,11 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
   const [signingOut, setSigningOut] = useState<UserRow | null>(null);
 
   const activeAdmins = users.filter((u) => u.role === "ADMIN" && u.active).length;
+  const activeUsers = users.filter((u) => u.active);
+  const inactiveUsers = users.filter((u) => !u.active);
 
   return (
-    <div className="space-y-6">
+    <div id="logins" className="scroll-mt-20 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">User Roles</h1>
@@ -48,77 +50,30 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
             under Setup → Teachers; they can be reset and deactivated here.
           </p>
         </div>
-        <Button className="gap-1.5" onClick={() => setCreating(true)}>
+        <Button className="h-11 gap-1.5" onClick={() => setCreating(true)}>
           <UserPlus className="size-4" aria-hidden />
           New user
         </Button>
       </div>
 
-      <ul className="divide-y rounded-xl border">
-        {users.map((u) => (
-          <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 font-medium">
-                <span>{u.username}</span>
-                <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>
-                  {u.role}
-                </Badge>
-                {!u.active && <Badge variant="outline">Inactive</Badge>}
-                {u.lockedUntil && (
-                  <Badge variant="destructive">Locked until {u.lockedUntil}</Badge>
-                )}
-                {u.mustChangePassword && (
-                  <Badge variant="outline">Must change password</Badge>
-                )}
-                {u.isSelf && <Badge variant="outline">You</Badge>}
-              </p>
-              <p className="text-muted-foreground text-sm">
-                {u.linkedTo ?? "Not linked to a teacher or staff record"}
-              </p>
-            </div>
-
-            {/*
-              Wraps, and does NOT refuse to shrink: three buttons in a row come
-              to 426px, which overflowed a 360px terminal screen sideways. That
-              also pushed every dialog off-centre, because a `position: fixed`
-              box spans the layout viewport — and the layout viewport grows to
-              the width of a page that scrolls sideways.
-            */}
-            <div className="flex flex-wrap gap-2 sm:shrink-0">
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                onClick={() => setResetting(u)}
-              >
-                <KeyRound className="size-3.5" aria-hidden />
-                Reset password
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                onClick={() => setSigningOut(u)}
-              >
-                <LogOut className="size-3.5" aria-hidden />
-                Sign out everywhere
-              </Button>
-              <Button
-                size="sm"
-                variant={u.active ? "destructive" : "outline"}
-                className="gap-1.5"
-                // Both refusals are enforced in the action; disabling here only
-                // saves the round trip on the two cases we can already see.
-                disabled={u.active && (u.isSelf || (u.role === "ADMIN" && activeAdmins === 1))}
-                onClick={() => setToggling(u)}
-              >
-                <Power className="size-3.5" aria-hidden />
-                {u.active ? "Deactivate" : "Reactivate"}
-              </Button>
-            </div>
-          </li>
+      <ul className="space-y-3">
+        {activeUsers.map((u) => (
+          <UserCard key={u.id} u={u} activeAdmins={activeAdmins} onReset={setResetting} onSignOut={setSigningOut} onToggle={setToggling} />
         ))}
       </ul>
+
+      {inactiveUsers.length > 0 && (
+        <details className="rounded-xl border">
+          <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">
+            Inactive logins ({inactiveUsers.length})
+          </summary>
+          <ul className="space-y-3 p-3 pt-0">
+            {inactiveUsers.map((u) => (
+              <UserCard key={u.id} u={u} activeAdmins={activeAdmins} onReset={setResetting} onSignOut={setSigningOut} onToggle={setToggling} />
+            ))}
+          </ul>
+        </details>
+      )}
 
       {creating && <CreateDialog onClose={() => setCreating(false)} />}
       {resetting && (
@@ -143,6 +98,69 @@ function useCloseOnSuccess(ok: boolean, onClose: () => void) {
   useEffect(() => {
     if (ok) onClose();
   }, [ok, onClose]);
+}
+
+/**
+ * One login. Same three actions and the same disabled rules as before; only the layout changed for a phone: name and chips on top, the two
+ * routine actions side by side, Deactivate full width below, every button 44 px tall. A lock is ORANGE (it is a state, not an error).
+ */
+function UserCard({
+  u,
+  activeAdmins,
+  onReset,
+  onSignOut,
+  onToggle,
+}: {
+  u: UserRow;
+  activeAdmins: number;
+  onReset: (u: UserRow) => void;
+  onSignOut: (u: UserRow) => void;
+  onToggle: (u: UserRow) => void;
+}) {
+  return (
+    <li className="rounded-2xl border bg-white p-3">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2 text-base font-medium">
+          <span className="break-all">{u.username}</span>
+          <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>{u.role}</Badge>
+          {u.isSelf && <Badge variant="outline">You</Badge>}
+        </p>
+        <p className="text-muted-foreground text-sm">{u.linkedTo ?? "Not linked to a teacher or staff record"}</p>
+        {(u.lockedUntil || u.mustChangePassword || !u.active) && (
+          <p className="mt-1.5 flex flex-wrap gap-1.5">
+            {!u.active && <Badge variant="outline">Inactive</Badge>}
+            {u.lockedUntil && (
+              <Badge variant="outline" className="border-[#d97706] bg-[#fff1e0] text-[#92400e]">
+                Locked until {u.lockedUntil}
+              </Badge>
+            )}
+            {u.mustChangePassword && <Badge variant="outline">Must change password</Badge>}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <Button variant="outline" className="h-auto min-h-11 gap-1.5 px-2 py-1.5 leading-tight whitespace-normal" onClick={() => onReset(u)}>
+          <KeyRound className="size-4 shrink-0" aria-hidden />
+          Reset password
+        </Button>
+        <Button variant="outline" className="h-auto min-h-11 gap-1.5 px-2 py-1.5 leading-tight whitespace-normal" onClick={() => onSignOut(u)}>
+          <LogOut className="size-4 shrink-0" aria-hidden />
+          Sign out everywhere
+        </Button>
+        <Button
+          variant={u.active ? "destructive" : "outline"}
+          className="col-span-2 h-11 gap-1.5"
+          // Both refusals are enforced in the action; disabling here only saves the round trip on the two cases we can already see.
+          disabled={u.active && (u.isSelf || (u.role === "ADMIN" && activeAdmins === 1))}
+          onClick={() => onToggle(u)}
+        >
+          <Power className="size-4 shrink-0" aria-hidden />
+          {u.active ? "Deactivate" : "Reactivate"}
+        </Button>
+      </div>
+    </li>
+  );
 }
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
