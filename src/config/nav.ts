@@ -14,6 +14,7 @@ import {
   School,
   Search,
   Settings,
+  SlidersHorizontal,
   ShoppingBag,
   ShieldCheck,
   Undo2,
@@ -238,6 +239,17 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Settings,
     roles: ADMIN_ONLY,
     surfaces: ["desktop", "terminal"],
+  },
+
+  // --- Setup hub: ONE page that links to the Setup screens below (the rows stay) ---
+  // Same roles as the screens it links to (ADMIN + STAFF); it only lists links, so it can show nothing a role could not open itself.
+  {
+    key: "setup",
+    label: "Setup",
+    href: "/setup",
+    icon: SlidersHorizontal,
+    roles: OPERATIONAL,
+    surfaces: ["desktop"],
   },
 
   // --- Setup: the backbone reference data everything else enrolls into ----
