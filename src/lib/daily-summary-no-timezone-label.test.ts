@@ -8,7 +8,7 @@ import path from "node:path";
  * from the Daily Summary (screens and document). The other places that print them are NOT part of this
  * release and are left exactly as they are. (Search v2 moved the Payments search, which prints them, into
  * search/payments-tab.tsx unchanged. The Student list report no longer prints them: its PDF became a print view
- * that says "Colombo time", like Payment details.)
+ * that says "Colombo time", like Payment details. The month-end roll-up is the same now.)
  */
 
 test("'Asia/Colombo' is gone from the Daily Summary screens and document (the other places are left alone)", () => {
@@ -18,7 +18,7 @@ test("'Asia/Colombo' is gone from the Daily Summary screens and document (the ot
   walk(root);
   assert.ok(files.length >= 10);
   for (const f of files) assert.ok(!readFileSync(f, "utf8").includes("Asia/Colombo"), f);
-  for (const other of [["payslips", "voucher", "sheet.tsx"], ["payslips", "payslips-screen.tsx"], ["reports", "monthly-income", "income-report.tsx"], ["search", "payments-tab.tsx"]]) {
+  for (const other of [["payslips", "voucher", "sheet.tsx"], ["payslips", "payslips-screen.tsx"], ["search", "payments-tab.tsx"]]) {
     assert.ok(readFileSync(path.join(process.cwd(), "src", "app", "(app)", ...other), "utf8").includes("Asia/Colombo"), other.join("/"));
   }
 });
