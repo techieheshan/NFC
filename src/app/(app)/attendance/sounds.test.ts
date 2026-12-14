@@ -58,12 +58,12 @@ test("the tick is scheduled synchronously on the call (no await), 1800 Hz, 40 ms
   assert.equal(oscs().length, 1, "scheduled before playHeard returned");
   assert.equal(oscs()[0].freq, 1800);
   assert.ok(Math.abs((oscs()[0].startAt ?? 0) - (100 + 0.03)) < 1e-9);
-  assert.deepEqual(peaks(), [0.5]);
+  assert.deepEqual(peaks(), [0.9]);
   const [, endT] = gains()[0].ramps[1];
   assert.ok(Math.abs(endT - (100 + 0.03 + 0.04)) < 1e-9, "40 ms long");
 });
 
-test("the outcome tones peak at 0.45 and keep their pitches", () => {
+test("the outcome tones are square waves peaking at 0.9 and keep their pitches", () => {
   for (const [name, fn, freqs] of [
     ["success", sounds.playSuccess, [880, 1320]],
     ["already marked", sounds.playAlreadyMarked, [660, 660]],
@@ -73,17 +73,28 @@ test("the outcome tones peak at 0.45 and keep their pitches", () => {
     reset();
     fn();
     assert.deepEqual(oscs().map((o) => o.freq), freqs, name);
-    assert.ok(peaks().every((p) => p === 0.45), `${name}: every blip peaks at 0.45`);
+    assert.ok(peaks().every((p) => p === 0.9), `${name}: every blip peaks at 0.9`);
+    assert.ok(oscs().every((o) => o.type === "square"), `${name}: square`);
   }
 });
 
-test("the reject buzz is 300 Hz sawtooth at 0.40, still lower than every success tone", () => {
+test("the reject buzz is 300 Hz sawtooth at 0.9, still lower than every success tone", () => {
   reset();
   sounds.playReject();
   assert.equal(oscs()[0].freq, 300);
   assert.equal(oscs()[0].type, "sawtooth");
-  assert.deepEqual(peaks(), [0.4]);
+  assert.deepEqual(peaks(), [0.9]);
   assert.ok(300 < 440, "lower than the lowest tone of the other cues");
+});
+
+test("a beep holds its peak until its last 20 ms (it used to fade from the start)", () => {
+  reset();
+  sounds.playSuccess();
+  for (const [i, g] of gains().entries()) {
+    const end = g.ramps[1][1];
+    const hold = g.set.find(([v]) => v === 0.9);
+    assert.ok(hold && Math.abs(hold[1] - (end - 0.02)) < 1e-9, `blip ${i}`);
+  }
 });
 
 test("every cue starts 30 ms after it is scheduled, later blips keep their own offsets", () => {

@@ -17,16 +17,19 @@
  *    queue of students. So `play` never schedules against a frozen clock: it
  *    resumes first and reads the clock again afterwards.
  *
- * Loudness and timing (counter sound fix, from Terminal 1 complaints that the sound is faint and late):
+ * Loudness and timing (counter sound fix, from complaints at the counter that the sound is faint and late):
  *
  * - `playHeard` is a very short tick played the instant a card is read, BEFORE the server is asked. The outcome tone cannot come sooner than the
  *   answer (about ten database steps), so the tick is what tells staff "the card was taken" without waiting for it.
- * - Peaks are 0.45 (tones) and 0.40 (reject), about +8 and +10 dB over the earlier 0.18 / 0.12. The tones are played one after another, never
- *   on top of each other, so they cannot clip.
+ * - A beep HOLDS its peak until its last 20 ms. It used to fade from the start, so most of each beep was close to silent.
+ * - Peaks are 0.9 and the wave is square (sawtooth for reject): a square wave carries far more energy than a sine at the same peak, and its
+ *   upper harmonics are where a small speaker and the ear are strongest. The tones are played one after another, never on top of each other,
+ *   so they cannot clip.
  * - The reject buzz is 300 Hz: 160 Hz is below what a small terminal speaker can reproduce at all.
  * - Every cue starts 30 ms after it is scheduled, because a speaker that has just been woken swallows the first few milliseconds.
  * - The unlock also listens for the END of a touch (`touchend`, `pointerup`, `click`): on Chrome for Android only the end of a touch counts as
  *   "user activation", so unlocking on `pointerdown` / `touchstart` alone made the first touch after opening the page do nothing.
+ * - The app cannot raise the DEVICE's media volume: that has to be turned up on the terminal itself.
  */
 let ctx: AudioContext | null = null;
 
@@ -77,9 +80,11 @@ unlockOnFirstGesture();
 export const LEAD_S = 0.03;
 
 /** Peak gain of the outcome tones and of the reject buzz (see the comment at the top for why). */
-export const TONE_PEAK = 0.45;
-export const REJECT_PEAK = 0.4;
-export const HEARD_PEAK = 0.5;
+export const TONE_PEAK = 0.9;
+export const REJECT_PEAK = 0.9;
+export const HEARD_PEAK = 0.9;
+/** How long the fade at the end of a beep lasts (so it does not click). Seconds. */
+export const RELEASE_S = 0.02;
 
 type Blip = { freq: number; start: number; duration: number; type?: OscillatorType };
 
@@ -104,13 +109,14 @@ function schedule(ac: AudioContext, blips: Blip[], gainPeak: number) {
   for (const b of blips) {
     const osc = ac.createOscillator();
     const gain = ac.createGain();
-    osc.type = b.type ?? "sine";
+    osc.type = b.type ?? "square";
     osc.frequency.value = b.freq;
 
     const t0 = ac.currentTime + LEAD_S + b.start;
     // Ramped rather than switched, so it doesn't click on cheap speakers.
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.exponentialRampToValueAtTime(gainPeak, t0 + 0.012);
+    gain.gain.setValueAtTime(gainPeak, t0 + b.duration - RELEASE_S); // hold, then fade only at the very end
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + b.duration);
 
     osc.connect(gain).connect(ac.destination);
@@ -149,7 +155,7 @@ export const playMarkedButOwes = () =>
   play([
     { freq: 880, start: 0, duration: 0.09 },
     { freq: 1320, start: 0.09, duration: 0.1 },
-    { freq: 440, start: 0.24, duration: 0.22, type: "triangle" },
+    { freq: 440, start: 0.24, duration: 0.22 },
   ]);
 
 /** Needs a choice — insistent triple, the only cue that means "stop and click". */
