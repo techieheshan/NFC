@@ -14,13 +14,10 @@ export default async function UserRolesPage() {
   const [users, cards] = await Promise.all([listUsers(), listStaffCards()]);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className="mx-auto max-w-3xl space-y-5">
       <UsersScreen users={users} />
-      <section aria-label="Card sign-in" className="space-y-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">Card sign-in</h2>
-          <p className="text-muted-foreground mt-1 text-sm">Optional. Staff can tap their NFC card instead of typing a password.</p>
-        </div>
+      <section aria-label="Card sign-in" className="space-y-1">
+        <h2 className="text-muted-foreground px-1 text-sm font-semibold">Card sign-in (optional)</h2>
         <StaffCardsScreen view={cards} />
       </section>
     </div>

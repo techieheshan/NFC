@@ -36,10 +36,17 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
   // One row renderer for both lists, so an inactive login keeps every control it had (revoke, etc.).
   const renderUsers = (list: typeof view.users) =>
     list.map((u) => (
-            <li key={u.userId} className={`rounded-xl border p-3 ${u.active ? "" : "bg-muted"}`}>
-              <p className="font-medium">{u.name} <span className="text-muted-foreground text-xs">{u.username}{u.active ? "" : " · inactive"}</span></p>
+            <li key={u.userId} className={`py-2 ${u.active ? "" : "bg-muted px-2"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 text-sm font-medium break-words">
+                  {u.name} <span className="text-muted-foreground text-xs font-normal">{u.username.toLowerCase() === u.name.toLowerCase() ? "" : u.username}{u.active ? "" : " · inactive"}</span>
+                  {u.cards.length === 0 && <span className="text-muted-foreground block text-xs font-normal">No card yet</span>}
+                </p>
+                {u.active && (
+                  <Button variant="outline" className="min-h-11 shrink-0 gap-1.5" onClick={() => setAdding(u)}><Nfc className="size-4" aria-hidden />Add card</Button>
+                )}
+              </div>
               {u.lockedUntil && <LockedRow user={u} />}
-              {u.cards.length === 0 && <p className="text-muted-foreground text-sm">No card yet.</p>}
               <ul className="mt-1 divide-y">
                 {u.cards.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -55,32 +62,27 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
                   </li>
                 ))}
               </ul>
-              {u.active && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setAdding(u)}><Nfc className="size-4" aria-hidden />Add card</Button>
-                </div>
-              )}
             </li>
     ));
 
   return (
-    <div className="space-y-6">
-      <details id="cards" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Staff cards</summary><div className="space-y-3 p-3 pt-0">
-        <p className="text-muted-foreground text-sm">A STAFF login can sign in by tapping its NFC card on a terminal that has been signed in with a password once. Cards of students are refused. ADMIN and TEACHER logins never use cards. There is no QR sign-in.</p>
+    <div className="divide-y rounded-xl border">
+      <details id="cards" className="scroll-mt-20"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">Staff cards</summary><div className="space-y-3 p-3 pt-0">
+        <p className="text-muted-foreground text-sm">Staff only. The card works on a device where someone has signed in with a password once. Student cards are refused.</p>
         {view.users.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">There are no STAFF logins yet.</p>}
-        <ul className="space-y-3">{renderUsers(activeUsers)}</ul>
+        <ul className="divide-y">{renderUsers(activeUsers)}</ul>
         {inactiveUsers.length > 0 && (
           <details className="rounded-xl border">
             <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">
               Inactive logins ({inactiveUsers.length})
             </summary>
-            <ul className="space-y-3 p-3 pt-0">{renderUsers(inactiveUsers)}</ul>
+            <ul className="divide-y px-3">{renderUsers(inactiveUsers)}</ul>
           </details>
         )}
       </div></details>
 
-      <details id="terminals" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Registered terminals</summary><div className="space-y-3 p-3 pt-0">
-        <p className="text-muted-foreground text-sm">A device becomes a terminal when someone signs in on it with a password (while Staff quick login is on in Settings). Revoking one stops card sign-in there at once and ends the sessions that came from it.</p>
+      <details id="terminals" className="scroll-mt-20"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">Registered terminals</summary><div className="space-y-3 p-3 pt-0">
+        <p className="text-muted-foreground text-sm">A password sign-in makes a device a terminal (when Staff quick login is on). Revoke stops card sign-in there.</p>
         {view.terminals.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">No terminal yet.</p>}
         <ul className="space-y-2">
           {view.terminals.map((t) => (
@@ -96,7 +98,7 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
         </ul>
       </div></details>
 
-      <details id="recent" className="scroll-mt-20 rounded-2xl border"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-base font-semibold">Recent sign-in attempts</summary><div className="space-y-3 p-3 pt-0">
+      <details id="recent" className="scroll-mt-20"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">Recent sign-in attempts</summary><div className="space-y-3 p-3 pt-0">
         <p className="text-muted-foreground text-xs">The last 25. The card number is never kept.</p>
         <ul className="divide-y rounded-xl border text-sm">
           {view.events.map((e) => (

@@ -31,11 +31,10 @@ const EMPTY: ActionState = { ok: false };
 
 /** The order people are thought about: admins first, then staff, then teachers. */
 const GROUPS = [
-  { role: "ADMIN", id: "admins", title: "Admins", blurb: "Run the institute. Only admins can open this page." },
-  { role: "STAFF", id: "staff", title: "Staff", blurb: "Counter and office logins. They can sign in with an NFC card." },
-  { role: "TEACHER", id: "teachers", title: "Teachers", blurb: "Made together with the teacher under Setup → Teachers. Reset or turn off here." },
+  { role: "ADMIN", id: "admins", title: "Admins" },
+  { role: "STAFF", id: "staff", title: "Staff" },
+  { role: "TEACHER", id: "teachers", title: "Teachers" },
 ] as const;
-
 
 export function UsersScreen({ users }: { users: UserRow[] }) {
   const [creating, setCreating] = useState(false);
@@ -53,14 +52,9 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
   };
 
   return (
-    <div id="logins" className="scroll-mt-20 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">User Roles</h1>
-          <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
-            Who can sign in, grouped by role.
-          </p>
-        </div>
+    <div id="logins" className="scroll-mt-20 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">User Roles</h1>
         <Button className="h-11 gap-1.5" onClick={() => setCreating(true)}>
           <UserPlus className="size-4" aria-hidden />
           New user
@@ -81,29 +75,27 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
         const on = mine.filter((u) => u.active);
         const off = mine.filter((u) => !u.active);
         return (
-          <section key={g.role} id={g.id} aria-label={g.title} className="scroll-mt-20 space-y-2">
-            <h2 className="flex items-baseline gap-2 text-lg font-semibold">
-              {g.title}
-              <span className="text-muted-foreground text-sm font-normal">{on.length} on{off.length > 0 ? ` · ${off.length} off` : ""}</span>
-            </h2>
-            <p className="text-muted-foreground text-sm">{g.blurb}</p>
-            <ul className="space-y-2">
-              {on.map((u) => (
-                <PersonRow key={u.id} u={u} onOpen={setManaging} />
-              ))}
-            </ul>
-            {off.length > 0 && (
-              <details className="rounded-2xl border">
-                <summary className="text-muted-foreground flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">
-                  Turned off ({off.length})
-                </summary>
-                <ul className="space-y-2 p-3 pt-0">
-                  {off.map((u) => (
-                    <PersonRow key={u.id} u={u} onOpen={setManaging} />
-                  ))}
-                </ul>
-              </details>
-            )}
+          <section key={g.role} id={g.id} aria-label={g.title} className="scroll-mt-20 space-y-1">
+            <h2 className="text-muted-foreground px-1 text-sm font-semibold">{g.title}</h2>
+            <div className="divide-y overflow-hidden rounded-xl border">
+              <ul className="divide-y">
+                {on.map((u) => (
+                  <PersonRow key={u.id} u={u} onOpen={setManaging} />
+                ))}
+              </ul>
+              {off.length > 0 && (
+                <details>
+                  <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium">
+                    Turned off ({off.length})
+                  </summary>
+                  <ul className="divide-y border-t">
+                    {off.map((u) => (
+                      <PersonRow key={u.id} u={u} onOpen={setManaging} />
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
           </section>
         );
       })}
@@ -145,34 +137,31 @@ function useCloseOnSuccess(ok: boolean, onClose: () => void) {
   }, [ok, onClose]);
 }
 
+/** What a login is linked to, when that says more than its username does. */
+const linkedName = (u: UserRow) => (u.linkedTo && u.linkedTo.toLowerCase() !== u.username.toLowerCase() ? u.linkedTo : null);
+
 /** One person: a single tappable row. Everything you can do to them is one tap away, in plain words, in the sheet. */
 function PersonRow({ u, onOpen }: { u: UserRow; onOpen: (u: UserRow) => void }) {
   const status = !u.active ? "Turned off" : u.lockedUntil ? "Locked" : u.mustChangePassword ? "Must pick a new password" : null;
+  const linked = linkedName(u);
   return (
     <li>
       <button
         type="button"
         onClick={() => onOpen(u)}
-        className="focus-visible:ring-ring flex min-h-16 w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-ring flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
       >
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-[#f1e8fb] text-base font-semibold text-[#6b2fb3] uppercase">
-          {u.username.charAt(0)}
-        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
+          <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
             <span className="break-all">{u.username}</span>
             {u.isSelf && <Badge variant="outline">You</Badge>}
           </span>
-          <span className="text-muted-foreground block truncate text-sm">{u.linkedTo ?? "Not linked to a teacher or staff record"}</span>
-          {status && (
-            <span
-              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${u.lockedUntil && u.active ? "bg-[#fff1e0] text-[#92400e]" : "bg-[#f4f4f6] text-[#6b6b76]"}`}
-            >
-              {status}
-            </span>
-          )}
+          {linked && <span className="text-muted-foreground block truncate text-xs">{linked}</span>}
         </span>
-        <ChevronRight className="text-muted-foreground size-5 shrink-0" aria-hidden />
+        {status && (
+          <span className={`shrink-0 text-xs font-medium ${u.lockedUntil && u.active ? "text-[#92400e]" : "text-muted-foreground"}`}>{status}</span>
+        )}
+        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
       </button>
     </li>
   );
@@ -205,7 +194,8 @@ function ManageSheet({
         <DialogHeader>
           <DialogTitle className="break-all">{u.username}</DialogTitle>
           <DialogDescription>
-            {u.role === "ADMIN" ? "Admin" : u.role === "STAFF" ? "Staff" : "Teacher"} · {u.linkedTo ?? "Not linked to a teacher or staff record"}
+            {u.role === "ADMIN" ? "Admin" : u.role === "STAFF" ? "Staff" : "Teacher"}
+            {linkedName(u) ? ` · ${linkedName(u)}` : ""}
             {!u.active ? " · Turned off" : ""}
           </DialogDescription>
         </DialogHeader>
