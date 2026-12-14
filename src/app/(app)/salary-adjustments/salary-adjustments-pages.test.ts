@@ -105,10 +105,10 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     }
   });
 
-  test("ADMIN sees the list with what people pay and what Xenon bears; junk months fall back to this month", async () => {
+  test("ADMIN sees the list saying who paid what and what Xenon paid; junk months fall back to this month", async () => {
     setSession("ADMIN", w.admin.id);
     const h = await render(listPage);
-    for (const t of ["T-shirts", "Shared expense", "Teacher One", "Teacher Two", "Staff A", "Agreed in the staff meeting", "100,000.00", "50,000.00"]) assert.ok(h.includes(t), t);
+    for (const t of ["T-shirts", "Cost 100,000.00", "Teacher One paid", "Teacher Two paid", "Staff A paid", "Xenon paid", "Full cost", "Agreed in the staff meeting", "50,000.00"]) assert.ok(h.includes(t), t);
     assert.ok((await render(listPage, q({ month: "banana" }))).includes("T-shirts"), "junk month = this month");
     assert.ok((await render(listPage, q({ month: "2026-10" }))).includes("No salary adjustments in Oct 2026"));
   });
