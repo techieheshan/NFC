@@ -12,7 +12,7 @@ export function BottomSheet({ label, onClose, children }: { label: string; onClo
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={label} className="bg-background mx-auto max-h-[90vh] w-full max-w-[720px] overflow-y-auto rounded-t-2xl p-4 shadow-xl">
+      <div role="dialog" aria-modal="true" aria-label={label} className="bg-background mx-auto max-h-[90%] w-full max-w-[720px] overflow-y-auto rounded-t-2xl p-4 shadow-xl">
         {children}
       </div>
     </div>

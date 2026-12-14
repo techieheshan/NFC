@@ -27,11 +27,14 @@ export function Sheet({
   title,
   hint,
   children,
+  beside,
 }: {
   trigger: React.ReactNode;
   title: string;
   hint: string;
   children: (close: () => void) => React.ReactNode;
+  /** A second button that shares Close's row, so a tall sheet still fits a short screen. */
+  beside?: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -43,7 +46,10 @@ export function Sheet({
           <DialogDescription className="text-muted-foreground text-sm">{hint}</DialogDescription>
         </div>
         {children(() => setOpen(false))}
-        <Button variant="outline" className="h-12 shrink-0" onClick={() => setOpen(false)}>Close</Button>
+        <div className="flex shrink-0 gap-2">
+          {beside?.(() => setOpen(false))}
+          <Button variant="outline" className="h-12 flex-1" onClick={() => setOpen(false)}>Close</Button>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -260,19 +266,24 @@ export function CalendarSheet({
     const year = shown.year + Math.floor(n / 12);
     if (year >= 1950 && year <= 2100) setShown({ year, month: ((n % 12) + 12) % 12 + 1 });
   };
-  const cell = "grid h-11 min-w-0 place-items-center rounded-xl text-sm font-semibold tabular-nums";
+  const cell = "grid h-10 min-w-0 place-items-center rounded-xl text-sm font-semibold tabular-nums";
   return (
-    <Sheet title={title} hint={hint} trigger={trigger}>
+    <Sheet
+      title={title}
+      hint={hint}
+      trigger={trigger}
+      beside={onClear && ((close) => <Button variant="outline" className="h-12 flex-1" onClick={() => { onClear(); close(); }}>No date</Button>)}
+    >
       {(close) => (
         <>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <Button variant="outline" className="h-11 w-10 p-0" aria-label="Earlier year" onClick={() => step(-12)}>
               <ChevronsLeft className="size-5" aria-hidden />
             </Button>
             <Button variant="outline" className="h-11 w-10 p-0" aria-label="Earlier month" onClick={() => step(-1)}>
               <ChevronLeft className="size-5" aria-hidden />
             </Button>
-            <p className="flex-1 text-center text-lg font-bold">{MONTH_LONG[shown.month - 1]} {shown.year}</p>
+            <p className="min-w-0 flex-1 text-center text-base font-bold whitespace-nowrap">{MONTH_LONG[shown.month - 1]} {shown.year}</p>
             <Button variant="outline" className="h-11 w-10 p-0" aria-label="Later month" onClick={() => step(1)}>
               <ChevronRight className="size-5" aria-hidden />
             </Button>
@@ -293,9 +304,6 @@ export function CalendarSheet({
               );
             })}
           </div>
-          {onClear && (
-            <Button variant="outline" className="h-12 shrink-0" onClick={() => { onClear(); close(); }}>No date</Button>
-          )}
         </>
       )}
     </Sheet>

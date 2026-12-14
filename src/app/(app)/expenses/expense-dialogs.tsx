@@ -126,7 +126,7 @@ function FormShell({
   children: React.ReactNode;
 }) {
   return (
-    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+    <DialogContent className="overflow-y-auto sm:max-w-md">
       <form onSubmit={onSubmit} className="space-y-4">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

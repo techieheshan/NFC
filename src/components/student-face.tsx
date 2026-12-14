@@ -38,7 +38,7 @@ export function StudentFace({ src, name, fallback }: { src: string | null; name:
         <DialogTitle className="text-lg font-bold break-words">{name}</DialogTitle>
         <DialogDescription className="sr-only">The student&apos;s photo.</DialogDescription>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={`Photo of ${name}`} className="bg-secondary max-h-[70vh] w-full rounded-xl object-contain" />
+        <img src={src} alt={`Photo of ${name}`} className="bg-secondary max-h-[55vh] w-full rounded-xl object-contain" />
         <Button variant="outline" className="h-12" onClick={() => setOpen(false)}>Close</Button>
       </DialogContent>
     </Dialog>

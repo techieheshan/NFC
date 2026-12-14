@@ -232,7 +232,7 @@ function HallSheet({
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="break-words">Hall for {klass.course}</DialogTitle>
           <DialogDescription>

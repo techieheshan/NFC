@@ -227,7 +227,7 @@ function CourseDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        className="overflow-y-auto sm:max-w-2xl"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <form action={formAction}>

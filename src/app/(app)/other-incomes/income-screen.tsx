@@ -166,7 +166,7 @@ function AddDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="overflow-y-auto sm:max-w-md">
         <form action={formAction} className="space-y-4">
           <DialogHeader>
             <DialogTitle>Add other income</DialogTitle>
