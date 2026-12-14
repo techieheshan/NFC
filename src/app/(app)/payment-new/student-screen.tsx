@@ -323,16 +323,16 @@ export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled
             </span>
           </div>
         )}
-
-        {error && (
-          <p role="alert" className="rounded-2xl border border-[#D64545] bg-[#FDE0E0] px-4 py-3 text-sm font-medium text-[#8A1C1C]">
-            {error}
-          </p>
-        )}
       </div>
 
       {/* The bar is the last thing in the page, so the last card always ends above it. */}
       <div className="sticky bottom-0 z-10 border-t border-[#E1DAF0] bg-background px-4 py-3 lg:px-8">
+        {/* In the bar, not at the end of the list: there it can be below the screen and Take payment looks as if it did nothing. */}
+        {error && (
+          <p role="alert" className="mx-auto mb-3 w-full max-w-lg rounded-2xl border border-[#D64545] bg-[#FDE0E0] px-4 py-3 text-sm font-medium text-[#8A1C1C]">
+            {error}
+          </p>
+        )}
         <div className="mx-auto flex w-full max-w-lg items-center gap-4">
           <div className="min-w-0">
             <p className="text-sm text-[#5B5670]">Total</p>
