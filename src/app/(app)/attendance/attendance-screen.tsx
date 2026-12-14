@@ -162,7 +162,7 @@ export function AttendanceScreen({
       case "marked":
       case "queued":
         (owing ? playMarkedButOwes : playSuccess)();
-        (owing ? VOICE.markedOwing : VOICE.marked)();
+        VOICE.marked(result.arrears.status);
         break;
       case "already":
         playAlreadyMarked();
@@ -171,15 +171,19 @@ export function AttendanceScreen({
       case "choose":
       case "confirm":
         playNeedsChoice();
+        VOICE.chooseClass();
         break;
       case "unknown":
         playReject();
         VOICE.unknownCard();
         break;
       case "no-class":
-      case "outside":
         playReject();
         VOICE.noClass();
+        break;
+      case "outside":
+        playReject();
+        VOICE.outside(result.message);
         break;
       default:
         playReject();
@@ -404,7 +408,7 @@ export function AttendanceScreen({
         if (result.status === "marked" || result.status === "queued") {
           const owes = result.arrears.status === "red" || result.arrears.status === "darkred";
           (owes ? playMarkedButOwes : playSuccess)();
-          (owes ? VOICE.markedOwing : VOICE.marked)();
+          VOICE.marked(result.arrears.status);
         }
         void drain();
       })();

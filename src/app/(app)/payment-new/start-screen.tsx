@@ -8,6 +8,7 @@ import { ReceiptText, ScanLine, Search, X } from "lucide-react";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { StudentSearch } from "@/components/scan/student-search";
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
+import { noteCardTap } from "@/lib/voice";
 import {
   Dialog,
   DialogContent,
@@ -54,6 +55,7 @@ export function StartScreen({
         const found = await identify(input);
         if (found) {
           // Stay "busy" while the next screen loads: a stray tap must not open it twice.
+          if (input.cardUid) noteCardTap(found.studentId); // a tapped card: the next screen says paid or not paid
           router.push(`/payment-new/${found.studentId}`);
           return;
         }

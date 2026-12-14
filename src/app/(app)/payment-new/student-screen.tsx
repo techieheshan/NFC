@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, UserRound } from "lucide-react";
@@ -26,7 +26,7 @@ import {
 } from "@/lib/payment-charge";
 import { friendlyDate } from "@/lib/friendly-date";
 import type { MonthDetail, PaymentView } from "@/lib/payment-view";
-import { setVoiceEnabled, VOICE } from "@/lib/voice";
+import { setVoiceEnabled, VOICE, payClip, say, takeCardTap } from "@/lib/voice";
 
 import { ComboSheet } from "./combo-sheet";
 import { CourseCard, type PickedMonth } from "./course-card";
@@ -74,6 +74,12 @@ function CheckBox({ checked }: { checked: boolean }) {
 
 export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled }: Props) {
   if (voiceEnabled !== undefined) setVoiceEnabled(voiceEnabled);
+  // Opened by a card tap: say whether the classes are paid. Words only; nothing is chosen or charged by this.
+  useEffect(() => {
+    if (!takeCardTap(view.student.id)) return;
+    const clip = payClip(view.courses);
+    if (clip) say(clip);
+  }, [view.student.id, view.courses]);
 
   const router = useRouter();
   const [pending, startTransition] = useTransition();
