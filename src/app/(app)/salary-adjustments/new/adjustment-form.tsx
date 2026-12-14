@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { FileText, GraduationCap, Handshake, Split, Users, type LucideIcon } from "lucide-react";
 
 import { DateBox, MonthBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,31 @@ const cents = (t: string) => {
   const p = parseTypedAmount(t);
   return p.ok ? p.cents : null;
 };
+
+/** One coloured part of the form. The colour always comes with an icon and a word; teachers green and staff blue, as on User Roles. */
+const TONES = {
+  purple: { edge: "border-[#c4a1f0]", head: "bg-[#f1e7fd] text-[#5b21a6]" },
+  amber: { edge: "border-[#f3c77a]", head: "bg-[#fdf0d5] text-[#854d0e]" },
+  green: { edge: "border-[#8fd3a8]", head: "bg-[#def7e6] text-[#166534]" },
+  blue: { edge: "border-[#8ecae6]", head: "bg-[#e0f2fe] text-[#075985]" },
+  rose: { edge: "border-[#f2a8bd]", head: "bg-[#fde7ee] text-[#9d174d]" },
+};
+
+function Part({ title, note, Icon, tone, children }: { title: string; note?: string; Icon: LucideIcon; tone: keyof typeof TONES; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className={`overflow-hidden rounded-xl border-2 ${TONES[tone].edge}`}>
+      <h2 className={`flex items-center gap-2 px-3 py-2.5 text-sm font-semibold ${TONES[tone].head}`}>
+        <Icon className="size-4 shrink-0" aria-hidden />
+        {title}
+        {note && <span className="ml-auto font-medium">{note}</span>}
+      </h2>
+      <div className="space-y-4 p-3">{children}</div>
+    </section>
+  );
+}
+
+const choice = (on: boolean) =>
+  `flex min-h-11 cursor-pointer items-center justify-center rounded-md border-2 px-3 text-center text-sm font-medium ${on ? "border-primary bg-primary text-primary-foreground" : ""}`;
 
 /**
  * Everything computed here is DISPLAY (the live "Xenon bears" figure): the server reads the total from the expense or income itself and
@@ -73,11 +99,12 @@ export function AdjustmentForm({ expenses, incomes, people, today }: { expenses:
 
   return (
     <div className="space-y-4 pb-24">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">What is it?</legend>
+      <Part title="What is it?" Icon={FileText} tone="purple">
+      <fieldset>
+        <legend className="sr-only">What is it?</legend>
         <div className="grid grid-cols-2 gap-2">
           {([["SHARED_EXPENSE", "Share an expense"], ["BONUS", "Bonus from an income"]] as const).map(([k, label]) => (
-            <label key={k} className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm ${kind === k ? "border-primary border-2 font-medium" : ""}`}>
+            <label key={k} className={choice(kind === k)}>
               <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => { setKind(k); setSourceId(""); }} className="sr-only" />
               {label}
             </label>
@@ -99,11 +126,14 @@ export function AdjustmentForm({ expenses, incomes, people, today }: { expenses:
 
       <MonthBox id="month" label="Payroll month (this month or later)" value={month} onChange={setMonth} min={today.slice(0, 7)} max={maxMonth} />
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Split</legend>
+      </Part>
+
+      <Part title="How to split" Icon={Split} tone="amber">
+      <fieldset className="space-y-3">
+        <legend className="sr-only">Split</legend>
         <div className="grid grid-cols-2 gap-2">
           {([["EQUAL", "Equal"], ["CUSTOM", "Custom amounts"]] as const).map(([k, label]) => (
-            <label key={k} className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm ${mode === k ? "border-primary border-2 font-medium" : ""}`}>
+            <label key={k} className={choice(mode === k)}>
               <input type="radio" name="mode" value={k} checked={mode === k} onChange={() => setMode(k)} className="sr-only" />
               {label}
             </label>
@@ -118,27 +148,35 @@ export function AdjustmentForm({ expenses, incomes, people, today }: { expenses:
         )}
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Who ({keys.length} picked)</legend>
-        <ul className="divide-y rounded-xl border">
-          {people.map((p) => {
-            const on = p.key in picked;
-            const line = preview?.lines.find((l) => `${l.person.kind === "teacher" ? "t" : "s"}${l.person.id}` === p.key);
-            return (
-              <li key={p.key} className="space-y-2 px-3 py-2">
-                <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                  <input type="checkbox" checked={on} onChange={() => toggle(p.key)} className="size-5" />
-                  <span className="min-w-0 flex-1 break-words">{p.name} <span className="text-muted-foreground text-xs">{p.kind === "teacher" ? "teacher" : "staff"}</span></span>
-                  {on && mode === "EQUAL" && line && <span className="tabular-nums">{formatCents(line.cents)}</span>}
-                </label>
-                {on && mode === "CUSTOM" && (
-                  <Input aria-label={`Amount for ${p.name}`} value={picked[p.key]} inputMode="decimal" autoComplete="off" placeholder="Amount" className="h-11" onChange={(e) => setPicked((x) => ({ ...x, [p.key]: e.target.value }))} />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </fieldset>
+      </Part>
+
+      {([["teacher", "Teachers", GraduationCap, "green"], ["staff", "Staff", Users, "blue"]] as const).map(([group, title, Icon, tone]) => {
+        const listed = people.filter((p) => p.kind === group);
+        if (listed.length === 0) return null;
+        const n = listed.filter((p) => p.key in picked).length;
+        return (
+          <Part key={group} title={title} note={n > 0 ? `${n} picked` : "tap to pick"} Icon={Icon} tone={tone}>
+            <ul className="-my-3 divide-y">
+              {listed.map((p) => {
+                const on = p.key in picked;
+                const line = preview?.lines.find((l) => `${l.person.kind === "teacher" ? "t" : "s"}${l.person.id}` === p.key);
+                return (
+                  <li key={p.key} className="space-y-2 py-2">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                      <input type="checkbox" checked={on} onChange={() => toggle(p.key)} className="size-5" />
+                      <span className={`min-w-0 flex-1 break-words ${on ? "font-semibold" : ""}`}>{p.name}</span>
+                      {on && mode === "EQUAL" && line && <span className="font-semibold tabular-nums">{formatCents(line.cents)}</span>}
+                    </label>
+                    {on && mode === "CUSTOM" && (
+                      <Input aria-label={`Amount for ${p.name}`} value={picked[p.key]} inputMode="decimal" autoComplete="off" placeholder="Amount" className="h-11" onChange={(e) => setPicked((x) => ({ ...x, [p.key]: e.target.value }))} />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Part>
+        );
+      })}
 
       {source && (
         <div className="bg-secondary rounded-lg px-3 py-3 text-sm" aria-live="polite">
@@ -147,11 +185,13 @@ export function AdjustmentForm({ expenses, incomes, people, today }: { expenses:
         </div>
       )}
 
+      <Part title="Agreement" Icon={Handshake} tone="rose">
       <div className="space-y-2">
         <Label htmlFor="consent">Who agreed, and how (required)</Label>
         <Input id="consent" value={consentNote} maxLength={CONSENT_MAX} autoComplete="off" placeholder="e.g. Both teachers agreed in the staff meeting" className="h-11" onChange={(e) => setConsentNote(e.target.value)} />
         <DateBox id="consent-on" label="Date they agreed" value={consentOn} onChange={setConsentOn} today={today} max={today} />
       </div>
+      </Part>
 
       {error && <p role="alert" className="text-destructive rounded-md border border-red-300 bg-red-50 p-3 text-sm">{error}</p>}
 
