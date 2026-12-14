@@ -56,6 +56,14 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
     isAdmin ? db.staff.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
     listAuthorizers(),
   ]);
+  // Who a staff advance can go to: the staff records, plus STAFF logins from User Roles that have none yet.
+  const logins = isAdmin
+    ? await db.user.findMany({ where: { active: true, role: "STAFF", staffId: null }, select: { id: true, username: true }, orderBy: { username: "asc" } })
+    : [];
+  const advanceTo = [
+    ...staff.map((s) => ({ value: String(s.id), label: s.name })),
+    ...logins.map((l) => ({ value: `u:${l.id}`, label: l.username })),
+  ];
 
   const askedPerson = toStr(params.person);
   const personOptions = [
@@ -134,6 +142,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
       teachers={teachers}
       authorizers={authorizers}
       staff={staff}
+      advanceTo={advanceTo}
       today={today}
       tab={tab}
       isAdmin={isAdmin}

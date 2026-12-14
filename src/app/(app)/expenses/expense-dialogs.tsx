@@ -189,13 +189,13 @@ export function XenonExpenseDialog({ open, onOpenChange, onDone, action, authori
 }
 
 /** ADMIN only. A staff advance is a Xenon expense with a flag and a staff member; it has its own form, so it cannot be forgotten. */
-export function StaffAdvanceDialog({ open, onOpenChange, onDone, action, staff, authorizers, today }: AddProps & { staff: Option[] }) {
+export function StaffAdvanceDialog({ open, onOpenChange, onDone, action, staff, authorizers, today }: AddProps & { staff: PickerOption[] }) {
   const { state, pending, onSubmit } = useExpenseAction(action, onOpenChange, onDone);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <FormShell title="Staff advance" hint="Money advanced to a staff member. Only admins can see it." error={state.error} pending={pending} saveLabel="Record advance" onSubmit={onSubmit} onClose={() => onOpenChange(false)}>
         <input type="hidden" name="isStaffAdvance" value="on" />
-        <Choose name="staffId" label="Staff member" placeholder="Pick a staff member…" initial="" options={people(staff)} />
+        <Choose name="staffId" label="Staff member" placeholder="Pick a staff member…" initial="" options={staff} />
         <DateBox name="date" label="Date" today={today} defaultValue={today} />
         <AmountAndReason />
         <AuthorizedByField authorizers={authorizers} initial="" />

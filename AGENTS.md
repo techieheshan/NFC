@@ -340,6 +340,8 @@ These carry over from the Phase 0 brief and apply to **every** feature tag:
     money: a non-admin's totals equal the admin's, with the line reading "Other
     expense", and nothing stored is changed. A new screen that lists expenses must use
     the same helpers; `staff-advance-roles.test.ts` is the proof.
+    User Roles creates only a login, so the advance list also offers active STAFF
+    logins with no staff record; the first advance creates and links one.
 
 Some app-logic invariants are deliberately *not* enforced by DB constraints —
 "already marked attendance?" and "already paid this month?" are checked in code

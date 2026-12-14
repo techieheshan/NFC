@@ -27,6 +27,8 @@ type Props = {
   teachers: Option[];
   authorizers: Authorizer[];
   staff: Option[];
+  /** ADMIN: everyone a staff advance can be given to. */
+  advanceTo: { value: string; label: string }[];
   today: string;
   tab: "all" | "staff";
   /** ADMIN: edit, delete, and everything about staff advances. The server guards each of these itself. */
@@ -48,6 +50,7 @@ export function ExpensesScreen({
   teachers,
   authorizers,
   staff,
+  advanceTo,
   today,
   tab,
   isAdmin,
@@ -203,7 +206,7 @@ export function ExpensesScreen({
       )}
       {adding === "xenon" && <XenonExpenseDialog open onOpenChange={close} onDone={refresh} action={createXenonExpense} authorizers={authorizers} today={today} />}
       {isAdmin && adding === "staff" && (
-        <StaffAdvanceDialog open onOpenChange={close} onDone={refresh} action={createXenonExpense} staff={staff} authorizers={authorizers} today={today} />
+        <StaffAdvanceDialog open onOpenChange={close} onDone={refresh} action={createXenonExpense} staff={advanceTo} authorizers={authorizers} today={today} />
       )}
 
       {isAdmin && (

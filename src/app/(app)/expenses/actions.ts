@@ -371,39 +371,65 @@ export async function createXenonExpense(
   if (!parsed.success) return fail(formData, parsed.error.issues[0].message);
 
   let staffId: number | null = null;
+  // "u:<id>": a STAFF login from User Roles that has no staff record yet. One is made with the advance.
+  let loginId: string | null = null;
   if (isStaffAdvance) {
     // Refused outright, never quietly saved as an ordinary expense.
     if (!seesStaffAdvances(user.role)) return fail(formData, "Only an admin can record a staff advance.");
-    const parsedStaff = id.safeParse(formData.get("staffId"));
-    if (!parsedStaff.success) {
-      return fail(formData, "Select the staff member this advance is for.");
+    const chosen = String(formData.get("staffId") ?? "");
+    if (chosen.startsWith("u:")) {
+      const login = await db.user.findFirst({
+        where: { id: chosen.slice(2), active: true, role: "STAFF" },
+        select: { id: true },
+      });
+      if (!login) return fail(formData, "Select an active staff member.");
+      loginId = login.id;
+    } else {
+      const parsedStaff = id.safeParse(chosen);
+      if (!parsedStaff.success) {
+        return fail(formData, "Select the staff member this advance is for.");
+      }
+      const staff = await db.staff.findFirst({
+        where: { id: parsedStaff.data, active: true },
+        select: { id: true },
+      });
+      if (!staff) return fail(formData, "Select an active staff member.");
+      staffId = staff.id;
     }
-    const staff = await db.staff.findFirst({
-      where: { id: parsedStaff.data, active: true },
-      select: { id: true },
-    });
-    if (!staff) return fail(formData, "Select an active staff member.");
-    staffId = staff.id;
   }
 
   const authorizedById = await readAuthorizer(formData);
   if (!authorizedById) return fail(formData, "Select who authorized this expense.");
 
   const type = await typeByCode("XENON");
+  const data = {
+    authorizedById,
+    expenseTypeId: type.id,
+    amount: money(parsed.data.amount),
+    reason: parsed.data.reason,
+    date: colomboDateValue(parsed.data.date),
+    teacherId: null,
+    isStaffAdvance,
+    recordedById: user.id,
+  };
 
-  await db.expense.create({
-    data: {
-      authorizedById,
-      expenseTypeId: type.id,
-      amount: money(parsed.data.amount),
-      reason: parsed.data.reason,
-      date: colomboDateValue(parsed.data.date),
-      teacherId: null,
-      isStaffAdvance,
-      staffId,
-      recordedById: user.id,
-    },
-  });
+  if (loginId === null) {
+    await db.expense.create({ data: { ...data, staffId } });
+  } else {
+    // The staff record, its link to the login and the advance are written together or not at all.
+    const owner = loginId;
+    await db.$transaction(async (tx) => {
+      const login = await tx.user.findUniqueOrThrow({ where: { id: owner }, select: { username: true, staffId: true } });
+      let linked = login.staffId;
+      if (linked === null) {
+        linked = (await tx.staff.create({ data: { name: login.username }, select: { id: true } })).id;
+        // Only while still unlinked: if it was linked a moment ago, throwing undoes the whole write.
+        const done = await tx.user.updateMany({ where: { id: owner, staffId: null }, data: { staffId: linked } });
+        if (done.count !== 1) throw new Error("That login was linked a moment ago. Try again.");
+      }
+      await tx.expense.create({ data: { ...data, staffId: linked } });
+    });
+  }
 
   revalidatePath(PATH);
   return { ok: true };

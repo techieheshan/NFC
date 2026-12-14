@@ -86,6 +86,30 @@ describe("staff advances are admin only", { skip: dbSkip }, () => {
     assert.equal(await db.expense.count(), before);
   });
 
+  test("a STAFF login from User Roles can be given an advance: one staff record, linked once", async () => {
+    const login = await db.user.create({ data: { username: "counter-nimal", passwordHash: "x", role: "STAFF" } });
+    const send = (staffId: string) =>
+      E.createXenonExpense({ ok: false }, form({ date: "2026-11-10", amount: "100", reason: "x", authorizedById: w.admin.id, isStaffAdvance: "on", staffId }));
+    const counts = async () => [await db.staff.count(), await db.expense.count()];
+    const start = await counts();
+
+    staff();
+    assert.equal((await send(`u:${login.id}`)).ok, false);
+    admin();
+    const boss = await db.user.findFirstOrThrow({ where: { role: "ADMIN" } });
+    assert.equal((await send(`u:${boss.id}`)).ok, false, "not a STAFF login");
+    assert.deepEqual(await counts(), start, "a refusal writes nothing");
+
+    assert.equal((await send(`u:${login.id}`)).ok, true);
+    assert.equal((await send(`u:${login.id}`)).ok, true, "a page still offering the login uses the same record");
+    assert.deepEqual(await counts(), [start[0] + 1, start[1] + 2]);
+    const linked = await db.user.findUniqueOrThrow({ where: { id: login.id }, include: { staff: { include: { advances: true } } } });
+    assert.equal(linked.staff?.name, "counter-nimal");
+    assert.equal(linked.staff?.advances.length, 2);
+    // tidy up, so the totals the other tests expect are untouched
+    await db.expense.deleteMany({ where: { staffId: linked.staffId } });
+  });
+
   test("Daily Summary: the same money for both, the name and reason for the admin only", async () => {
     const { loadDayBundle, loadRangeBundle } = await import("@/app/(app)/daily-summary/bundle");
     const { loadDailySummary } = await import("@/app/(app)/daily-summary/actions");
