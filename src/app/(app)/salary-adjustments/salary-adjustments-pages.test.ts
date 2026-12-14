@@ -26,6 +26,8 @@ let noticePage: unknown;
 let staffPage: unknown;
 let voucherPage: unknown;
 let payslipsPage: unknown;
+let reportPage: unknown;
+let reportPrintPage: unknown;
 let A: typeof import("./actions");
 let t1: number;
 let t2: number;
@@ -48,6 +50,8 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     ({ default: staffPage } = await import("./staff/page"));
     ({ default: voucherPage } = await import("@/app/(app)/payslips/voucher/page"));
     ({ default: payslipsPage } = await import("@/app/(app)/payslips/page"));
+    ({ default: reportPage } = await import("@/app/(app)/reports/salary-adjustments/page"));
+    ({ default: reportPrintPage } = await import("@/app/(app)/reports/salary-adjustments/print/page"));
     w = await seedWorld(db);
     const xenon = await db.expenseType.create({ data: { code: "XENON", label: "Xenon" } });
     const a = await makeTeacher(db, "Teacher One");
@@ -75,6 +79,20 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     unfreezeClock();
     await db?.$disconnect();
     await handle?.drop();
+  });
+
+  test("the month report: an admin sees each person's part; anyone else gets not-found from the screen and the print", async () => {
+    setSession("ADMIN", w.admin.id);
+    const screen = await render(reportPage, q({ month: "2026-11" }));
+    for (const text of ["Teacher One", "-25,000.00", "Teacher Two", "Staff A", "-10,000.00", "Xenon pays", "50,000.00", "Download PDF"]) assert.ok(screen.includes(text), text);
+    const empty = await render(reportPage, q({ month: "2026-12" }));
+    assert.ok(empty.includes("Nothing in Dec 2026."));
+    assert.ok((await render(reportPrintPage, q({ month: "2026-11" }))).length > 0);
+    for (const [role, id] of [["STAFF", w.staff.id], ["TEACHER", teacherUserId]] as const) {
+      setSession(role, id);
+      for (const P of [reportPage, reportPrintPage]) await assert.rejects(render(P, q({ month: "2026-11" })), /NEXT_NOT_FOUND/);
+    }
+    setSession("ADMIN", w.admin.id);
   });
 
   test("STAFF, TEACHER and a visitor get not-found on every salary-adjustment screen, and none of the pay data", async () => {

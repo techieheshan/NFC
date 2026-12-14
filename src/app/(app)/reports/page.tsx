@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, CircleAlert, Clock, Percent, ReceiptText, Users, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, CircleAlert, Clock, Percent, ReceiptText, Split, Users, Wallet, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
@@ -78,6 +78,14 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <Button asChild variant="outline" className={TILE} style={tileColors("SUN")}>
             <Link href="/reports/payment-details">
               <TileBody day="SUN" icon={ReceiptText} title="Payment details" blurb="Every payment, day by day" />
+            </Link>
+          </Button>
+        )}
+        {/* Who paid or got which part of shared expenses and bonuses: pay data, the admin's alone. */}
+        {user.role === "ADMIN" && (
+          <Button asChild variant="outline" className={TILE} style={tileColors("MON")}>
+            <Link href="/reports/salary-adjustments">
+              <TileBody day="MON" icon={Split} title="Salary adjustments" blurb="How money was divided" />
             </Link>
           </Button>
         )}

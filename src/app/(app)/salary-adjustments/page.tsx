@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Download } from "lucide-react";
 
 import { MonthBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,9 @@ export default async function SalaryAdjustmentsPage({ searchParams }: PageProps<
       </form>
       {/* Keyed on the month (rule 17): another month is a fresh render, never props synced into state. */}
       <AdjustmentList key={value} rows={rows} label={monthLabel(year, month)} />
+      {rows.some((r) => !r.cancelled) && (
+        <Button asChild variant="outline" className="h-12 w-full gap-2"><Link href={`/reports/salary-adjustments/print?month=${value}`}><Download className="size-4" aria-hidden />Download report (PDF)</Link></Button>
+      )}
     </div>
   );
 }
