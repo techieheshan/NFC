@@ -9,6 +9,7 @@ import { QrScanner } from "@/components/scan/qr-scanner";
 import { StudentSearch } from "@/components/scan/student-search";
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { noteCardTap } from "@/lib/voice";
+import { playReject } from "../attendance/sounds";
 import {
   Dialog,
   DialogContent,
@@ -60,8 +61,10 @@ export function StartScreen({
           return;
         }
         setNotFound(true);
+        playReject();
       } catch {
         setFailed(true);
+        playReject();
       }
       busy.current = false;
       setOpening(false);

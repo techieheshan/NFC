@@ -33,6 +33,7 @@ import { CourseCard, type PickedMonth } from "./course-card";
 import { MonthDetailSheet } from "./month-detail";
 import { BackMonthConfirm } from "./back-month-confirm";
 import { MonthSheet } from "./month-sheet";
+import { playReject } from "../attendance/sounds";
 import { RecordedNoCharge } from "./recorded-no-charge";
 
 type Props = {
@@ -148,6 +149,7 @@ export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled
             else setReceipt(res.receipt);
           } else {
             setError(res.error);
+            playReject();
             // The combo question is the server's and can change between the page loading and the
             // tap (midnight, a class marked): reload the cards so the screen shows what it now asks.
             if (res.error === DECISION_MISSING) router.refresh();
@@ -158,6 +160,7 @@ export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled
           setError(
             "Couldn't reach the server, so this payment may not have gone through. Check Receipts before trying again, so nobody is charged twice.",
           );
+          playReject();
         } finally {
           inFlight.current = false;
         }
