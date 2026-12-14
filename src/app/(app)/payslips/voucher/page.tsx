@@ -143,7 +143,7 @@ export default async function VoucherPage({ searchParams }: PageProps<"/payslips
         {user.role === "ADMIN" && (
           <>
             {" "}
-            <Link href="/settings#payslip" className="text-primary font-medium underline underline-offset-2">
+            <Link href="/settings?open=payslip#payslip" className="text-primary font-medium underline underline-offset-2">
               Choose what to show
             </Link>
           </>
