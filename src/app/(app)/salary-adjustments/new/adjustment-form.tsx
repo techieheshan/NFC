@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { DateBox, MonthBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,10 +97,7 @@ export function AdjustmentForm({ expenses, incomes, people, today }: { expenses:
         <Input id="title" value={title} maxLength={TITLE_MAX} autoComplete="off" className="h-11" onChange={(e) => setTitle(e.target.value)} />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="month">Payroll month (this month or later)</Label>
-        <Input id="month" type="month" value={month} min={today.slice(0, 7)} max={maxMonth} className="h-11" onChange={(e) => setMonth(e.target.value)} />
-      </div>
+      <MonthBox id="month" label="Payroll month (this month or later)" value={month} onChange={setMonth} min={today.slice(0, 7)} max={maxMonth} />
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Split</legend>
@@ -152,8 +150,7 @@ export function AdjustmentForm({ expenses, incomes, people, today }: { expenses:
       <div className="space-y-2">
         <Label htmlFor="consent">Who agreed, and how (required)</Label>
         <Input id="consent" value={consentNote} maxLength={CONSENT_MAX} autoComplete="off" placeholder="e.g. Both teachers agreed in the staff meeting" className="h-11" onChange={(e) => setConsentNote(e.target.value)} />
-        <Label htmlFor="consent-on">Date they agreed</Label>
-        <Input id="consent-on" type="date" value={consentOn} max={today} className="h-11" onChange={(e) => setConsentOn(e.target.value)} />
+        <DateBox id="consent-on" label="Date they agreed" value={consentOn} onChange={setConsentOn} today={today} max={today} />
       </div>
 
       {error && <p role="alert" className="text-destructive rounded-md border border-red-300 bg-red-50 p-3 text-sm">{error}</p>}
