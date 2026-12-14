@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { ChevronRight, KeyRound, Lock, LogOut, Power, UserPlus } from "lucide-react";
+import { ChevronRight, KeyRound, Lock, LogOut, Power, UserPlus, GraduationCap, ShieldCheck, Users } from "lucide-react";
 
 import { SelectBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
@@ -31,9 +31,10 @@ const EMPTY: ActionState = { ok: false };
 
 /** The order people are thought about: admins first, then staff, then teachers. */
 const GROUPS = [
-  { role: "ADMIN", id: "admins", title: "Admins" },
-  { role: "STAFF", id: "staff", title: "Staff" },
-  { role: "TEACHER", id: "teachers", title: "Teachers" },
+  // One colour per group, always with its icon and word, so the colour is never the only sign.
+  { role: "ADMIN", id: "admins", title: "Admins", Icon: ShieldCheck, edge: "border-[#c4a1f0]", head: "bg-[#f1e7fd] text-[#5b21a6]" },
+  { role: "STAFF", id: "staff", title: "Staff", Icon: Users, edge: "border-[#8ecae6]", head: "bg-[#e0f2fe] text-[#075985]" },
+  { role: "TEACHER", id: "teachers", title: "Teachers", Icon: GraduationCap, edge: "border-[#8fd3a8]", head: "bg-[#def7e6] text-[#166534]" },
 ] as const;
 
 export function UsersScreen({ users }: { users: UserRow[] }) {
@@ -75,9 +76,13 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
         const on = mine.filter((u) => u.active);
         const off = mine.filter((u) => !u.active);
         return (
-          <section key={g.role} id={g.id} aria-label={g.title} className="scroll-mt-20 space-y-1">
-            <h2 className="text-muted-foreground px-1 text-sm font-semibold">{g.title}</h2>
-            <div className="divide-y overflow-hidden rounded-xl border">
+          <section key={g.role} id={g.id} aria-label={g.title} className="scroll-mt-20">
+            <div className={`divide-y overflow-hidden rounded-xl border-2 ${g.edge}`}>
+              <h2 className={`flex items-center gap-2 px-3 py-2.5 text-sm font-semibold ${g.head}`}>
+                <g.Icon className="size-4 shrink-0" aria-hidden />
+                {g.title}
+                <span className="ml-auto font-medium">{on.length}</span>
+              </h2>
               <ul className="divide-y">
                 {on.map((u) => (
                   <PersonRow key={u.id} u={u} onOpen={setManaging} />
