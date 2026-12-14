@@ -1,8 +1,9 @@
-import { Check, Minus } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 
 import { requireNavAccess } from "@/lib/authz";
 import { db } from "@/lib/db";
-import { staffPeople } from "@/lib/staff-people";
+import { staffPeople, type StaffPerson } from "@/lib/staff-people";
 
 export const metadata = { title: "Staff people" };
 
@@ -21,46 +22,60 @@ export default async function StaffPage() {
     db.staff.findMany({ where: { user: { is: null } }, select: { id: true, name: true, phone: true, active: true } }),
   ]);
   const people = staffPeople(logins, unlinked);
+  const current = people.filter((p) => p.active);
+  const gone = people.filter((p) => !p.active);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-2xl space-y-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Staff people</h1>
-        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
-          Who can sign the day. Logins and passwords are on User Roles; this list only shows what each person may sign.
-        </p>
+        <h1 className="text-xl font-semibold">Staff people</h1>
+        <p className="text-muted-foreground text-xs">Who can sign the day.</p>
       </div>
 
-      <ul className="space-y-2">
-        {people.map((p) => (
-          <li key={p.key} className={`rounded-2xl border bg-white p-3 ${p.active ? "" : "opacity-60"}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold">{p.name}</p>
-                <p className="text-muted-foreground text-sm">
-                  {p.login ? `${p.login.username === p.name ? "" : `${p.login.username} · `}${p.login.role === "ADMIN" ? "Admin" : "Staff"}` : "No login"}
-                  {!p.active && " · Not active"}
-                  {p.login && !p.login.active && " · Login off"}
-                </p>
-              </div>
-            </div>
-            <ul className="mt-2 grid grid-cols-2 gap-2 text-sm">
-              <Can ok={p.canPrepare} label="Can prepare the day" />
-              <Can ok={p.canCheck} label="Can check the day" />
-            </ul>
-          </li>
-        ))}
-        {people.length === 0 && <li className="text-muted-foreground rounded-2xl border p-4 text-sm">No staff people yet.</li>}
-      </ul>
+      {current.length === 0 ? (
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm">No staff people yet.</p>
+      ) : (
+        <People people={current} />
+      )}
+
+      {gone.length > 0 && (
+        <details className="group rounded-xl border">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 text-sm [&::-webkit-details-marker]:hidden">
+            <span className="flex-1 font-medium">Not active ({gone.length})</span>
+            <ChevronDown className="text-muted-foreground size-4 shrink-0 group-open:[transform:rotate(180deg)]" aria-hidden />
+          </summary>
+          <div className="border-t">
+            <People people={gone} bare />
+          </div>
+        </details>
+      )}
+
+      <Link href="/user-roles" className="text-primary flex min-h-11 items-center justify-center text-sm font-medium">
+        Logins and passwords
+      </Link>
     </div>
   );
 }
 
-function Can({ ok, label }: { ok: boolean; label: string }) {
+/** One short line per person: who they are, and what they may sign, in words. */
+function People({ people, bare }: { people: StaffPerson[]; bare?: boolean }) {
   return (
-    <li className={`flex min-h-11 items-center gap-2 rounded-xl px-3 ${ok ? "bg-[#e6f6ec] text-[#14653a]" : "bg-[#f4f4f6] text-[#6b6b76]"}`}>
-      {ok ? <Check className="size-4" aria-hidden /> : <Minus className="size-4" aria-hidden />}
-      <span>{ok ? label : `Cannot ${label.replace(/^Can /, "")}`}</span>
-    </li>
+    <ul className={bare ? "divide-y" : "divide-y rounded-xl border"}>
+      {people.map((p) => {
+        const signs = p.canCheck ? "Prepare and check" : p.canPrepare ? "Prepare only" : "Cannot sign";
+        return (
+          <li key={p.key} className="flex min-h-14 items-center gap-3 px-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{p.name}</span>
+              <span className="text-muted-foreground block truncate text-xs">
+                {p.login ? `${p.login.username === p.name ? "" : `${p.login.username} · `}${p.login.role === "ADMIN" ? "Admin" : "Staff"}` : "No login"}
+                {p.login && !p.login.active && " · Login off"}
+              </span>
+            </span>
+            <span className={`shrink-0 text-xs ${p.canPrepare ? "font-medium" : "text-muted-foreground"}`}>{signs}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
