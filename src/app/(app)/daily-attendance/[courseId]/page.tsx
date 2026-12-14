@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, UserRound, X } from "lucide-react";
 
-import { HeadCounts } from "@/components/attendance/head-counts";
-import { MonthStateBoxes, MonthStateChip } from "@/components/attendance/month-state";
-import { Button } from "@/components/ui/button";
+import { HeadCounts, type HeadKey } from "@/components/attendance/head-counts";
+import { MonthStateChip, MonthStateLine } from "@/components/attendance/month-state";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow, to12Hour } from "@/lib/colombo-time";
+import { friendlyDate } from "@/lib/friendly-date";
 import { classAttendanceDetail, courseScopeFor } from "@/lib/reports";
 
 export const metadata = { title: "Class attendance" };
@@ -16,9 +16,9 @@ export const metadata = { title: "Class attendance" };
  *
  * Read-only, and it computes nothing here: the mark is the row the counter
  * wrote, and the payment state is `courseMonthStates`, the same function the
- * Daily Attendance cards count with, so a card's four boxes and these chips can
- * never disagree. Attended students come first (earliest arrival first), then
- * the absent A to Z. A teacher reaching this page is narrowed to their own
+ * Daily Attendance cards count with, so a card's counts and these chips can
+ * never disagree. Everyone registered is listed, attended first (earliest arrival
+ * first), then the rest A to Z; the three boxes narrow the list. A teacher reaching this page is narrowed to their own
  * courses by `courseScopeFor` inside the library, so asking for someone else's
  * course is a 404 rather than someone else's roster.
  */
@@ -46,89 +46,79 @@ export default async function ClassAttendancePage({
   const report = await classAttendanceDetail(courseId, date, await courseScopeFor(user));
   if (!report.found) notFound();
 
+  // Junk in the address means everyone.
+  const asksFor = toStr(query.show);
+  const show: HeadKey = asksFor === "attended" || asksFor === "absent" ? asksFor : "registered";
+  const students = report.students.filter((s) => show === "registered" || s.present === (show === "attended"));
+
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto max-w-3xl space-y-3">
+      <div className="flex items-start gap-3">
+        <Link href={`/daily-attendance?date=${report.date}`} aria-label="All classes" className="border-input text-primary grid size-11 shrink-0 place-items-center rounded-xl border">
+          <ArrowLeft className="size-5" aria-hidden />
+        </Link>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{report.course}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {report.teacher} · {report.date}
+          <h1 className="text-lg leading-snug font-semibold tracking-tight break-words">{report.course}</h1>
+          <p className="text-muted-foreground text-sm">
+            {report.teacher} · {friendlyDate(report.date)}
           </p>
         </div>
-        <Button asChild variant="outline" className="gap-1.5">
-          <Link href={`/daily-attendance?date=${report.date}`}>
-            <ArrowLeft className="size-4" aria-hidden />
-            All classes
-          </Link>
-        </Button>
       </div>
 
-      <HeadCounts inClass={report.students.length} attended={report.present} didNotAttend={report.absent} states={report.counts} />
+      <HeadCounts
+        registered={report.students.length}
+        attended={report.present}
+        didNotAttend={report.absent}
+        pick={{ active: show, href: (key) => `/daily-attendance/${courseId}?date=${report.date}${key === "registered" ? "" : `&show=${key}`}` }}
+      />
+      <MonthStateLine counts={report.counts} month={report.monthLabel} />
+      {report.counts.overdue > 0 && <p className="text-muted-foreground text-xs">Overdue: last month is unpaid too.</p>}
 
-      <div className="space-y-1.5">
-        <MonthStateBoxes counts={report.counts} />
-        <p className="text-muted-foreground text-xs">Payments: {report.monthLabel}. The large Not paid counts Not paid and Overdue together.</p>
-      </div>
-
-      {report.students.length === 0 ? (
+      {students.length === 0 ? (
         <p className="text-muted-foreground rounded-xl border p-6 text-center text-sm">
-          Nobody is actively enrolled in this class.
+          {report.students.length === 0 ? "Nobody is actively enrolled in this class." : show === "absent" ? "Everyone attended." : "Nobody has been marked."}
         </p>
       ) : (
         <ul className="space-y-2">
-          {report.students.map((s) => (
-            // A card per student, not a table row: on a phone a row has no room
-            // for a photo, a name, two chips and a time side by side.
-            <li key={s.studentId} className="bg-card space-y-2 rounded-xl border p-3">
-              <div className="flex items-center gap-3">
-                <span className="bg-muted size-14 shrink-0 overflow-hidden rounded-xl border">
-                  {s.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.photoUrl} alt="" className="size-full object-cover" />
+          {students.map((s) => (
+            <li key={s.studentId}>
+              {/* The whole card opens the student's profile. */}
+              <Link href={`/students/${s.studentId}`} className="bg-card hover:border-primary focus-visible:ring-ring block space-y-2 rounded-xl border p-3 focus-visible:ring-2 focus-visible:outline-none">
+                <span className="flex items-center gap-3">
+                  <span className="bg-muted size-14 shrink-0 overflow-hidden rounded-xl border">
+                    {s.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={s.photoUrl} alt="" className="size-full object-cover" />
+                    ) : (
+                      <span className="text-muted-foreground grid size-full place-items-center">
+                        <UserRound className="size-6" aria-hidden />
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block leading-snug font-medium break-words">{s.name}</span>
+                    <span className="text-muted-foreground block truncate font-mono text-xs">{s.cardNumber ?? "no card number"}</span>
+                  </span>
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {s.present ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">
+                      <Check className="size-3.5 shrink-0" aria-hidden />
+                      Attended{s.arrivedAt ? ` · ${to12Hour(s.arrivedAt)}` : ""}
+                    </span>
                   ) : (
-                    <span className="text-muted-foreground grid size-full place-items-center">
-                      <UserRound className="size-6" aria-hidden />
+                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-200 px-2 py-1 text-xs font-bold text-slate-800">
+                      <X className="size-3.5 shrink-0" aria-hidden />
+                      Did not attend
                     </span>
                   )}
+                  <MonthStateChip state={s.monthState} />
                 </span>
-
-                <span className="min-w-0 flex-1">
-                  <Link
-                    href={`/students/${s.studentId}`}
-                    className="block truncate font-medium hover:underline"
-                  >
-                    {s.name}
-                  </Link>
-                  <span className="text-muted-foreground block truncate font-mono text-xs">
-                    {s.cardNumber ?? "no card number"}
-                  </span>
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {s.present ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">
-                    <Check className="size-3.5 shrink-0" aria-hidden />
-                    Present{s.arrivedAt ? ` · ${to12Hour(s.arrivedAt)}` : ""}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-200 px-2 py-1 text-xs font-bold text-slate-800">
-                    <X className="size-3.5 shrink-0" aria-hidden />
-                    Absent
-                  </span>
-                )}
-                <MonthStateChip state={s.monthState} />
-              </div>
+              </Link>
             </li>
           ))}
         </ul>
       )}
-
-      <p className="text-muted-foreground text-xs">
-        Attended first, by arrival time; then the absent, A to Z. The attendance mark
-        is the one taken at the counter, and the payment state is for {report.monthLabel}
-        — overdue means last month is unpaid too.
-      </p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { AlertTriangle, ChevronRight, ClipboardList, Download } from "lucide-react";
 
 import { HeadCounts } from "@/components/attendance/head-counts";
-import { MonthStateBoxes } from "@/components/attendance/month-state";
+import { MonthStateLine } from "@/components/attendance/month-state";
 import { downloadReportPdf } from "@/components/reports/report-pdf";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,10 +35,10 @@ export function AttendanceReportScreen({
             (report.scoped ? " · your courses only" : ""),
           tables: [
             {
-              head: ["Course", "Teacher", "Session", "Attended", "Absent", "Total", `Paid ${report.monthLabel}`, "Not paid", "Overdue", "Free"],
+              head: ["Course", "Teacher", "Session", "Registered", "Attended", "Did not attend", `Paid ${report.monthLabel}`, "Not paid", "Overdue", "Free"],
               body: report.courses.map((c) => [
                 c.course, c.teacher, c.sessions.join(" + "),
-                c.attended, c.absent, c.total,
+                c.total, c.attended, c.absent,
                 c.states.paid, c.states.notPaid, c.states.overdue, c.states.free,
               ]),
             },
@@ -53,25 +53,15 @@ export function AttendanceReportScreen({
   const unreconciled = report.courses.filter((c) => !c.statesReconcile).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Daily Attendance</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {report.date} ({report.dayLabel})
-            {report.scoped && " · your courses only"}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Attendance: selected day. Payments: {report.monthLabel}.
-          </p>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg leading-tight font-semibold tracking-tight">Daily Attendance</h1>
+          {report.scoped && <p className="text-muted-foreground text-xs">Your classes only</p>}
         </div>
-        <Button
-          onClick={exportPdf}
-          disabled={busy || report.courses.length === 0}
-          className="gap-2"
-        >
+        <Button variant="outline" onClick={exportPdf} disabled={busy || report.courses.length === 0} className="h-11 shrink-0 gap-2">
           <Download className="size-4" aria-hidden />
-          {busy ? "Preparing…" : "Download PDF"}
+          {busy ? "Preparing…" : "PDF"}
         </Button>
       </div>
 
@@ -116,25 +106,20 @@ export function AttendanceReportScreen({
                     <ChevronRight className="text-muted-foreground mt-1 size-5 shrink-0" aria-hidden />
                   </div>
 
-                  <HeadCounts inClass={c.total} attended={c.attended} didNotAttend={c.absent} states={c.states} />
+                  <HeadCounts registered={c.total} attended={c.attended} didNotAttend={c.absent} />
 
-                  <MonthStateBoxes counts={c.states} />
+                  <MonthStateLine counts={c.states} month={report.monthLabel} />
                 </Link>
               </li>
             ))}
           </ul>
 
-          <p className="text-muted-foreground text-xs">
-            The large Not paid counts Not paid and Overdue together. Total = Paid + Not paid + Overdue + Free. Overdue means this month and
-            last month are both unpaid. Free enrolments generate no payment row, so
-            they are counted separately rather than as debtors.
-            {unreconciled > 0 && (
-              <span className="text-destructive ml-1 inline-flex items-center gap-1">
-                <AlertTriangle className="size-3" aria-hidden />
-                {unreconciled} card(s) do not add up.
-              </span>
-            )}
-          </p>
+          {unreconciled > 0 && (
+            <p className="text-destructive flex items-center gap-1 text-xs">
+              <AlertTriangle className="size-3" aria-hidden />
+              {unreconciled} class(es): the payment counts do not add up.
+            </p>
+          )}
         </>
       )}
     </div>

@@ -71,34 +71,26 @@ export function MonthStateChip({ state }: { state: MonthState }) {
 }
 
 /**
- * The four counts in a row of boxes. Colour lives on the boxes and numbers only;
- * a box holding zero is greyed, so the eye lands on the ones that matter without
- * the row going quiet or changing shape.
+ * The month's payments for one class, shown once: each student is in exactly one of the four, and a state with nobody in it is
+ * left out.
  */
-export function MonthStateBoxes({ counts }: { counts: MonthCounts }) {
+export function MonthStateLine({ counts, month }: { counts: MonthCounts; month: string }) {
+  const shown = MONTH_STATES.filter((state) => counts[state] > 0);
+  if (shown.length === 0) return null;
   return (
-    <ul className="grid grid-cols-4 gap-1.5">
-      {MONTH_STATES.map((state) => {
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="text-muted-foreground mr-0.5">Fees for {month}</span>
+      {shown.map((state) => {
         const look = LOOK[state];
         const Icon = look.icon;
-        const n = counts[state];
         return (
-          <li
-            key={state}
-            className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-center ${
-              n > 0 ? look.box : "border-border bg-muted text-muted-foreground"
-            }`}
-          >
-            <span className={`text-lg leading-none font-bold tabular-nums ${n > 0 ? look.number : ""}`}>
-              {n}
-            </span>
-            <span className="flex max-w-full items-center gap-0.5 text-[11px] leading-tight font-medium">
-              <Icon className="size-3 shrink-0" aria-hidden />
-              <span className="truncate">{look.label}</span>
-            </span>
-          </li>
+          <span key={state} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-medium ${look.box} ${look.number}`}>
+            <Icon className="size-3.5 shrink-0" aria-hidden />
+            <span>{look.label}</span>
+            <span className="font-bold tabular-nums">{counts[state]}</span>
+          </span>
         );
       })}
-    </ul>
+    </div>
   );
 }
