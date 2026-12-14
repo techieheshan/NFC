@@ -38,8 +38,9 @@ type Refusal = Extract<SaveOutcome, { ok: false }>;
  * version remounts it (rule 17): nothing here syncs props into state.
  */
 export function SavedDayScreen({
-  date, today, dateText, saved, liveDiffs, liveUnreadable, live, doners, admins,
+  date, today, dateText, saved, liveDiffs, liveUnreadable, live, doners, admins, noAttendance,
 }: {
+  noAttendance?: number;
   date: string;
   today: string;
   dateText: string;
@@ -155,6 +156,7 @@ export function SavedDayScreen({
         showZero={showZero}
         onToggleZero={() => setShowZero((v) => !v)}
         report={report}
+        noAttendance={noAttendance}
         cancelled={saved.snapshot.cancelled}
         otherIn={saved.snapshot.otherIn}
         flow={flow}

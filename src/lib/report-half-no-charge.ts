@@ -1,5 +1,6 @@
 import "server-only";
 
+import { monthsWithoutAttendance } from "@/lib/no-attendance";
 import { colomboNow } from "@/lib/colombo-time";
 import { courseDisplayName } from "@/lib/course-name";
 import { db } from "@/lib/db";
@@ -88,6 +89,8 @@ export type DetailRow = {
   amount: string;
   takenBy: string;
   cancelled: boolean;
+  /** A No-charge month the student did not attend at all. Absent otherwise. */
+  noAttendance?: true;
 };
 
 export type HalfNoChargeReport = {
@@ -180,6 +183,7 @@ export async function buildHalfNoChargeReport(options: {
         cancelled: true,
         transactionRef: true,
         takenById: true,
+        courseId: true,
         student: { select: { id: true, name: true, cardNumber: true } },
         course: {
           select: {
@@ -247,6 +251,10 @@ export async function buildHalfNoChargeReport(options: {
     for (const m of mins) if (m.transactionRef && m._min.id !== null) lowest.set(m.transactionRef, m._min.id);
   }
 
+  const unattended = await monthsWithoutAttendance(
+    listed.filter((r) => r.chargeMode === "NO_CHARGE" && !r.cancelled).map((r) => ({ ...r, studentId: r.student.id })),
+  );
+
   const rows: DetailRow[] = listed.map((r) => {
     const when = colomboNow(r.paidAt);
     return {
@@ -265,6 +273,7 @@ export async function buildHalfNoChargeReport(options: {
       amount: money(num(r.amount)),
       takenBy: nameOf(r.takenById),
       cancelled: r.cancelled,
+      ...(unattended.has(r.id) ? { noAttendance: true as const } : {}),
     };
   });
 

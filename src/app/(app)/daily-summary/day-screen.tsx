@@ -36,7 +36,7 @@ import { typedQuery } from "./typed-state";
  * Checked by selects any more: Done by is chosen in the Save sheet and the admin check is its own step on the saved day.
  */
 export function DayScreen({
-  date, today, dateText, report, cancelled, staff, breakdown, otherIn, doners, initial, notices, hint, unreadable,
+  date, today, dateText, report, cancelled, staff, breakdown, otherIn, noAttendance, doners, initial, notices, hint, unreadable,
 }: {
   date: string;
   today: string;
@@ -48,6 +48,7 @@ export function DayScreen({
   breakdown?: CourseBreakdown[];
   /** Other income of the day; ABSENT on a day with none. */
   otherIn?: OtherInSnap;
+  noAttendance?: number;
   /** Active ADMIN and STAFF accounts: the Done by choices. */
   doners: Signer[];
   initial: { bf: string; bank: BankLine[] };
@@ -119,6 +120,7 @@ export function DayScreen({
         showZero={showZero}
         onToggleZero={() => setShowZero((v) => !v)}
         report={report}
+        noAttendance={noAttendance}
         cancelled={cancelled}
         flow={flow}
         otherIn={otherIn}

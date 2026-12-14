@@ -123,6 +123,8 @@ export function buildDocModel(input: {
   };
   /** Range only. */
   byDay?: { days: readonly DayFigures[]; total: DayFigures };
+  /** No-charge months with no attendance; omit when none. */
+  noAttendance?: number;
   /** Other income of the day or range; omit on a day with none. Cash is in the cash book; bank transfers are listed apart. */
   otherIn?: OtherInSnap;
   /** Range only, with `otherIn`: cash and bank per day, as the data object's own 2-decimal text. */
@@ -171,7 +173,7 @@ export function buildDocModel(input: {
     overBankedNote: sv && sv.overBankedBy !== null ? overBankedBanner(sv.overBankedBy) : null,
     courses,
     classFees: formatMoney(report.classTotal),
-    ofWhich: ofWhichLines(report),
+    ofWhich: ofWhichLines(report, input.noAttendance),
     includedNote: includedMonthsNote(report),
     reconcileWarning: reconcileWarning(report),
     admission: { count: report.admission.count, total: formatMoney(report.admission.total) },

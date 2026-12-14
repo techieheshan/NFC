@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, CheckCircle2 } from "lucide-react";
+import { Ban, CheckCircle2, UserX } from "lucide-react";
 
 import { to12Hour } from "@/lib/colombo-time";
 import { friendlyDate } from "@/lib/friendly-date";
@@ -210,6 +210,12 @@ function Chips({ row }: { row: DetailRow }) {
         </span>
       ) : (
         <span className="rounded-full bg-[#F1EBFD] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#4C1D95]">{modeLabel("HALF")}</span>
+      )}
+      {row.noAttendance && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-900">
+          <UserX className="size-3" aria-hidden />
+          No attendance
+        </span>
       )}
       {row.cancelled && (
         <span className="inline-flex items-center gap-1 rounded-full border border-[#C0362C] bg-[#FDE7E5] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#7A1A12]">

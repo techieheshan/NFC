@@ -13,13 +13,18 @@ import type { DailySummary } from "@/lib/reports";
 
 export type OfWhichLine = { key: "half" | "noCharge"; label: string; count: number; total: string };
 
-export function ofWhichLines(report: Pick<DailySummary, "halfMonths" | "noChargeMonths">): OfWhichLine[] {
+export function ofWhichLines(
+  report: Pick<DailySummary, "halfMonths" | "noChargeMonths">,
+  /** How many of the No-charge months had no attendance at all (`noAttendanceCount`). */
+  noAttendance = 0,
+): OfWhichLine[] {
+  const unattended = noAttendance > 0 ? `, ${noAttendance} with no attendance` : "";
   return [
     ...(report.halfMonths
       ? [{ key: "half" as const, count: report.halfMonths.count, label: `of which Half months (${report.halfMonths.count})`, total: formatMoney(report.halfMonths.total) }]
       : []),
     ...(report.noChargeMonths
-      ? [{ key: "noCharge" as const, count: report.noChargeMonths.count, label: `No-charge months (${report.noChargeMonths.count}): nothing charged`, total: "0.00" }]
+      ? [{ key: "noCharge" as const, count: report.noChargeMonths.count, label: `No-charge months (${report.noChargeMonths.count}): nothing charged${unattended}`, total: "0.00" }]
       : []),
   ];
 }

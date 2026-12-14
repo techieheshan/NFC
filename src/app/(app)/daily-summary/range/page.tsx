@@ -32,7 +32,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
   const q = await searchParams;
   const b = await loadRangeBundle(first(q.from), first(q.to));
   const r = b.report;
-  const lines = ofWhichLines(r);
+  const lines = ofWhichLines(r, b.noAttendance);
   const unreconciled = reconcileWarning(r);
   const cancelled = cancelledLine(b.cancelled);
   const withPayments = r.courses.filter((c) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0);

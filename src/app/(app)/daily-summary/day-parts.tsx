@@ -84,7 +84,7 @@ export function OtherRows({ rows }: { rows: OtherInSnap["rows"] }) {
 
 /** The R1 money timeline: Bring-forward + Collected − Deductions = Should be in the drawer; − Taken to bank = Left in drawer. */
 export function MoneyFlow({
-  report, cancelled, flow, bank, bringForward, onRemoveBank, otherIn, showZero, onToggleZero, zeroBringForward,
+  report, cancelled, flow, bank, bringForward, onRemoveBank, otherIn, noAttendance, showZero, onToggleZero, zeroBringForward,
 }: {
   /** Whether the lines with nothing in them are on screen. The paper and the PDF always have them. */
   showZero: boolean;
@@ -92,6 +92,7 @@ export function MoneyFlow({
   /** A saved day with no bring-forward: its line goes with the other empty ones. A draft keeps it, to be typed into. */
   zeroBringForward?: boolean;
   report: DailySummary;
+  noAttendance?: number;
   /** Other income of the day. Omit (undefined) on a day with none: nothing is drawn then, and the flow is exactly the old one. */
   otherIn?: OtherInSnap;
   cancelled: CancelledSummary;
@@ -101,7 +102,7 @@ export function MoneyFlow({
   bringForward: ReactNode;
   onRemoveBank?: (index: number) => void;
 }) {
-  const lines = ofWhichLines(report);
+  const lines = ofWhichLines(report, noAttendance);
   const otherCash = otherIn && otherIn.rows.some((r) => r.method === "CASH") ? otherIn.rows.filter((r) => r.method === "CASH") : null;
   const otherBank = otherIn && otherIn.rows.some((r) => r.method === "BANK") ? otherIn.rows.filter((r) => r.method === "BANK") : null;
   const cancelledText = cancelledLine(cancelled);

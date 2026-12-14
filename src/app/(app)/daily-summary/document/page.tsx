@@ -52,7 +52,7 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
 
   if (isRange) {
     const b = await loadRangeBundle(range.from, range.to);
-    const model = buildDocModel({ report: b.report, cancelled: b.cancelled, generated: now, generatedBy: b.generatedBy, byDay: b.byDay, otherIn: b.otherIn, otherByDay: b.otherByDay });
+    const model = buildDocModel({ report: b.report, cancelled: b.cancelled, generated: now, generatedBy: b.generatedBy, byDay: b.byDay, noAttendance: b.noAttendance, otherIn: b.otherIn, otherByDay: b.otherByDay });
     return (
       <div className={sinhala.variable}>
         <DocumentView
@@ -83,6 +83,8 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
       cancelled: sv.snapshot.cancelled,
       generated: now,
       generatedBy: b.generatedBy,
+      // Read live; left out if the saved No-charge count no longer matches, so it can never contradict the saved figures.
+      noAttendance: sv.snapshot.report.noChargeMonths?.count === b.report.noChargeMonths?.count ? b.noAttendance : undefined,
       otherIn: sv.snapshot.otherIn,
       day: {
         staff: sv.snapshot.staff,
@@ -132,6 +134,7 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
     cancelled: b.cancelled,
     generated: now,
     generatedBy: b.generatedBy,
+    noAttendance: b.noAttendance,
     otherIn: b.otherIn,
     day: { staff: b.staff, bringForwardCents: typed.bringForwardCents, bank: typed.bank, preparedBy: null, checkedBy: null },
   });
