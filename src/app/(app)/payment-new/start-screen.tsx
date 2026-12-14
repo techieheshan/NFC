@@ -115,7 +115,7 @@ export function StartScreen({
               <span className="xenon-ring xenon-ring-2 absolute size-44 rounded-full bg-white/35" aria-hidden />
             </span>
           )}
-          <svg viewBox="0 0 200 200" className="relative size-52" aria-hidden>
+          <svg viewBox="0 0 200 200" className="relative size-[min(13rem,30vh)]" aria-hidden>
             <circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="4" />
             <circle cx="100" cy="100" r="55" fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="2" />
             <rect x="66" y="78" width="68" height="46" rx="8" fill="currentColor" />
