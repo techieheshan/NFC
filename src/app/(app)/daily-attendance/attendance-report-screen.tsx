@@ -3,9 +3,12 @@
 import Link from "next/link";
 
 import { useState, useTransition } from "react";
-import { AlertTriangle, ClipboardList, Download } from "lucide-react";
+import { AlertTriangle, ChevronRight, ClipboardList, Download } from "lucide-react";
 
+import { HeadCounts } from "@/components/attendance/head-counts";
+import { MonthStateBoxes } from "@/components/attendance/month-state";
 import { downloadReportPdf } from "@/components/reports/report-pdf";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { DailyAttendance } from "@/lib/reports";
 
@@ -50,15 +53,25 @@ export function AttendanceReportScreen({
   const unreconciled = report.courses.filter((c) => !c.statesReconcile).length;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg leading-tight font-semibold tracking-tight">Daily Attendance</h1>
-          {report.scoped && <p className="text-muted-foreground text-xs">Your classes only</p>}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Daily Attendance</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {report.date} ({report.dayLabel})
+            {report.scoped && " · your courses only"}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            Attendance: selected day. Payments: {report.monthLabel}.
+          </p>
         </div>
-        <Button variant="outline" onClick={exportPdf} disabled={busy || report.courses.length === 0} className="h-11 shrink-0 gap-2">
+        <Button
+          onClick={exportPdf}
+          disabled={busy || report.courses.length === 0}
+          className="gap-2"
+        >
           <Download className="size-4" aria-hidden />
-          {busy ? "Preparing…" : "PDF"}
+          {busy ? "Preparing…" : "Download PDF"}
         </Button>
       </div>
 
@@ -75,41 +88,54 @@ export function AttendanceReportScreen({
           </p>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {report.courses.map((c) => (
-            <li key={c.courseId}>
-              {/* One short row: class, teacher, how many came. It opens that class's own list. */}
-              <Link
-                href={`/daily-attendance/${c.courseId}?date=${report.date}`}
-                className="bg-card hover:border-primary focus-visible:ring-ring flex min-h-16 items-center gap-3 rounded-xl border px-3 py-2.5 focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block leading-snug font-semibold break-words">{c.course}</span>
-                  <span className="text-muted-foreground block truncate text-sm">
-                    {c.teacher}
-                    {c.sessions.includes("additional") && " · Extra class"}
-                  </span>
-                </span>
-                <span
-                  className={`flex w-16 shrink-0 flex-col items-center rounded-lg border py-1.5 ${
-                    c.attended > 0 ? "border-violet-300 bg-violet-50 text-violet-900" : "border-border bg-muted text-muted-foreground"
-                  }`}
+        <>
+          {/*
+            One card per course instead of a seven-column table: the table made a
+            phone scroll sideways. Same cards in a grid on wider screens, so there
+            is one layout to keep right rather than two.
+          */}
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {report.courses.map((c) => (
+              <li key={c.courseId}>
+                {/* The whole card opens that class's own list: who came, who did
+                    not, and who owes. */}
+                <Link
+                  href={`/daily-attendance/${c.courseId}?date=${report.date}`}
+                  className="bg-card hover:border-primary focus-visible:ring-ring block min-h-12 space-y-3 rounded-xl border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 >
-                  <span className="text-2xl leading-none font-bold tabular-nums">{c.attended}</span>
-                  <span className="sr-only">came</span>
-                  <span className="mt-0.5 text-[11px] leading-tight">of {c.total}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-lg leading-snug font-semibold break-words">{c.course}</p>
+                      <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
+                        {c.teacher}
+                        {c.sessions.includes("additional") && (
+                          <Badge variant="outline">Additional</Badge>
+                        )}
+                      </p>
+                    </div>
+                    <ChevronRight className="text-muted-foreground mt-1 size-5 shrink-0" aria-hidden />
+                  </div>
 
-      {unreconciled > 0 && (
-        <p className="text-destructive flex items-center gap-1 text-xs">
-          <AlertTriangle className="size-3" aria-hidden />
-          {unreconciled} class(es): the payment counts do not add up.
-        </p>
+                  <HeadCounts inClass={c.total} attended={c.attended} didNotAttend={c.absent} states={c.states} />
+
+                  <MonthStateBoxes counts={c.states} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <p className="text-muted-foreground text-xs">
+            The large Not paid counts Not paid and Overdue together. Total = Paid + Not paid + Overdue + Free. Overdue means this month and
+            last month are both unpaid. Free enrolments generate no payment row, so
+            they are counted separately rather than as debtors.
+            {unreconciled > 0 && (
+              <span className="text-destructive ml-1 inline-flex items-center gap-1">
+                <AlertTriangle className="size-3" aria-hidden />
+                {unreconciled} card(s) do not add up.
+              </span>
+            )}
+          </p>
+        </>
       )}
     </div>
   );
