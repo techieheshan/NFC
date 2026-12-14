@@ -10,7 +10,8 @@ import { navFor } from "@/config/nav";
  */
 export type SetupRow = { key: string; title: string; blurb: string; href: string; iconKey: string; adminOnly: boolean };
 
-const ROWS: Omit<SetupRow, "adminOnly">[] = [
+/** `onlyAdmin`: a view inside a screen others may open, which only an ADMIN is offered. */
+const ROWS: (Omit<SetupRow, "adminOnly"> & { onlyAdmin?: true })[] = [
   { key: "subjects", title: "Subjects", blurb: "The subjects students study", href: "/admin/subjects", iconKey: "subjects" },
   { key: "streams", title: "Streams & subjects", blurb: "Which subjects each stream has", href: "/admin/streams", iconKey: "streams" },
   { key: "grades", title: "Grades", blurb: "Grade 6 to A/L", href: "/admin/grades", iconKey: "grades" },
@@ -21,22 +22,24 @@ const ROWS: Omit<SetupRow, "adminOnly">[] = [
   { key: "price-list", title: "Price list", blurb: "Extra-payment items", href: "/extra-payments/items", iconKey: "price-list" },
   { key: "income-categories", title: "Income categories", blurb: "The kinds of other income", href: "/other-incomes/categories", iconKey: "income-categories" },
   { key: "staff", title: "Staff people", blurb: "Who can sign the day", href: "/staff", iconKey: "staff" },
+  { key: "staff-advances", title: "Staff advances", blurb: "Money advanced to staff, per person", href: "/expenses?tab=staff", iconKey: "staff-advances", onlyAdmin: true },
 ];
 
 /** The nav item that guards a row's page ("/extra-payments/items" is guarded by "/extra-payments"). */
 const GUARD: Record<string, string> = {
   "/extra-payments/items": "/extra-payments",
   "/other-incomes/categories": "/other-incomes",
+  "/expenses?tab=staff": "/expenses",
 };
 
 export function setupRowsFor(role: UserRole, teacherCount: number | null): SetupRow[] {
   const items = navFor(role, "desktop");
   const rows: SetupRow[] = [];
-  for (const r of ROWS) {
+  for (const { onlyAdmin, ...r } of ROWS) {
     const item = items.find((i) => i.href === (GUARD[r.href] ?? r.href));
-    if (!item) continue;
+    if (!item || (onlyAdmin && role !== "ADMIN")) continue;
     const blurb = r.key === "teachers" && teacherCount !== null ? `${teacherCount} active · ${r.blurb.charAt(0).toLowerCase()}${r.blurb.slice(1)}` : r.blurb;
-    rows.push({ ...r, blurb, adminOnly: !item.roles.includes("STAFF") });
+    rows.push({ ...r, blurb, adminOnly: onlyAdmin === true || !item.roles.includes("STAFF") });
   }
   return rows;
 }

@@ -18,6 +18,7 @@ import { classifyEdit, decideCheck, type EditShape, type SaveKind } from "./chec
 import { decideBase } from "./conflict";
 import { checkFkKind, fkColumn, saveFkKind } from "./fk";
 import { diffSummaries, type FigureDiff } from "./diff";
+import { changesFor, snapshotFor } from "@/lib/staff-advance";
 import { chooseHint, hintWindow, type Hint } from "./hint";
 import { DS_LOCK_NAMESPACE, LOCK_WAIT_MS, lockKey, TX_MAX_WAIT_MS, TX_TIMEOUT_MS } from "./lock";
 import { centsToDecimalString, columnToCents } from "./money";
@@ -133,12 +134,12 @@ type VersionRow = Prisma.DailySummaryVersionGetPayload<{ include: typeof version
 const storedLines = (v: VersionRow): StoredBankLine[] =>
   v.bankLines.map((b) => ({ cents: columnToCents(b.amount), time: b.time, slip: b.slip, note: b.note, recordedById: b.recordedById, recordedByName: b.recordedByName, recordedAt: b.recordedAt }));
 
-const conflictInfo = (v: VersionRow): ConflictInfo => ({
+const conflictInfo = (v: VersionRow, role: string): ConflictInfo => ({
   version: v.version,
   kind: v.kind,
   savedAt: v.savedAt.toISOString(),
   doneByName: v.doneByName,
-  changes: parseChanges(v.changes),
+  changes: changesFor(role, parseChanges(v.changes)),
 });
 
 export type LiveLoaders = { dailySummary: typeof dailySummary; cancelledReceipts: typeof cancelledReceipts; collectedByStaff: typeof collectedByStaff; otherIn?: typeof otherInFor };
@@ -251,10 +252,10 @@ export async function saveDayAs(actor: Actor, raw: unknown, loaders?: LiveLoader
         if (!decision.ok) {
           if (decision.reason === "bad-base") return refuse("invalid", "That could not be read. Reload the page and try again.");
           if (decision.reason === "not-saved") return refuse("conflict", MESSAGE.noDay);
-          return refuse("conflict", `${current?.doneByName ?? "Someone"} saved this day (version ${current?.version ?? "?"}) while you were working. Your changes were NOT saved.`, current ? { current: conflictInfo(current) } : {});
+          return refuse("conflict", `${current?.doneByName ?? "Someone"} saved this day (version ${current?.version ?? "?"}) while you were working. Your changes were NOT saved.`, current ? { current: conflictInfo(current, actor.role) } : {});
         }
         // modes must match what is stored: a first save has no day, an edit and a re-save need one
-        if ((p.mode === "save") !== (current === null)) return refuse("conflict", "The day changed while you were working. Reload it and try again.", current ? { current: conflictInfo(current) } : {});
+        if ((p.mode === "save") !== (current === null)) return refuse("conflict", "The day changed while you were working. Reload it and try again.", current ? { current: conflictInfo(current, actor.role) } : {});
 
         let kind: SaveKind;
         let snapshot: Snapshot;
@@ -371,7 +372,7 @@ export async function saveDayAs(actor: Actor, raw: unknown, loaders?: LiveLoader
             ...(carry ? { check: { create: carry } } : {}),
           },
         });
-        return { ok: true, date: p.date, version, kind, changes: items, purged: 0 };
+        return { ok: true, date: p.date, version, kind, changes: changesFor(actor.role, items), purged: 0 };
       },
       { maxWait: TX_MAX_WAIT_MS, timeout: TX_TIMEOUT_MS },
     );
@@ -438,11 +439,11 @@ export async function markCheckedAs(actor: Actor, raw: unknown): Promise<CheckOu
         const current = day?.versions[0] ?? null;
         if (!day || !current) return refuse("not-saved", "This day is not saved, so there is nothing to check.");
         if (current.version !== base) {
-          return refuse("conflict", `${current.doneByName} changed this day (now version ${current.version}) after you opened it. Look at the new numbers and check again.`, conflictInfo(current));
+          return refuse("conflict", `${current.doneByName} changed this day (now version ${current.version}) after you opened it. Look at the new numbers and check again.`, conflictInfo(current, actor.role));
         }
-        if (current.check) return refuse("already-checked", `Already checked by ${current.check.checkedByName}.`, conflictInfo(current));
+        if (current.check) return refuse("already-checked", `Already checked by ${current.check.checkedByName}.`, conflictInfo(current, actor.role));
         const over = overBankedBy(columnToCents(current.bankTotal), columnToCents(current.leftInDrawer));
-        if (over > 0) return refuse("over-banked", overBankedBanner(over), conflictInfo(current));
+        if (over > 0) return refuse("over-banked", overBankedBanner(over), conflictInfo(current, actor.role));
 
         // ---- guards done: the one write ----
         await tx.dailySummaryCheck.create({
@@ -577,7 +578,7 @@ export async function loadSavedDayAs(actor: Actor, rawDate: unknown, live?: Snap
         kind: v.kind,
         savedAt: v.savedAt.toISOString(),
         cash,
-        snapshot,
+        snapshot: snapshotFor(actor.role, snapshot),
         bank: v.bankLines.map((b) => ({
           position: b.position, time: b.time, cents: columnToCents(b.amount), slip: b.slip, note: b.note,
           recordedById: b.recordedById, recordedByName: b.recordedByName, recordedAt: b.recordedAt.toISOString(),
@@ -592,14 +593,14 @@ export async function loadSavedDayAs(actor: Actor, rawDate: unknown, live?: Snap
         overBankedBy: over > 0 ? over : null,
         checkCleared,
         log: day.versions.map((x) => ({
-          version: x.version, kind: x.kind, savedAt: x.savedAt.toISOString(), doneByName: x.doneByName, savedByName: x.savedByName, items: parseChanges(x.changes),
+          version: x.version, kind: x.kind, savedAt: x.savedAt.toISOString(), doneByName: x.doneByName, savedByName: x.savedByName, items: changesFor(actor.role, parseChanges(x.changes)),
           check: x.check && { checkedByName: x.check.checkedByName, markedByName: x.check.markedByName, checkedAt: x.check.checkedAt.toISOString(), carriedFromVersion: x.check.carriedFromVersion },
         })),
       };
       if (want.compare) {
         const liveSnap: Snapshot | null = live === undefined ? await liveOrNull(date) : live;
         if (liveSnap === null) liveUnreadable = true;
-        else liveDiffs = diffSummaries(snapshot, liveSnap);
+        else liveDiffs = diffSummaries(snapshotFor(actor.role, snapshot), snapshotFor(actor.role, liveSnap));
       }
     }
   }

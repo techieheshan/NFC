@@ -332,6 +332,15 @@ These carry over from the Phase 0 brief and apply to **every** feature tag:
     assert on the CONTENT (and on the server action's refusal, which is still a
     hard error) — never on a 404 alone.
 
+31. **Staff advances are ADMIN only** (the owner's rule, 14 Dec 2026). No other login
+    may record one or be shown that one exists, for whom, or why: the Expenses list and
+    its advances view, the Daily Summary screens, document and saved days (change logs
+    included), the month-end report and the Setup row. Everything that is sent or
+    rendered goes through `src/lib/staff-advance.ts`. It hides the WORDS, never the
+    money: a non-admin's totals equal the admin's, with the line reading "Other
+    expense", and nothing stored is changed. A new screen that lists expenses must use
+    the same helpers; `staff-advance-roles.test.ts` is the proof.
+
 Some app-logic invariants are deliberately *not* enforced by DB constraints —
 "already marked attendance?" and "already paid this month?" are checked in code
 (see the comments in `schema.prisma`). Preserve those checks.

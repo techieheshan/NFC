@@ -4,6 +4,7 @@ import { requireNavAccess } from "@/lib/authz";
 import { parseMonthParam } from "@/lib/report-half-no-charge";
 import { hrefWith } from "@/lib/report-href";
 import { buildMonthlyIncome, currentColomboMonth } from "@/lib/report-monthly-income";
+import { monthlyIncomeFor } from "@/lib/staff-advance";
 
 import { pdSinhala } from "../../payment-details/print/fonts";
 import { printMeta } from "../../_ui/print-meta";
@@ -18,7 +19,7 @@ export default async function MonthlyIncomePrintPage({ searchParams }: { searchP
   const params = await searchParams;
   const raw = Array.isArray(params.month) ? params.month[0] : params.month;
   const { year, month } = parseMonthParam(raw, currentColomboMonth());
-  const report = await buildMonthlyIncome(year, month);
+  const report = monthlyIncomeFor(user.role, await buildMonthlyIncome(year, month));
   return (
     <div className={pdSinhala.variable}>
       <IncomePrintView report={report} meta={await printMeta(user)} backHref={hrefWith("/reports/monthly-income", { month: `${year}-${String(month).padStart(2, "0")}` })} />

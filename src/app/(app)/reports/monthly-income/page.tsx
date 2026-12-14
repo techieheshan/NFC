@@ -4,6 +4,7 @@ import { requireNavAccess } from "@/lib/authz";
 import { parseMonthParam } from "@/lib/report-half-no-charge";
 import { hrefWith } from "@/lib/report-href";
 import { buildMonthlyIncome, currentColomboMonth } from "@/lib/report-monthly-income";
+import { monthlyIncomeFor } from "@/lib/staff-advance";
 
 import { MonthBar, PdfLink, ReportHeader } from "../_ui/parts";
 import { IncomeScreen } from "./income-report";
@@ -24,7 +25,7 @@ export default async function MonthlyIncomePage({
   // A junk month means this month, never an error page.
   const { year, month } = parseMonthParam(raw, currentColomboMonth());
 
-  const report = await buildMonthlyIncome(year, month);
+  const report = monthlyIncomeFor(user.role, await buildMonthlyIncome(year, month));
   const monthValue = `${year}-${String(month).padStart(2, "0")}`;
 
   return (

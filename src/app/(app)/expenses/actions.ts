@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireOperationalAccess, requireRole } from "@/lib/authz";
 import { colomboDateValue, colomboNow } from "@/lib/colombo-time";
 import { db } from "@/lib/db";
+import { seesStaffAdvances } from "@/lib/staff-advance";
 
 const PATH = "/expenses";
 
@@ -144,7 +145,7 @@ const expenseInclude = {
 export async function listExpenses(
   filters: ExpenseFilters = {},
 ): Promise<ExpenseRow[]> {
-  await requireOperationalAccess();
+  const user = await requireOperationalAccess();
 
   // "t6" / "s17" — one control in the UI, either kind of person.
   const person = filters.person ?? "";
@@ -163,6 +164,8 @@ export async function listExpenses(
         : {}),
       ...dateWhere(filters.from, filters.to),
       ...personWhere,
+      // Staff advances are ADMIN only: nobody else is sent one. Spread last, so no filter in the URL can widen it.
+      ...(seesStaffAdvances(user.role) ? {} : { isStaffAdvance: false }),
     },
     include: expenseInclude,
     orderBy: [{ date: "desc" }, { id: "desc" }],
@@ -198,7 +201,9 @@ export async function listExpenses(
 export async function listStaffAdvances(
   range: DateRange = {},
 ): Promise<StaffAdvanceReport> {
-  await requireOperationalAccess();
+  const user = await requireOperationalAccess();
+  // ADMIN only. Anyone else gets an empty report rather than an error: a phone still running the old screen calls this after a save.
+  if (!seesStaffAdvances(user.role)) return { rows: [], totals: [], grandTotal: "0.00" };
 
   const rows = await db.expense.findMany({
     where: {
@@ -367,6 +372,8 @@ export async function createXenonExpense(
 
   let staffId: number | null = null;
   if (isStaffAdvance) {
+    // Refused outright, never quietly saved as an ordinary expense.
+    if (!seesStaffAdvances(user.role)) return fail(formData, "Only an admin can record a staff advance.");
     const parsedStaff = id.safeParse(formData.get("staffId"));
     if (!parsedStaff.success) {
       return fail(formData, "Select the staff member this advance is for.");

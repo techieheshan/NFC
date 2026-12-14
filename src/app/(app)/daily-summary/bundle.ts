@@ -10,6 +10,7 @@ import {
 } from "@/lib/daily-summary-extras";
 import { otherInByDay, otherInFor } from "@/lib/daily-summary-other-in";
 import { db } from "@/lib/db";
+import { reportFor } from "@/lib/staff-advance";
 import { displayName } from "@/lib/display-name";
 import { otherInSnap, type OtherInSnap } from "@/lib/other-in-snap";
 import { centsToDecimalString } from "@/lib/saved-day/money";
@@ -78,7 +79,7 @@ async function activeSigners() {
 }
 
 export async function loadDayBundle(rawDate: unknown): Promise<DayBundle> {
-  await requireRole([...OPERATIONAL]);
+  const user = await requireRole([...OPERATIONAL]);
   const today = colomboNow().date;
   const date = resolveDay(rawDate, today);
   const [report, cancelled, staff, breakdown, other, signers, generatedBy] = await Promise.all([
@@ -91,11 +92,11 @@ export async function loadDayBundle(rawDate: unknown): Promise<DayBundle> {
     signedInName(),
   ]);
   const otherIn = otherInSnap(other);
-  return { date, today, report, cancelled, staff, breakdown, ...(otherIn ? { otherIn } : {}), signers, generatedBy };
+  return { date, today, report: reportFor(user.role, report), cancelled, staff, breakdown, ...(otherIn ? { otherIn } : {}), signers, generatedBy };
 }
 
 export async function loadRangeBundle(rawFrom: unknown, rawTo: unknown): Promise<RangeBundle> {
-  await requireRole([...OPERATIONAL]);
+  const user = await requireRole([...OPERATIONAL]);
   const today = colomboNow().date;
   const { from, to, clamped } = resolveRange(rawFrom, rawTo, today);
   const [report, cancelled, breakdown, byDay, other, generatedBy] = await Promise.all([
@@ -110,5 +111,5 @@ export async function loadRangeBundle(rawFrom: unknown, rawTo: unknown): Promise
   const otherByDay = otherIn
     ? Object.fromEntries([...otherInByDay(other)].map(([d, v]) => [d, { cash: centsToDecimalString(v.cash), bank: centsToDecimalString(v.bank) }]))
     : undefined;
-  return { from, to, today, clamped, report, cancelled, breakdown, byDay, ...(otherIn ? { otherIn, otherByDay } : {}), generatedBy };
+  return { from, to, today, clamped, report: reportFor(user.role, report), cancelled, breakdown, byDay, ...(otherIn ? { otherIn, otherByDay } : {}), generatedBy };
 }

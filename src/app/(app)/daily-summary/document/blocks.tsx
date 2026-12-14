@@ -139,7 +139,7 @@ function IncomeBlock({ m }: { m: DocModel }) {
               {m.otherIn.rows.some((r) => r.how !== "Cash") && <Kv label="Other income by bank transfer (not in the drawer)" value={m.otherIn.bank} />}
             </>
           )}
-          <p className="ds-note">Staff advances are inside Xenon expenses and counted once.</p>
+          {m.deductions.some((d) => d.kind === "Staff advance") && <p className="ds-note">Staff advances are inside Xenon expenses and counted once.</p>}
         </div>
         {f && (
           <div>

@@ -98,8 +98,11 @@ describe("document names against real stored names", { skip: dbSkip }, () => {
     const byKind = Object.fromEntries(model.deductions.map((d) => [d.kind, d]));
     assert.equal(byKind["Teacher advance"].person, STORED.teacher, "a teacher's stored name, bracket and Sinhala included");
     assert.equal(byKind["Teacher advance"].authorizedBy, STORED.admin2, "authorised by: a stored Staff name with a bracket");
-    assert.equal(byKind["Staff advance"].person, STORED.staffPerson, "a staff person's stored name, bracket included");
-    assert.equal(byKind["Staff advance"].authorizedBy, "login.only", "authorised by a login with no Staff record: the username");
+    assert.equal(byKind["Staff advance"], undefined, "a staff login is not shown that there is a staff advance");
+    // Staff advances are ADMIN only, so their names are checked on the admin's document.
+    const forAdmin = Object.fromEntries((await modelFor(adminUser2.id, "ADMIN", staffUser2.id, adminUser2.id)).model.deductions.map((d) => [d.kind, d]));
+    assert.equal(forAdmin["Staff advance"].person, STORED.staffPerson, "a staff person's stored name, bracket included");
+    assert.equal(forAdmin["Staff advance"].authorizedBy, "login.only", "authorised by a login with no Staff record: the username");
     assert.equal(byKind["Xenon"].authorizedBy, STORED.staff2);
     assert.deepEqual(model.staff.map((r) => r.name).sort(), [STORED.admin2, STORED.staff, STORED.staff2, "login.only"].sort(), "the collected-by-staff table: stored names and a username");
   });

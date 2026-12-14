@@ -61,6 +61,7 @@ export function incomeSegments(report: MonthlyIncome, meta: PrintMeta): PrintBlo
       ? "The profit line does not rebuild from its parts."
       : undefined;
   const rounding = report.roundingDelta !== "0.00" ? ` Rounding ${report.roundingDelta}: each slip rounds its two halves separately.` : "";
+  const hasAdvance = report.expenses.some((e) => e.isStaffAdvance);
   return [[
     bandBlock("Month-end roll-up", report.label),
     kpiBlock([
@@ -91,8 +92,9 @@ export function incomeSegments(report: MonthlyIncome, meta: PrintMeta): PrintBlo
     tableBlock({
       id: "expenses",
       title: `Xenon expenses — ${report.expensesTotal}`,
-      columns: EXPENSE_COLS,
-      rows: report.expenses.map((e) => [e.date, e.reason, e.authorizedBy, e.isStaffAdvance ? (e.staff ?? "yes") : "—", e.amount]),
+      // The staff-advance column exists only when there is one to show (a non-admin never has one).
+      columns: hasAdvance ? EXPENSE_COLS : EXPENSE_COLS.filter((c) => c.label !== "Staff advance"),
+      rows: report.expenses.map((e) => [e.date, e.reason, e.authorizedBy, ...(hasAdvance ? [e.isStaffAdvance ? (e.staff ?? "yes") : "—"] : []), e.amount]),
       empty: "No expenses this month.",
     }),
   ]];

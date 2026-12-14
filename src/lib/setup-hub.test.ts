@@ -11,7 +11,7 @@ test("the hub offers a screen only when the role's own menu offers it", () => {
   for (const role of ["ADMIN", "STAFF", "TEACHER"] as const) {
     const menu = new Set(navFor(role, "desktop").map((i) => i.href));
     for (const h of hrefs(role)) {
-      const guard = h === "/extra-payments/items" ? "/extra-payments" : h === "/other-incomes/categories" ? "/other-incomes" : h;
+      const guard = h === "/extra-payments/items" ? "/extra-payments" : h === "/other-incomes/categories" ? "/other-incomes" : h === "/expenses?tab=staff" ? "/expenses" : h;
       assert.ok(menu.has(guard), `${role} sees ${h} on the hub but not in the menu`);
     }
   }

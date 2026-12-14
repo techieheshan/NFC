@@ -157,7 +157,7 @@ export default async function RangePage({ searchParams }: PageProps<"/daily-summ
         <h2 className="pb-1 text-sm font-semibold">Deductions</h2>
         <Row label="Teacher advances" value={formatDeduction(r.deductions.teacherAdvances)} />
         <Row label="Xenon expenses" value={formatDeduction(r.deductions.xenonExpenses)} />
-        <p className="text-muted-foreground pt-1 text-xs">Staff advances are inside Xenon expenses.</p>
+        {r.deductionLines.some((d) => d.isStaffAdvance) && <p className="text-muted-foreground pt-1 text-xs">Staff advances are inside Xenon expenses.</p>}
         <details className="group pt-2">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium [&::-webkit-details-marker]:hidden">
             <span>Every deduction ({r.deductionLines.length})</span>

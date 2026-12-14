@@ -5,6 +5,7 @@ import {
   ChevronRight,
   DoorOpen,
   GraduationCap,
+  HandCoins,
   Layers,
   School,
   Scale,
@@ -31,6 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
   "price-list": ShoppingBag,
   "income-categories": Banknote,
   staff: UsersRound,
+  "staff-advances": HandCoins,
 };
 
 /**
