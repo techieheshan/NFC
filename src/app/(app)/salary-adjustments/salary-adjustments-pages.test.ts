@@ -81,13 +81,13 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     await handle?.drop();
   });
 
-  test("the month report: an admin sees each person's part; anyone else gets not-found from the screen and the print", async () => {
+  test("the month report says who paid what, adding up to the full cost; anyone but an admin gets not-found", async () => {
     setSession("ADMIN", w.admin.id);
-    const screen = await render(reportPage, q({ month: "2026-11" }));
-    for (const text of ["Teacher One", "-25,000.00", "Teacher Two", "Staff A", "-10,000.00", "Xenon pays", "50,000.00", "Download PDF"]) assert.ok(screen.includes(text), text);
-    const empty = await render(reportPage, q({ month: "2026-12" }));
-    assert.ok(empty.includes("Nothing in Dec 2026."));
-    assert.ok((await render(reportPrintPage, q({ month: "2026-11" }))).length > 0);
+    for (const P of [reportPage, reportPrintPage]) {
+      const html = await render(P, q({ month: "2026-11" }));
+      for (const text of ["Cost: T-shirts", "Teacher One paid", "25,000.00", "Teacher Two paid", "Staff A paid", "Xenon paid", "50,000.00", "Full cost", "100,000.00"]) assert.ok(html.includes(text), text);
+    }
+    assert.ok((await render(reportPage, q({ month: "2026-12" }))).includes("Nothing in Dec 2026."));
     for (const [role, id] of [["STAFF", w.staff.id], ["TEACHER", teacherUserId]] as const) {
       setSession(role, id);
       for (const P of [reportPage, reportPrintPage]) await assert.rejects(render(P, q({ month: "2026-11" })), /NEXT_NOT_FOUND/);

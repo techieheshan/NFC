@@ -1,44 +1,42 @@
 import { decimalToCents } from "./cents";
 
 /**
- * Reports > Salary adjustments: one payroll month, how the money was divided. Pure, in integer cents, over the stored amounts
- * (nothing is worked out again from fees or shares). A cancelled adjustment is counted nowhere; only how many there were is kept.
+ * Reports > Salary adjustments: one payroll month, what happened to the money of each adjustment. A common sheet the institute
+ * shows to teachers who ask (each person's own lines are on their payslip). Pure, in integer cents, over the stored amounts:
+ * nothing is worked out again from fees or shares. A cancelled adjustment is counted nowhere.
  */
 export type ReportAdjustment = {
   id: number;
   kind: "SHARED_EXPENSE" | "BONUS";
   title: string;
-  source: string;
   total: string;
-  shared: string;
   institute: string;
   cancelled: boolean;
-  people: { key: string; kind: "teacher" | "staff"; name: string; amount: string }[];
+  people: { key: string; name: string; amount: string }[];
 };
 
-export type PersonTotal = { key: string; kind: "teacher" | "staff"; name: string; taken: number; added: number; net: number };
+/** `paid` = their part of costs; `got` = their bonuses. */
+export type PersonTotal = { key: string; name: string; paid: number; got: number };
 
 export function summarizeAdjustments<T extends ReportAdjustment>(rows: T[]) {
   const items = rows.filter((r) => !r.cancelled).sort((a, b) => a.id - b.id);
-  const totals = { peoplePay: 0, peopleGet: 0, xenonPays: 0, xenonKeeps: 0 };
   const by = new Map<string, PersonTotal>();
   for (const r of items) {
-    const expense = r.kind === "SHARED_EXPENSE";
-    totals[expense ? "peoplePay" : "peopleGet"] += decimalToCents(r.shared);
-    totals[expense ? "xenonPays" : "xenonKeeps"] += decimalToCents(r.institute);
     for (const p of r.people) {
-      const t = by.get(p.key) ?? { key: p.key, kind: p.kind, name: p.name, taken: 0, added: 0, net: 0 };
-      const cents = decimalToCents(p.amount);
-      if (expense) t.taken += cents;
-      else t.added += cents;
-      t.net = t.added - t.taken;
+      const t = by.get(p.key) ?? { key: p.key, name: p.name, paid: 0, got: 0 };
+      t[r.kind === "BONUS" ? "got" : "paid"] += decimalToCents(p.amount);
       by.set(p.key, t);
     }
   }
-  // teachers first, then staff, each by name
-  const people = [...by.values()].sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "teacher" ? -1 : 1));
-  return { items, people, totals, cancelled: rows.length - items.length };
+  return { items, people: [...by.values()].sort((a, b) => a.name.localeCompare(b.name)), cancelled: rows.length - items.length };
 }
 
-/** "-2,000.00" for money taken, "+1,500.00" for money added. */
-export const signed = (cents: number, format: (c: number) => string) => `${cents < 0 ? "-" : cents > 0 ? "+" : ""}${format(Math.abs(cents))}`;
+/** One adjustment in everyday words, the same on the screen and on paper: each line, then the full amount the lines add up to. */
+export function adjustmentStory(r: ReportAdjustment) {
+  const bonus = r.kind === "BONUS";
+  const verb = bonus ? "got" : "paid";
+  const lines = r.people.map((p) => ({ label: `${p.name} ${verb}`, cents: decimalToCents(p.amount) }));
+  const xenon = decimalToCents(r.institute);
+  if (xenon !== 0) lines.push({ label: bonus ? "Xenon kept" : "Xenon paid", cents: xenon });
+  return { kind: bonus ? ("Bonus" as const) : ("Cost" as const), title: r.title, lines, totalLabel: bonus ? "Money received" : "Full cost", total: decimalToCents(r.total) };
+}
