@@ -123,6 +123,10 @@ describe("other incomes screens (rendered)", { skip: dbSkip }, () => {
     assert.match(h, new RegExp(`IN-${liveId}`));
     assert.match(h, /12,500\.00/);
     assert.match(h, /Money received/);
+    // The same 58 mm slip the students get.
+    assert.match(h, /receipt-paper/);
+    assert.match(h, /TOTAL/);
+    assert.match(h, /garage rent/);
     assert.ok(!/XN-/.test(h));
     const c = plain(await voucher(String(cancelledId)));
     assert.match(c, /CANCELLED/);

@@ -115,7 +115,7 @@ export function IncomeScreen({
               )}
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button asChild variant="outline" className="min-h-11 gap-1.5">
-                  <Link href={`/other-incomes/${r.id}/voucher`}><Printer className="size-4" aria-hidden />Voucher</Link>
+                  <Link href={`/other-incomes/${r.id}/voucher`}><Printer className="size-4" aria-hidden />Receipt</Link>
                 </Button>
                 {canCancel && !r.cancelled && (
                   <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setCancelling(r)}>
