@@ -20,14 +20,14 @@ export function HeadCounts({
   pick?: { active: HeadKey; href: (key: HeadKey) => string };
 }) {
   const cells: { key: HeadKey; label: string; n: number; tone: string }[] = [
-    { key: "registered", label: "Registered", n: registered, tone: "border-violet-300 bg-violet-50 text-violet-900" },
-    { key: "attended", label: "Attended", n: attended, tone: "border-emerald-300 bg-emerald-50 text-emerald-900" },
-    { key: "absent", label: "Did not attend", n: didNotAttend, tone: "border-slate-300 bg-slate-100 text-slate-900" },
+    { key: "registered", label: "Registered", n: registered, tone: "border-violet-400 bg-violet-100 text-violet-900" },
+    { key: "attended", label: "Attended", n: attended, tone: "border-emerald-500 bg-emerald-100 text-emerald-900" },
+    { key: "absent", label: "Did not attend", n: didNotAttend, tone: "border-amber-500 bg-amber-100 text-amber-900" },
   ];
   return (
     <ul className="grid grid-cols-3 gap-2" data-head-counts>
       {cells.map((c) => {
-        const look = `flex h-full min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-center ${
+        const look = `flex h-full min-w-0 flex-col items-center gap-1 rounded-lg border-2 px-1 py-2 text-center ${
           c.n > 0 ? c.tone : "border-border bg-muted text-muted-foreground"
         }`;
         const body = (

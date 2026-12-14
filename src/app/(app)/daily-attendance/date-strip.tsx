@@ -10,7 +10,7 @@ const href = (date: string) => `/daily-attendance?date=${date}`;
 
 /** ‹ day ›. Tap the day itself for the calendar; nothing after today. */
 export function DateStrip({ date, today }: { date: string; today: string }) {
-  const arrow = "border-input text-primary grid size-11 shrink-0 place-items-center rounded-xl border";
+  const arrow = "border-violet-400 bg-violet-100 text-primary grid size-11 shrink-0 place-items-center rounded-xl border";
   return (
     <div className="flex items-center gap-2">
       <Link href={href(shiftDay(date, -1))} aria-label="Previous day" className={arrow}>
@@ -25,7 +25,7 @@ export function DateStrip({ date, today }: { date: string; today: string }) {
           hint="Tap a day."
           hrefFor={href}
           trigger={
-            <button type="button" className="border-input text-primary flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-2 text-base font-bold">
+            <button type="button" className="border-violet-400 bg-violet-100 text-primary flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-2 text-base font-bold">
               <CalendarDays className="size-5 shrink-0" aria-hidden />
               <span className="min-w-0 break-words">{dayLabelShort(date)}</span>
               <ChevronDown className="size-4 shrink-0" aria-hidden />

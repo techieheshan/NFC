@@ -53,13 +53,13 @@ export default async function ClassAttendancePage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <div className="flex items-start gap-3">
-        <Link href={`/daily-attendance?date=${report.date}`} aria-label="All classes" className="border-input text-primary grid size-11 shrink-0 place-items-center rounded-xl border">
+      <div className="bg-primary text-primary-foreground flex items-center gap-3 rounded-2xl p-3 shadow-md">
+        <Link href={`/daily-attendance?date=${report.date}`} aria-label="All classes" className="bg-background text-primary grid size-11 shrink-0 place-items-center rounded-xl">
           <ArrowLeft className="size-5" aria-hidden />
         </Link>
         <div className="min-w-0">
           <h1 className="text-lg leading-snug font-semibold tracking-tight break-words">{report.course}</h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm">
             {report.teacher} · {friendlyDate(report.date)}
           </p>
         </div>
@@ -83,14 +83,14 @@ export default async function ClassAttendancePage({
           {students.map((s) => (
             <li key={s.studentId}>
               {/* The whole card opens the student's profile. */}
-              <Link href={`/students/${s.studentId}`} className="bg-card hover:border-primary focus-visible:ring-ring block space-y-2 rounded-xl border p-3 focus-visible:ring-2 focus-visible:outline-none">
+              <Link href={`/students/${s.studentId}`} className={`focus-visible:ring-ring block space-y-2 rounded-xl border-2 border-l-8 p-3 shadow-sm focus-visible:ring-4 focus-visible:outline-none ${s.present ? "border-emerald-500 bg-emerald-50" : "border-amber-500 bg-amber-50"}`}>
                 <span className="flex items-center gap-3">
-                  <span className="bg-muted size-14 shrink-0 overflow-hidden rounded-xl border">
+                  <span className="bg-background size-14 shrink-0 overflow-hidden rounded-xl border">
                     {s.photoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={s.photoUrl} alt="" className="size-full object-cover" />
                     ) : (
-                      <span className="text-muted-foreground grid size-full place-items-center">
+                      <span className="bg-violet-100 text-primary grid size-full place-items-center">
                         <UserRound className="size-6" aria-hidden />
                       </span>
                     )}
@@ -102,12 +102,12 @@ export default async function ClassAttendancePage({
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {s.present ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-200 px-2 py-1 text-xs font-bold text-emerald-900">
                       <Check className="size-3.5 shrink-0" aria-hidden />
                       Attended{s.arrivedAt ? ` · ${to12Hour(s.arrivedAt)}` : ""}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-200 px-2 py-1 text-xs font-bold text-slate-800">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-200 px-2 py-1 text-xs font-bold text-amber-900">
                       <X className="size-3.5 shrink-0" aria-hidden />
                       Did not attend
                     </span>
