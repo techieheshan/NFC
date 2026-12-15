@@ -240,7 +240,7 @@ export function makeBlocks(m: DocModel): DocBlockDef[] {
         note={
           <>
             {m.reconcileWarning && <><b>{m.reconcileWarning}</b>{" "}</>}
-            Half is the Half fee tier.
+            Paid, Full, Half, 25% and Free count students; the amount counts every month they paid. Half is the Half fee tier.
             {m.includedNote && <> {m.includedNote}</>}
           </>
         } />
