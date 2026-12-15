@@ -3,7 +3,8 @@
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { Lock, Pencil, Plus, Trash2 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { colomboNow } from "@/lib/colombo-time";
+import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,18 +16,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { attendanceWindow, formatTime } from "@/lib/schedule-time";
+import { DAY_COLORS, weekdayOf } from "@/lib/day-colors";
+import { friendlyDate } from "@/lib/friendly-date";
+import { DAY_SHORT } from "@/lib/schedule-time";
 
 import type { ActionState, AdditionalRow, DateRange, HallOption } from "./actions";
+import { ClassCard } from "./class-card";
 import { CoursePicker, type CourseOption } from "./course-picker";
+import { DayFold } from "./day-fold";
+import { FormFooter, FormSection, TimeFields } from "./form-parts";
 import { HallField } from "./hall-field";
 import { WindowFields } from "./window-fields";
 
@@ -71,15 +69,63 @@ export function AdditionalManager({
   const [editing, setEditing] = useState<AdditionalRow | null>(null);
   const [deleting, setDeleting] = useState<AdditionalRow | null>(null);
 
+  // Grouped by date (the list arrives newest first). Upcoming dates read soonest first; past ones stay newest first.
+  const byDate = new Map<string, AdditionalRow[]>();
+  for (const r of rows) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r]);
+  const groups = [...byDate.entries()].sort(([a], [b]) => b.localeCompare(a));
+  const upcoming = groups.filter(([date]) => date >= today).reverse();
+  const past = groups.filter(([date]) => date < today);
+
+  function dateFold(date: string, list: AdditionalRow[], open: boolean) {
+    const day = weekdayOf(date);
+    return (
+      <DayFold key={date} day={day} title={`${date === today ? "Today · " : ""}${friendlyDate(date)}`} count={list.length} open={open}>
+        {list.map((row) => {
+          const used = row.attendanceCount > 0;
+          return (
+            <ClassCard
+              key={row.id}
+              day={day}
+              row={row}
+              hall={row.hall}
+              sub={row.teacher}
+              note={[row.note, used ? `${row.attendanceCount} attendance record${row.attendanceCount === 1 ? "" : "s"} marked, so it is kept as history.` : null]
+                .filter(Boolean)
+                .join(" · ")}
+              chip={date < today ? "Past" : undefined}
+              dimmed={date < today}
+            >
+              <Button variant="outline" className="h-11 flex-1 gap-1.5" onClick={() => setEditing(row)}>
+                <Pencil className="size-4" aria-hidden />
+                Edit
+              </Button>
+              {used ? (
+                <Button variant="outline" className="h-11 flex-1 gap-1.5" disabled>
+                  <Lock className="size-4" aria-hidden />
+                  Used
+                </Button>
+              ) : (
+                <Button variant="outline" className="h-11 flex-1 gap-1.5 text-destructive" onClick={() => setDeleting(row)}>
+                  <Trash2 className="size-4" aria-hidden />
+                  Delete
+                </Button>
+              )}
+            </ClassCard>
+          );
+        })}
+      </DayFold>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           {rows.length} one-off {rows.length === 1 ? "class" : "classes"}
         </p>
         <Button
           onClick={() => setCreating(true)}
-          className="gap-2"
+          className="h-11 gap-2"
           disabled={courses.length === 0}
         >
           <Plus className="size-4" aria-hidden />
@@ -97,85 +143,18 @@ export function AdditionalManager({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-28">Date</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Time</TableHead>
-                <TableHead>Note</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const w = attendanceWindow(row);
-                const used = row.attendanceCount > 0;
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell className="whitespace-nowrap font-medium tabular-nums">
-                      {row.date}
-                      {row.date < today && (
-                        <Badge variant="secondary" className="ml-1.5">
-                          Past
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">{row.course}</TableCell>
-                    <TableCell className="text-muted-foreground">{row.teacher}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="tabular-nums">
-                        {formatTime(row.startTime)} – {formatTime(row.endTime)}
-                      </div>
-                      <div className="text-muted-foreground text-xs tabular-nums">
-                        marks {w.opens}–{w.closes}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground max-w-40 truncate">
-                      {row.note ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setEditing(row)}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          Edit
-                        </Button>
-                        {used ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5"
-                            disabled
-                            title={`${row.attendanceCount} attendance record(s) — kept as history`}
-                          >
-                            <Lock className="size-3.5" aria-hidden />
-                            Used
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5"
-                            onClick={() => setDeleting(row)}
-                          >
-                            <Trash2 className="size-3.5" aria-hidden />
-                            Delete
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="space-y-3">
+          {/* Same look as the weekly timetable: one fold per date in that weekday's colour, the next date first. */}
+          {upcoming.map(([date, list]) => dateFold(date, list, upcoming.length === 1))}
+          {upcoming.length === 0 && <p className="text-muted-foreground rounded-2xl border border-dashed p-4 text-center text-sm">No upcoming classes.</p>}
+          {past.length > 0 && (
+            <details open={upcoming.length === 0} className="rounded-2xl border">
+              <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">
+                Past classes ({past.reduce((n, [, list]) => n + list.length, 0)})
+              </summary>
+              <div className="space-y-3 p-3 pt-0">{past.map(([date, list]) => dateFold(date, list, false))}</div>
+            </details>
+          )}
         </div>
       )}
 
@@ -252,102 +231,72 @@ function AdditionalDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="overflow-y-auto sm:max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>
               {isCreate ? "Add additional class" : "Edit additional class"}
             </DialogTitle>
-            <DialogDescription>
-              A one-off dated session. It inherits the course roster and is never
-              billed.
-            </DialogDescription>
+            <DialogDescription>One date only. Same students as the course; never billed.</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
+          <div className="space-y-3 py-3">
             {row && <input type="hidden" name="id" value={row.id} />}
 
-            <CoursePicker
-              courses={courses}
-              defaultValue={v?.courseId ? Number(v.courseId) : row?.courseId}
-            />
+            <FormSection step={1} title="Class">
+              <CoursePicker courses={courses} defaultValue={v?.courseId ? Number(v.courseId) : row?.courseId} />
+            </FormSection>
 
-            <div className="space-y-2">
-              <Label htmlFor="date">Date</Label>
-              <Input
-                id="date"
-                name="date"
-                type="date"
-                defaultValue={v?.date ?? row?.date ?? today}
-                required
+            <FormSection step={2} title="When">
+              <DateField value={v?.date ?? row?.date ?? today} />
+              <TimeFields start={v?.startTime ?? row?.startTime ?? ""} end={v?.endTime ?? row?.endTime ?? ""} />
+            </FormSection>
+
+            <FormSection step={3} title="Where">
+              <HallField
+                name="hallId"
+                label="Hall"
+                value={v?.hallId ?? (row?.hall ? String(row.hall.id) : "")}
+                halls={halls}
+                current={row?.hall}
               />
-            </div>
+            </FormSection>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="startTime">Start time</Label>
-                <Input
-                  id="startTime"
-                  name="startTime"
-                  type="time"
-                  defaultValue={v?.startTime ?? row?.startTime ?? ""}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="endTime">End time</Label>
-                <Input
-                  id="endTime"
-                  name="endTime"
-                  type="time"
-                  defaultValue={v?.endTime ?? row?.endTime ?? ""}
-                  required
-                />
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="note">Note (optional)</Label>
+              <Input id="note" name="note" className="h-12" defaultValue={v?.note ?? row?.note ?? ""} placeholder="e.g. Poya day extra class" autoComplete="off" />
             </div>
-
-            <HallField
-              name="hallId"
-              label="Hall"
-              value={v?.hallId ?? (row?.hall ? String(row.hall.id) : "")}
-              halls={halls}
-              current={row?.hall}
-            />
 
             <WindowFields
               opensBefore={Number(v?.attendanceOpensBeforeMin ?? row?.attendanceOpensBeforeMin ?? 30)}
               closesBefore={Number(v?.attendanceClosesBeforeMin ?? row?.attendanceClosesBeforeMin ?? 30)}
             />
-
-            <div className="space-y-2">
-              <Label htmlFor="note">Note (optional)</Label>
-              <Input
-                id="note"
-                name="note"
-                defaultValue={v?.note ?? row?.note ?? ""}
-                placeholder="e.g. Poya day extra class"
-                autoComplete="off"
-              />
-            </div>
-
-            {state.error && (
-              <p role="alert" className="text-destructive text-sm">
-                {state.error}
-              </p>
-            )}
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : isCreate ? "Create" : "Save"}
-            </Button>
-          </DialogFooter>
+          <FormFooter error={state.error} pending={pending} submitLabel={isCreate ? "Create" : "Save"} onCancel={() => onOpenChange(false)} />
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The date, with its weekday shown beside it in that day's colour as it is picked. */
+function DateField({ value }: { value: string }) {
+  const [date, setDate] = useState(value);
+  const col = DAY_COLORS[weekdayOf(date)];
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <DateBox name="date" label="Date" value={date} onChange={setDate} today={colomboNow().date} />
+        </div>
+        {date && (
+          <span className="grid h-12 w-14 shrink-0 place-items-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: col.solid }}>
+            {DAY_SHORT[weekdayOf(date)]}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -400,10 +349,10 @@ function DeleteDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="destructive" disabled={pending}>
+            <Button type="submit" variant="destructive" className="h-11" disabled={pending}>
               {pending ? "Deleting…" : "Delete"}
             </Button>
           </DialogFooter>

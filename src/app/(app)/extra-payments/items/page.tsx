@@ -19,7 +19,7 @@ export default async function ExtraItemsPage() {
       <Button asChild variant="ghost" className="min-h-11"><Link href="/extra-payments">← Back to extra payments</Link></Button>
       <div>
         <h1 className="text-xl font-semibold">Extra payment items</h1>
-        <p className="text-muted-foreground text-sm">A new price applies to future bills only: bills already taken keep the price they were sold at. An item in use is retired, never deleted.</p>
+        <p className="hidden sm:block text-muted-foreground text-sm">A new price applies to future bills only: bills already taken keep the price they were sold at. An item in use is retired, never deleted.</p>
       </div>
       <ItemManager items={items} />
     </div>

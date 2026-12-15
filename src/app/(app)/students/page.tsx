@@ -1,7 +1,11 @@
-import { Placeholder } from "@/components/shell/placeholder";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Students" };
+import { requireNavAccess } from "@/lib/authz";
 
-export default function Page() {
-  return <Placeholder href="/students" />;
+import { findHref } from "../search/links";
+
+export default async function Page() {
+  // The student list is Search's "Find a student"; this address is only kept so an old link still lands somewhere useful.
+  await requireNavAccess("/students");
+  redirect(findHref({}));
 }

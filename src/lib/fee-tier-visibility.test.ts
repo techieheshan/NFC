@@ -55,16 +55,17 @@ describe("fee tier: admin control, staff sentence", { skip: dbSkip }, () => {
     assert.ok(staff.includes("Half"), "the tier itself is still shown, read-only");
   });
 
-  test("registration row: the admin's button is 44 px tall; staff get the sentence and no button", async () => {
-    const { EnrolmentRow } = await import("@/app/(app)/registration/existing-student");
-    const enrolment = { id: 1, courseId: 1, course: "ICT 2027 Theory", feeTier: "Half", feeTierId: 2, status: "ACTIVE" as const, payments: 1, attendance: 0 };
-    const noop = async () => ({ ok: false });
-    const forAdmin = renderToStaticMarkup(createElement(EnrolmentRow, { enrolment, action: noop, onRemoved: () => {}, onChangeFee: () => {} }));
-    assert.match(forAdmin, /class="[^"]*h-11[^"]*"[^>]*aria-label="Change fee for ICT 2027 Theory"/);
-    assert.ok(!forAdmin.includes("Only an admin"));
-    const forStaff = renderToStaticMarkup(createElement(EnrolmentRow, { enrolment, action: noop, onRemoved: () => {}, adminOnlyNote: true }));
-    assert.ok(forStaff.includes("Only an admin can change the fee tier"));
-    assert.ok(!forStaff.includes("Change fee for"), "no hidden control");
+  test("registration row: the admin's class is a 44 px target for the fee; staff get the sentence and no fee control", async () => {
+    const { ClassDetails, EnrolmentRow } = await import("@/app/(app)/registration/existing-student");
+    const enrolment = { id: 1, courseId: 1, course: "ICT 2027 Theory", teacher: "A. Teacher", subjectIcon: null, feeTier: "Half", feeTierId: 2, status: "ACTIVE" as const, payments: 1, attendance: 0 };
+    const forAdmin = renderToStaticMarkup(createElement(EnrolmentRow, { enrolment, onOpen: () => {}, canChangeFee: true }));
+    assert.match(forAdmin, /class="[^"]*min-h-11[^"]*"[^>]*aria-label="Change fee for ICT 2027 Theory"/);
+    assert.ok(forAdmin.includes("A. Teacher"), "the teacher is named under the class");
+    const forStaff = renderToStaticMarkup(createElement(EnrolmentRow, { enrolment, onOpen: () => {} }));
+    assert.ok(!forStaff.includes("Change fee"), "no hidden control");
     assert.ok(forStaff.includes("Half"));
+    const sheet = renderToStaticMarkup(createElement(ClassDetails, { enrolment, adminOnlyNote: true }));
+    assert.ok(sheet.includes("Only an admin can change the fee tier"));
+    assert.ok(sheet.includes("Half"));
   });
 });

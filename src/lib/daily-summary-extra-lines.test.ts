@@ -56,10 +56,10 @@ test("the document's footnote says both are INCLUDED in the amounts", () => {
 test("ONE source: the day screen, the range screen and the document all take these lines from the helper", () => {
   const root = path.join(process.cwd(), "src", "app", "(app)", "daily-summary");
   const read = (...p: string[]) => readFileSync(path.join(root, ...p), "utf8");
-  assert.ok(read("day-parts.tsx").includes("ofWhichLines(report)"));
-  assert.ok(read("range", "page.tsx").includes("ofWhichLines(r)"));
+  assert.ok(read("day-parts.tsx").includes("ofWhichLines(report, noAttendance)"));
+  assert.ok(read("range", "page.tsx").includes("ofWhichLines(r, b.noAttendance)"));
   const model = read("document", "model.ts");
-  assert.ok(model.includes("ofWhichLines(report)") && model.includes("includedMonthsNote(report)"));
+  assert.ok(model.includes("ofWhichLines(report, input.noAttendance)") && model.includes("includedMonthsNote(report)"));
   for (const f of [read("day-parts.tsx"), read("day-screen.tsx"), read("saved-day-screen.tsx"), read("range", "page.tsx"), model, read("document", "blocks.tsx")]) {
     assert.ok(!/halfMonths\??\.total|noChargeMonths\??\.count/.test(f), "no screen reads the Half amount itself");
     assert.ok(!f.includes("included in Class fees"), "the old wording is gone");

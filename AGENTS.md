@@ -332,6 +332,17 @@ These carry over from the Phase 0 brief and apply to **every** feature tag:
     assert on the CONTENT (and on the server action's refusal, which is still a
     hard error) — never on a 404 alone.
 
+31. **Staff advances are ADMIN only** (the owner's rule, 14 Dec 2026). No other login
+    may record one or be shown that one exists, for whom, or why: the Expenses list and
+    its advances view, the Daily Summary screens, document and saved days (change logs
+    included), the month-end report and the Setup row. Everything that is sent or
+    rendered goes through `src/lib/staff-advance.ts`. It hides the WORDS, never the
+    money: a non-admin's totals equal the admin's, with the line reading "Other
+    expense", and nothing stored is changed. A new screen that lists expenses must use
+    the same helpers; `staff-advance-roles.test.ts` is the proof.
+    User Roles creates only a login, so the advance list also offers active STAFF
+    logins with no staff record; the first advance creates and links one.
+
 Some app-logic invariants are deliberately *not* enforced by DB constraints —
 "already marked attendance?" and "already paid this month?" are checked in code
 (see the comments in `schema.prisma`). Preserve those checks.
@@ -463,12 +474,12 @@ test points at the sentence to update. Checklist:
 - **Rounding (`report 9.3`):** a slip rounds each teacher's two halves separately,
   so slips and the month-end roll-up can differ by a cent.
 - **KNOWN ISSUE, month parameters on the older pages (not fixed: the byte-identical rule
-  forbids touching them in job 5; a later small job):** `reports/monthly-income/page.tsx`,
-  `payslips/page.tsx` and `payslips/voucher/page.tsx` accept any `YYYY-MM` and reach
+  forbids touching them in job 5; a later small job):** `payslips/page.tsx` and
+  `payslips/voucher/page.tsx` accept any `YYYY-MM` and reach
   `monthInstants`, which throws a RangeError ("Invalid time value") for a well-formed year such
   as `0999` or `9999` (checked on `monthInstants`), so `?month=0999-05` shows the error page
-  instead of the current month; `reports/page.tsx` and `reports/not-paid/page.tsx` also accept
-  any `YYYY-MM` (month `00`, `13`…). The new `/reports/half-no-charge` bounds the year to
+  instead of the current month. The report pages (student list, not paid, month-end) use
+  `parseMonthParam` since they gained month arrows. The new `/reports/half-no-charge` bounds the year to
   2000-2100 and takes a real month only (`parseMonthParam` in `report-half-no-charge.ts`,
   junk means the current month); the later job can reuse it.
 - **KNOWN ISSUE, old Receipts page (decided: not fixed now; a later small job):**

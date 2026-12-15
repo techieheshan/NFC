@@ -5,6 +5,7 @@ import { decimalToCents, formatCents } from "@/lib/cents";
 import { colomboNow } from "@/lib/colombo-time";
 import { dayLabelShort, resolveRange } from "@/lib/daily-summary-dates";
 import { otherBankCents, otherCashCents } from "@/lib/other-in-snap";
+import { savedDayBreakdown } from "@/lib/saved-day/lines";
 import { liveFromBundle } from "@/lib/saved-day/live";
 import { loadSavedDayAs } from "@/lib/saved-day/store";
 
@@ -56,6 +57,8 @@ export default async function DailySummaryPage({ searchParams }: PageProps<"/dai
         today={b.today}
         dateText={dateText}
         saved={read.saved}
+        breakdown={await savedDayBreakdown(read.saved)}
+        noAttendance={read.saved.snapshot.report.noChargeMonths?.count === b.report.noChargeMonths?.count ? b.noAttendance : undefined}
         liveDiffs={read.liveDiffs}
         liveUnreadable={read.liveUnreadable}
         live={{ collected: decimalToCents(b.report.totalCollected), deductions: decimalToCents(b.report.deductions.total), otherCash: otherCashCents(b.otherIn), otherBank: otherBankCents(b.otherIn) }}
@@ -78,6 +81,7 @@ export default async function DailySummaryPage({ searchParams }: PageProps<"/dai
       staff={b.staff}
       breakdown={b.breakdown}
       otherIn={b.otherIn}
+      noAttendance={b.noAttendance}
       doners={b.signers.prepared}
       notices={noticeKeys(typed, q.notice).map((k) => ({ key: k, text: NOTICE_TEXT[k] }))}
       initial={{

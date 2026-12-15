@@ -20,8 +20,8 @@ import {
 const PATH = "/registration";
 
 /** What the cascade's two pickers render. */
-export type SubjectPick = { id: number; label: string };
-export type CoursePick = { id: number; label: string; hint?: string };
+export type SubjectPick = { id: number; label: string; icon?: string | null };
+export type CoursePick = { id: number; label: string; hint?: string; icon?: string | null };
 
 /** The columns `courseDisplayName` needs, matching `coursesForSubject`. */
 const cascadeCourseSelect = {
@@ -30,7 +30,7 @@ const cascadeCourseSelect = {
   defaultFee: true,
   teacher: { select: { name: true } },
   grade: { select: { label: true } },
-  subject: { select: { label: true } },
+  subject: { select: { label: true, icon: true } },
   classType: { select: { label: true } },
 } as const;
 
@@ -44,6 +44,8 @@ export type ActionState = {
   ok: boolean;
   error?: string;
   values?: Record<string, string>;
+  /** Additive: set by createStudent, so the saved screen can offer Take payment for this student. */
+  studentId?: number;
 };
 
 /** Every string field of a submission (the photo File is skipped). */
@@ -67,6 +69,9 @@ export type EnrolmentView = {
   /** Additive: lets the "Change fee" dialog preselect the current tier. */
   feeTierId: number;
   status: "ACTIVE" | "DROPPED";
+  /** Additive: shown under the class name. */
+  teacher: string;
+  subjectIcon: string | null;
   /**
    * How much history hangs off this enrolment. Zero of both means it is still
    * just a typing mistake and can be removed outright; anything else and the
@@ -239,7 +244,7 @@ function toStudentView(student: {
     course: {
       name: string | null;
       grade: { label: string };
-      subject: { label: string };
+      subject: { label: string; icon: string | null };
       classType: { label: string };
       teacher: { name: string };
     };
@@ -263,6 +268,8 @@ function toStudentView(student: {
       feeTier: e.feeTier.label,
       feeTierId: e.feeTierId,
       status: e.status,
+      teacher: e.course.teacher.name,
+      subjectIcon: e.course.subject.icon,
       payments: 0,
       attendance: 0,
     })),
@@ -277,7 +284,7 @@ const studentInclude = {
         select: {
           name: true,
           grade: { select: { label: true } },
-          subject: { select: { label: true } },
+          subject: { select: { label: true, icon: true } },
           classType: { select: { label: true } },
           teacher: { select: { name: true } },
         },
@@ -541,6 +548,7 @@ export async function createStudent(
   if (typeof photo === "string") return fail(formData, photo);
 
   let uploadedFor: number | null = null;
+  let createdId: number | undefined;
 
   try {
     await db.$transaction(
@@ -554,6 +562,8 @@ export async function createStudent(
             cardNumber: parsed.data.cardNumber ?? null,
           },
         });
+
+        createdId = student.id;
 
         await tx.enrollment.createMany({
           data: rows.data.map((r) => ({
@@ -587,7 +597,7 @@ export async function createStudent(
   }
 
   revalidatePath(PATH);
-  return { ok: true };
+  return { ok: true, studentId: createdId };
 }
 
 /** Step C: add another course to a student who already has a card. */
@@ -795,6 +805,7 @@ export async function loadCoursesForCascade(input: {
     id: c.id,
     label: courseDisplayName(c),
     hint: c.teacher.name,
+    icon: c.subject.icon,
   }));
 }
 

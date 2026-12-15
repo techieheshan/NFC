@@ -41,6 +41,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Chrome 108+ lays the keyboard OVER the page by default, hiding the lower fields of a
+  // bottom pop-up. Ask it to shrink the page instead, as the old terminals already do.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

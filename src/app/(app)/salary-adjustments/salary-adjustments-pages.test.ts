@@ -26,6 +26,8 @@ let noticePage: unknown;
 let staffPage: unknown;
 let voucherPage: unknown;
 let payslipsPage: unknown;
+let reportPage: unknown;
+let reportPrintPage: unknown;
 let A: typeof import("./actions");
 let t1: number;
 let t2: number;
@@ -48,6 +50,8 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     ({ default: staffPage } = await import("./staff/page"));
     ({ default: voucherPage } = await import("@/app/(app)/payslips/voucher/page"));
     ({ default: payslipsPage } = await import("@/app/(app)/payslips/page"));
+    ({ default: reportPage } = await import("@/app/(app)/reports/salary-adjustments/page"));
+    ({ default: reportPrintPage } = await import("@/app/(app)/reports/salary-adjustments/print/page"));
     w = await seedWorld(db);
     const xenon = await db.expenseType.create({ data: { code: "XENON", label: "Xenon" } });
     const a = await makeTeacher(db, "Teacher One");
@@ -77,6 +81,20 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     await handle?.drop();
   });
 
+  test("the month report says who paid what, adding up to the full cost; anyone but an admin gets not-found", async () => {
+    setSession("ADMIN", w.admin.id);
+    for (const P of [reportPage, reportPrintPage]) {
+      const html = await render(P, q({ month: "2026-11" }));
+      for (const text of ["Cost: T-shirts", "Teacher One paid", "25,000.00", "Teacher Two paid", "Staff A paid", "Xenon paid", "50,000.00", "Full cost", "100,000.00"]) assert.ok(html.includes(text), text);
+    }
+    assert.ok((await render(reportPage, q({ month: "2026-12" }))).includes("Nothing in Dec 2026."));
+    for (const [role, id] of [["STAFF", w.staff.id], ["TEACHER", teacherUserId]] as const) {
+      setSession(role, id);
+      for (const P of [reportPage, reportPrintPage]) await assert.rejects(render(P, q({ month: "2026-11" })), /NEXT_NOT_FOUND/);
+    }
+    setSession("ADMIN", w.admin.id);
+  });
+
   test("STAFF, TEACHER and a visitor get not-found on every salary-adjustment screen, and none of the pay data", async () => {
     for (const [role, id] of [["STAFF", w.staff.id], ["TEACHER", teacherUserId], [null, "nobody"]] as const) {
       setSession(role, id);
@@ -87,10 +105,10 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     }
   });
 
-  test("ADMIN sees the list with what people pay and what Xenon bears; junk months fall back to this month", async () => {
+  test("ADMIN sees the list saying who paid what and what Xenon paid; junk months fall back to this month", async () => {
     setSession("ADMIN", w.admin.id);
     const h = await render(listPage);
-    for (const t of ["T-shirts", "Shared expense", "Teacher One", "Teacher Two", "Staff A", "Agreed in the staff meeting", "100,000.00", "50,000.00"]) assert.ok(h.includes(t), t);
+    for (const t of ["T-shirts", "Cost 100,000.00", "Teacher One paid", "Teacher Two paid", "Staff A paid", "Xenon paid", "Full cost", "Agreed in the staff meeting", "50,000.00"]) assert.ok(h.includes(t), t);
     assert.ok((await render(listPage, q({ month: "banana" }))).includes("T-shirts"), "junk month = this month");
     assert.ok((await render(listPage, q({ month: "2026-10" }))).includes("No salary adjustments in Oct 2026"));
   });
@@ -114,12 +132,35 @@ describe("salary adjustment screens (rendered)", { skip: dbSkip }, () => {
     setSession("ADMIN", w.admin.id);
     const screen = await render(payslipsPage, q({ month: "2026-11" }));
     assert.ok(screen.includes("Adjustment: T-shirts"));
-    assert.ok(screen.includes("Owes Xenon 17000.00"), "8,000.00 - 25,000.00 = -17,000.00");
+    assert.ok(screen.includes("Owes Xenon 17,000.00"), "8,000.00 - 25,000.00 = -17,000.00");
     assert.ok(screen.includes("Recovered from teachers and staff (salary adjustments)"));
     const v = await render(voucherPage, q({ month: "2026-11", teacherId: String(t1) }));
-    assert.ok(v.includes("Salary adjustments") && v.includes("agreed 2026-11-10") && v.includes("Owes Xenon 17000.00"));
+    assert.ok(v.includes("Salary adjustments") && v.includes("agreed 10 Nov 2026") && v.includes("Owes Xenon 17,000.00"));
     // the all-teachers voucher run includes a teacher whose only line is an adjustment
     assert.ok((await render(voucherPage, q({ month: "2026-11" }))).includes("Teacher Two"));
+  });
+
+  test("the Settings switches leave parts off the teacher's screen and the printed sheet, and no amount changes", async () => {
+    const off = ["payslip_show_institute_percent", "payslip_show_institute_money", "payslip_show_gross", "payslip_show_adjustment_notes"];
+    await db.setting.createMany({ data: off.map((key) => ({ key, value: "off", label: key })) });
+    freezeClock("2026-12-02T06:00:00Z");
+    try {
+      setSession("TEACHER", teacherUserId);
+      const h = await render(payslipsPage);
+      assert.ok(h.includes("Owes Xenon 17,000.00") && h.includes("Teacher share"), "the pay itself is unchanged");
+      assert.ok(!h.includes("Institute share") && !h.includes("20.00%") && !h.includes("collected 10,000.00") && !h.includes("2,000.00"));
+
+      setSession("ADMIN", w.admin.id);
+      const v = await render(voucherPage, q({ month: "2026-11", teacherId: String(t1) }));
+      assert.ok(v.includes("Owes Xenon 17,000.00") && v.includes("Teacher share") && v.includes("Salary adjustments"));
+      assert.ok(!v.includes("Institute share") && !v.includes("Inst %") && !v.includes("Gross") && !v.includes(">Who paid what<") && !v.includes("agreed 10 Nov 2026"));
+      // the admin's own screen still shows everything
+      const admin = await render(payslipsPage, q({ month: "2026-11" }));
+      assert.ok(admin.includes("Institute share") && admin.includes("20.00%"));
+    } finally {
+      await db.setting.deleteMany({ where: { key: { in: off } } });
+      freezeClock(NOW);
+    }
   });
 
   test("a TEACHER sees only their own adjustment line, and only once the month is completed", async () => {

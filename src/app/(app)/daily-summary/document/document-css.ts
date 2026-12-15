@@ -107,6 +107,8 @@ export const DOCUMENT_CSS = `/*
   padding: 5px 6px; font-size: 13px; line-height: 18px; vertical-align: top; border-bottom: 1px solid #cfc7e6;
   overflow-wrap: anywhere;
 }
+.ds-table tr.top td { border-bottom: 0; padding-bottom: 1px; }
+.ds-table tr.lines td { padding: 0 6px 5px 16px; font-size: 12px; line-height: 16px; color: #4a4166; }
 .ds-table tfoot td { font-weight: 700; background: #faf8ff; border-top: 1px solid #cfc7e6; }
 .ds-table .r { text-align: right; }
 .ds-table .m { color: #4a4166; }

@@ -1,10 +1,5 @@
-"use client";
-
-import { useState } from "react";
-import { Download } from "lucide-react";
-
-import { downloadReportPdf } from "@/components/reports/report-pdf";
-import { Button } from "@/components/ui/button";
+import { friendlyDate } from "@/lib/friendly-date";
+import { DAY_COLORS, weekdayOf } from "@/lib/day-colors";
 import { HallIcon } from "@/lib/hall-icons";
 import type { TimetableReport } from "@/lib/report-timetable";
 import { agendaFor } from "@/lib/timetable-agenda";
@@ -18,56 +13,24 @@ import { TimetableAgenda } from "./timetable-agenda";
  */
 export function TimetableScreen({
   report,
-  subtitle,
   today,
+  pdf,
 }: {
   report: TimetableReport;
-  subtitle: string;
   /** "YYYY-MM-DD" in Colombo, decided on the server. */
   today: string;
+  pdf: React.ReactNode;
 }) {
-  const [exporting, setExporting] = useState(false);
   const rows = [...report.rows, ...(report.unassigned ? [report.unassigned] : [])];
 
-  async function exportPdf() {
-    setExporting(true);
-    try {
-      await downloadReportPdf({
-        filename: `xenon-timetable-${report.from}.pdf`,
-        title: "Timetable by hall",
-        subtitle,
-        tables: [
-          {
-            head: ["Hall", ...report.days.map((d) => `${d.label.slice(0, 3)} ${d.date.slice(8)}`)],
-            body: rows.map((r) => [
-              r.hall?.name ?? "No hall",
-              ...r.cells.map((list) =>
-                list.length === 0
-                  ? "—"
-                  : list
-                      .map((c) => `${c.startTime}-${c.endTime} ${c.course} (${c.teacher})`)
-                      .join("\n"),
-              ),
-            ]),
-          },
-        ],
-      });
-    } finally {
-      setExporting(false);
-    }
-  }
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground text-sm">
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold">
           {report.total} {report.total === 1 ? "class" : "classes"} this week
           {report.unassigned && ` · ${report.unassigned.total} with no hall`}
         </p>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={exportPdf} disabled={exporting}>
-          <Download className="size-3.5" aria-hidden />
-          {exporting ? "Preparing…" : "Download PDF"}
-        </Button>
+        {pdf}
       </div>
 
       {/* Below xl the grid would not fit, so the agenda stands in for it. */}
@@ -79,9 +42,9 @@ export function TimetableScreen({
             <tr>
               <th className="p-2 font-medium">Hall</th>
               {report.days.map((d) => (
-                <th key={d.date} className="p-2 font-medium">
+                <th key={d.date} className="p-2 font-bold text-white" style={{ backgroundColor: DAY_COLORS[weekdayOf(d.date)].solid }}>
                   {d.label}
-                  <span className="text-muted-foreground block text-xs font-normal">{d.date}</span>
+                  <span className="block text-xs font-normal">{friendlyDate(d.date)}</span>
                 </th>
               ))}
             </tr>
@@ -99,15 +62,15 @@ export function TimetableScreen({
                   <span className="text-muted-foreground block text-xs font-normal">{r.total}/week</span>
                 </th>
                 {r.cells.map((list, i) => (
-                  <td key={report.days[i].date} className="p-2">
+                  <td key={report.days[i].date} className="p-2" style={{ backgroundColor: DAY_COLORS[weekdayOf(report.days[i].date)].tint }}>
                     {list.length === 0 ? (
                       <span className="text-muted-foreground opacity-40">·</span>
                     ) : (
                       <ul className="space-y-1.5">
                         {list.map((c) => (
                           <li key={c.key}>
-                            <span className="block tabular-nums">{c.startTime}–{c.endTime}</span>
-                            <span className="block">{c.course}</span>
+                            <span className="block font-extrabold tabular-nums">{c.startTime}–{c.endTime}</span>
+                            <span className="block font-bold">{c.course}</span>
                             <span className="text-muted-foreground block text-xs">
                               {c.teacher}
                               {c.overridden && " · moved here for the day"}

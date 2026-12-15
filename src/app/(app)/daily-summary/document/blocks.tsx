@@ -21,12 +21,14 @@ export type DocBlockDef = {
 type Col = { label: string; w: number; right?: boolean };
 
 function DocTable({
-  id, title, cols, rows, foot, note, slice,
+  id, title, cols, rows, subs, foot, note, slice,
 }: {
   id: string;
   title: string;
   cols: Col[];
   rows: ReactNode[][];
+  /** Small lines across the table under a row. A row and its lines are ONE unit: they never part over a page break. */
+  subs?: (string[] | undefined)[];
   foot?: ReactNode[];
   note?: ReactNode;
   slice?: Placement;
@@ -34,6 +36,7 @@ function DocTable({
   const a = slice?.rowStart ?? 0;
   const b = slice?.rowEnd ?? rows.length;
   const showTail = !slice || slice.last;
+  const cells = (r: ReactNode[]) => r.map((cell, j) => <td key={j} className={cols[j].right ? "r" : undefined}>{cell}</td>);
   return (
     <section className="ds-sec" data-block={id}>
       {slice?.continued ? <p className="ds-cont">{title} (continued)</p> : <h3 className="ds-h">{title}</h3>}
@@ -42,13 +45,27 @@ function DocTable({
         <thead data-part="thead">
           <tr>{cols.map((c, i) => <th key={i} className={c.right ? "r" : undefined}>{c.label}</th>)}</tr>
         </thead>
-        <tbody>
-          {rows.slice(a, b).map((r, i) => (
-            <tr key={a + i} data-row>
-              {r.map((cell, j) => <td key={j} className={cols[j].right ? "r" : undefined}>{cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
+        {subs?.some(Boolean) ? (
+          rows.slice(a, b).map((r, i) => {
+            const sub = subs[a + i];
+            return (
+              <tbody key={a + i} data-row>
+                <tr className={sub ? "top" : undefined}>{cells(r)}</tr>
+                {sub && (
+                  <tr className="lines">
+                    <td colSpan={cols.length}>{sub.map((t, k) => <div key={k}>{t}</div>)}</td>
+                  </tr>
+                )}
+              </tbody>
+            );
+          })
+        ) : (
+          <tbody>
+            {rows.slice(a, b).map((r, i) => (
+              <tr key={a + i} data-row>{cells(r)}</tr>
+            ))}
+          </tbody>
+        )}
         {showTail && foot && (
           <tfoot>
             <tr>{foot.map((cell, j) => <td key={j} className={cols[j].right ? "r" : undefined}>{cell}</td>)}</tr>
@@ -139,7 +156,7 @@ function IncomeBlock({ m }: { m: DocModel }) {
               {m.otherIn.rows.some((r) => r.how !== "Cash") && <Kv label="Other income by bank transfer (not in the drawer)" value={m.otherIn.bank} />}
             </>
           )}
-          <p className="ds-note">Staff advances are inside Xenon expenses and counted once.</p>
+          {m.deductions.some((d) => d.kind === "Staff advance") && <p className="ds-note">Staff advances are inside Xenon expenses and counted once.</p>}
         </div>
         {f && (
           <div>
@@ -218,12 +235,12 @@ export function makeBlocks(m: DocModel): DocBlockDef[] {
         rows={m.courses.length === 0
           ? [NONE(8, "No payments")]
           : m.courses.map((c) => [c.course, c.teacher, c.paid, c.full, c.half, c.quarter, c.free, c.amount])}
+        subs={m.courses.map((c) => c.lines)}
         foot={["Class fees", "", "", "", "", "", "", m.classFees]}
         note={
           <>
             {m.reconcileWarning && <><b>{m.reconcileWarning}</b>{" "}</>}
-            {m.noPaymentCourses.length > 0 && <>No payments: {m.noPaymentCourses.join(", ")}. </>}
-            Half is the Half fee tier.
+            Paid, Full, Half, 25% and Free count students; the amount counts every month they paid. Half is the Half fee tier.
             {m.includedNote && <> {m.includedNote}</>}
           </>
         } />

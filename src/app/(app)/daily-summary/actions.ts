@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
 import { resolveRange } from "@/lib/daily-summary-dates";
 import { db } from "@/lib/db";
+import { reportFor } from "@/lib/staff-advance";
 import { dailySummary, type DailySummary } from "@/lib/reports";
 
 import { splitSigners, type Signer } from "./signer-lists";
@@ -21,12 +22,12 @@ export async function loadDailySummary(
   from: string,
   to: string,
 ): Promise<DailySummary> {
-  await requireRole([...OPERATIONAL]);
+  const user = await requireRole([...OPERATIONAL]);
 
   // A REAL calendar day in 2000..2100 or today (the old regex let "2026-13-45" through and crashed the
   // page); a reversed range is swapped and one longer than a year is cut.
   const range = resolveRange(from, to, colomboNow().date);
-  return dailySummary(range.from, range.to);
+  return reportFor(user.role, await dailySummary(range.from, range.to));
 }
 
 

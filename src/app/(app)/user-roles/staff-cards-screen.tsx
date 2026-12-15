@@ -1,19 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { Ban, Nfc, Printer, QrCode } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
+import { Ban, Lock, Nfc, QrCode } from "lucide-react";
 
-import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { friendlyDate } from "@/lib/friendly-date";
 import { to12Hour } from "@/lib/colombo-time";
 
+import { CardField } from "./card-field";
 import {
-  createStaffQr, enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal,
-  type ActionState, type CardRow, type QrResult, type StaffCardsView, type StaffCardUser, type TerminalRow,
+  enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal, unlockAccount,
+  type ActionState, type CardRow, type StaffCardsView, type StaffCardUser, type TerminalRow,
 } from "./staff-card-actions";
 
 const EMPTY: ActionState = { ok: false };
@@ -21,38 +22,31 @@ const when = (isoText: string | null) => {
   if (!isoText) return "never";
   const d = new Date(isoText);
   const colombo = new Date(d.getTime() + 5.5 * 3_600_000).toISOString();
-  return `${colombo.slice(0, 10)} ${to12Hour(colombo.slice(11, 16))}`;
+  return `${friendlyDate(colombo.slice(0, 10))}, ${to12Hour(colombo.slice(11, 16))}`;
 };
 
 export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
   const [adding, setAdding] = useState<StaffCardUser | null>(null);
   const [revoking, setRevoking] = useState<{ card: CardRow; who: string } | null>(null);
-  const [qr, setQr] = useState<{ who: string; result: Extract<QrResult, { ok: true }> } | null>(null);
-  const [qrError, setQrError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   const [terminalAction, setTerminalAction] = useState<{ kind: "rename" | "revoke"; row: TerminalRow } | null>(null);
 
-  const makeQr = (u: StaffCardUser) => {
-    setQrError(null);
-    start(async () => {
-      const r = await createStaffQr(u.userId, "");
-      if (r.ok) setQr({ who: u.name, result: r });
-      else setQrError(r.error);
-    });
-  };
 
-  return (
-    <div className="space-y-6">
-      <section aria-label="Staff cards" className="space-y-3">
-        <h2 className="text-lg font-semibold">Staff cards and QR codes</h2>
-        <p className="text-muted-foreground text-sm">A STAFF login can sign in by tapping its card or scanning its QR on a terminal that has been signed in with a password once. Cards of students are refused. ADMIN and TEACHER logins never use cards.</p>
-        {qrError && <p role="alert" className="text-destructive text-sm">{qrError}</p>}
-        {view.users.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">There are no STAFF logins yet.</p>}
-        <ul className="space-y-3">
-          {view.users.map((u) => (
-            <li key={u.userId} className={`rounded-xl border p-3 ${u.active ? "" : "bg-muted"}`}>
-              <p className="font-medium">{u.name} <span className="text-muted-foreground text-xs">{u.username}{u.active ? "" : " · inactive"}</span></p>
-              {u.cards.length === 0 && <p className="text-muted-foreground text-sm">No card yet.</p>}
+  const activeUsers = view.users.filter((u) => u.active);
+  const inactiveUsers = view.users.filter((u) => !u.active);
+  // One row renderer for both lists, so an inactive login keeps every control it had (revoke, etc.).
+  const renderUsers = (list: typeof view.users) =>
+    list.map((u) => (
+            <li key={u.userId} className={`py-2 ${u.active ? "" : "bg-muted px-2"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 text-sm font-medium break-words">
+                  {u.name} <span className="text-muted-foreground text-xs font-normal">{u.username.toLowerCase() === u.name.toLowerCase() ? "" : u.username}{u.active ? "" : " · inactive"}</span>
+                  {u.cards.length === 0 && <span className="text-muted-foreground block text-xs font-normal">No card yet</span>}
+                </p>
+                {u.active && (
+                  <Button variant="outline" className="min-h-11 shrink-0 gap-1.5" onClick={() => setAdding(u)}><Nfc className="size-4" aria-hidden />Add card</Button>
+                )}
+              </div>
+              {u.lockedUntil && <LockedRow user={u} />}
               <ul className="mt-1 divide-y">
                 {u.cards.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -68,20 +62,27 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
                   </li>
                 ))}
               </ul>
-              {u.active && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setAdding(u)}><Nfc className="size-4" aria-hidden />Add card</Button>
-                  <Button variant="outline" className="min-h-11 gap-1.5" disabled={pending} onClick={() => makeQr(u)}><QrCode className="size-4" aria-hidden />Add QR</Button>
-                </div>
-              )}
             </li>
-          ))}
-        </ul>
-      </section>
+    ));
 
-      <section aria-label="Registered terminals" className="space-y-3">
-        <h2 className="text-lg font-semibold">Registered terminals</h2>
-        <p className="text-muted-foreground text-sm">A device becomes a terminal when someone signs in on it with a password (while Staff quick login is on in Settings). Revoking one stops card sign-in there at once and ends the sessions that came from it.</p>
+  return (
+    <div className="divide-y rounded-xl border">
+      <details id="cards" className="scroll-mt-20"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">Staff cards</summary><div className="space-y-3 p-3 pt-0">
+        <p className="text-muted-foreground text-sm">Staff only. The card works on a device where someone has signed in with a password once. Student cards are refused.</p>
+        {view.users.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">There are no STAFF logins yet.</p>}
+        <ul className="divide-y">{renderUsers(activeUsers)}</ul>
+        {inactiveUsers.length > 0 && (
+          <details className="rounded-xl border">
+            <summary className="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">
+              Inactive logins ({inactiveUsers.length})
+            </summary>
+            <ul className="divide-y px-3">{renderUsers(inactiveUsers)}</ul>
+          </details>
+        )}
+      </div></details>
+
+      <details id="terminals" className="scroll-mt-20"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">Registered terminals</summary><div className="space-y-3 p-3 pt-0">
+        <p className="text-muted-foreground text-sm">A password sign-in makes a device a terminal (when Staff quick login is on). Revoke stops card sign-in there.</p>
         {view.terminals.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm">No terminal yet.</p>}
         <ul className="space-y-2">
           {view.terminals.map((t) => (
@@ -95,50 +96,30 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
             </li>
           ))}
         </ul>
-      </section>
+      </div></details>
 
-      <section aria-label="Recent card sign-ins" className="space-y-2">
-        <h2 className="text-lg font-semibold">Recent sign-in attempts</h2>
-        <p className="text-muted-foreground text-xs">The last 25. The card number or QR text is never kept.</p>
+      <details id="recent" className="scroll-mt-20"><summary className="flex min-h-12 cursor-pointer items-center px-3 text-sm font-medium">Recent sign-in attempts</summary><div className="space-y-3 p-3 pt-0">
+        <p className="text-muted-foreground text-xs">The last 25. The card number is never kept.</p>
         <ul className="divide-y rounded-xl border text-sm">
           {view.events.map((e) => (
             <li key={e.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
-              <span>{when(e.at)} · {e.method.toLowerCase()} · {e.outcome.toLowerCase().replace(/_/g, " ")}</span>
+              <span>{when(e.at)} · {e.unlockedBy ? `unlocked by ${e.unlockedBy}` : `${e.method.toLowerCase()} · ${e.outcome.toLowerCase().replace(/_/g, " ")}`}</span>
               <span className="text-muted-foreground">{e.who ?? ""} {e.terminal ?? ""}</span>
             </li>
           ))}
           {view.events.length === 0 && <li className="px-3 py-3 text-center">Nothing yet.</li>}
         </ul>
-      </section>
+      </div></details>
 
       {adding && <AddCardDialog user={adding} onClose={() => setAdding(null)} />}
       {revoking && <RevokeDialog card={revoking.card} who={revoking.who} onClose={() => setRevoking(null)} />}
       {terminalAction && <TerminalDialog action={terminalAction} onClose={() => setTerminalAction(null)} />}
-      {qr && (
-        <Dialog open onOpenChange={(o) => !o && setQr(null)}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>QR for {qr.who}</DialogTitle>
-              <DialogDescription>Print it now. It is shown only once: after you close this, make a new one if it is lost.</DialogDescription>
-            </DialogHeader>
-            <div id="staff-qr" className="mx-auto w-56 bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: qr.result.svg }} />
-            <DialogFooter className="gap-2">
-              <Button variant="outline" className="min-h-11 gap-2" onClick={() => window.print()}><Printer className="size-4" aria-hidden />Print</Button>
-              <Button className="min-h-11" onClick={() => setQr(null)}>Done</Button>
-            </DialogFooter>
-            <style>{`@media print { body * { visibility: hidden !important; } #staff-qr, #staff-qr * { visibility: visible !important; } #staff-qr { position: absolute; left: 0; top: 0; width: 60mm; } }`}</style>
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   );
 }
 
 function AddCardDialog({ user, onClose }: { user: StaffCardUser; onClose: () => void }) {
   const [state, action, pending] = useActionState(enrollNfcCard, EMPTY);
-  const [uid, setUid] = useState("");
-  const [label, setLabel] = useState(state.values?.label ?? "");
-  const nfc = useNfcScan((read) => setUid(read));
   useEffect(() => {
     if (state.ok) onClose();
   }, [state.ok, onClose]);
@@ -151,20 +132,11 @@ function AddCardDialog({ user, onClose }: { user: StaffCardUser; onClose: () => 
             <DialogTitle>Add a card for {user.name}</DialogTitle>
             <DialogDescription>Tap the card on this device, or type its UID. A student&apos;s card is refused.</DialogDescription>
           </DialogHeader>
-          <Button type="button" variant="outline" className="min-h-11 w-full gap-2" disabled={nfc.support === "unsupported"} onClick={() => nfc.start()}><Nfc className="size-4" aria-hidden />{nfc.scanning ? "Tap the card now…" : "Tap the card"}</Button>
-          {nfc.error && <p role="alert" className="text-destructive text-sm">{nfc.error}</p>}
-          <div className="space-y-2">
-            <Label htmlFor="uid">Card UID</Label>
-            <Input id="uid" name="uid" value={uid} onChange={(e) => setUid(e.target.value)} autoComplete="off" autoCapitalize="characters" className="h-11 font-mono" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="label">Label (optional)</Label>
-            <Input id="label" name="label" value={label} onChange={(e) => setLabel(e.target.value)} autoComplete="off" className="h-11" />
-          </div>
+          <CardField start={state.values?.uid ?? ""} required title="Card" />
           {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>Close</Button>
-            <Button type="submit" className="min-h-11" disabled={pending || uid.trim() === ""}>Save card</Button>
+            <Button type="submit" className="min-h-11" disabled={pending}>Save card</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -224,5 +196,22 @@ function TerminalDialog({ action: a, onClose }: { action: { kind: "rename" | "re
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A locked login: say so with an icon and words, and give an admin the one button that ends the lock now. */
+function LockedRow({ user }: { user: StaffCardUser }) {
+  const [state, action, pending] = useActionState(unlockAccount, EMPTY);
+  const n = user.failedLoginCount ?? 0;
+  return (
+    <form action={action} className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[#E8851C] bg-[#FFE9CF] p-2.5">
+      <input type="hidden" name="userId" value={user.userId} />
+      <Lock className="size-5 shrink-0 text-[#6B3200]" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-semibold text-[#6B3200]">
+        Locked until {when(user.lockedUntil ?? null)}{n > 0 ? ` · ${n} wrong password${n === 1 ? "" : "s"}` : ""}
+      </p>
+      <Button type="submit" className="min-h-11" disabled={pending}>{pending ? "Unlocking…" : "Unlock now"}</Button>
+      {state.error && <p role="alert" className="text-destructive w-full text-sm">{state.error}</p>}
+    </form>
   );
 }

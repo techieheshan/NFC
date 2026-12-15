@@ -269,3 +269,121 @@
     transform: scaleX(1);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Sign-in page. The rings round the logo are the card-reader signal (rings
+   moving = a staff card will sign in; none = use the password). They show
+   only while the browser says the reader is really scanning. Same rule as the
+   attendance counter's `xenon-ring`, bigger and brighter because staff glance
+   at it in a hurry. The two big glows and the small bubbles ALWAYS move
+   (Kavin, 15 Dec 2026): they are filled soft circles drifting about the page,
+   a different shape and a different movement from the outlined rings round
+   the logo, so they never say anything about the reader.
+
+   `transform` and `opacity` only — no standalone translate/scale (Chrome 104).
+   For anyone who asks for less motion the rings do not move but a still ring
+   stays, because "no ring" would read as "reader off".
+--------------------------------------------------------------------------- */
+@keyframes xenon-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes xenon-card-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  75% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes xenon-drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(18px, -14px);
+  }
+}
+
+/* A small bubble rising and fading, then starting again from the bottom. */
+@keyframes xenon-bubble {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-75vh);
+    opacity: 0;
+  }
+}
+
+.xenon-drift {
+  animation: xenon-drift 9s ease-in-out infinite;
+}
+
+.xenon-bubble {
+  animation: xenon-bubble 9s ease-in infinite;
+}
+
+.xenon-rise {
+  animation: xenon-rise 0.6s ease-out both;
+}
+
+.xenon-rise-late {
+  animation: xenon-rise 0.6s ease-out 0.15s both;
+}
+
+.xenon-card-ring {
+  border: 3px solid rgba(255, 255, 255, 0.95);
+  animation: xenon-card-ring 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.xenon-card-ring-2 {
+  animation-delay: 0.8s;
+}
+
+.xenon-card-ring-3 {
+  animation-delay: 1.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xenon-rise,
+  .xenon-rise-late,
+  .xenon-drift,
+  .xenon-bubble {
+    animation: none;
+  }
+
+  .xenon-bubble {
+    opacity: 0.5;
+  }
+
+  .xenon-card-ring {
+    animation: none;
+    transform: scale(1.45);
+    opacity: 0.7;
+  }
+
+  .xenon-card-ring-2,
+  .xenon-card-ring-3 {
+    opacity: 0;
+  }
+}

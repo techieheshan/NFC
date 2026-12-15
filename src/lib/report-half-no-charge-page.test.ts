@@ -29,6 +29,18 @@ const html = async (q: Record<string, string | string[] | undefined> = { month: 
   renderToStaticMarkup(await Page({ searchParams: Promise.resolve(q) }));
 const count = (text: string, re: RegExp) => (text.match(re) ?? []).length;
 
+/** The filter buttons of one row ("Show", "Taken by"): each link's words, address and whether it is the chosen one. */
+function filterLinks(out: string, nav: string) {
+  const block = new RegExp(`<nav aria-label="${nav}"[^>]*>(.*?)</nav>`).exec(out)?.[1] ?? "";
+  return [...block.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map((m) => ({
+    text: m[2],
+    href: (/href="([^"]*)"/.exec(m[1])?.[1] ?? "").replace(/&amp;/g, "&"),
+    on: m[1].includes('aria-current="true"'),
+  }));
+}
+const chosen = (out: string, nav: string) => filterLinks(out, nav).filter((l) => l.on).map((l) => l.text).join("|");
+const shownMonth = (out: string) => /data-month="(\d{4}-\d{2})"/.exec(out)?.[1];
+
 describe("the /reports/half-no-charge page against a real database", { skip: dbSkip }, () => {
   before(async () => {
     handle = await openTestDatabase();
@@ -91,8 +103,19 @@ describe("the /reports/half-no-charge page against a real database", { skip: dbS
     // staff: Half 1 (1250.00), No charge 1 (the second is cancelled), 3 months of 4 -> "2 of 3 (67%)"; admin: Half 1, 1 of 2 (50%)
     assert.match(out, /Sadun Staff<\/td><td[^>]*>1<\/td><td[^>]*>1250\.00<\/td><td[^>]*>1<\/td><td[^>]*>2 of 3 \(67%\)<\/td>/);
     assert.match(out, /Total<\/td><td[^>]*>2<\/td><td[^>]*>2500\.00<\/td><td[^>]*>1<\/td><td[^>]*>3 of 5<\/td>/);
-    assert.match(out, /<form [^>]*method="get"[^>]*action="\/reports\/half-no-charge"|<form [^>]*action="\/reports\/half-no-charge"[^>]*method="get"/);
-    for (const needle of ['name="month"', 'name="staff"', 'name="mode"', "Everyone", "Half months only", "No-charge months only"]) assert.ok(out.includes(needle), needle);
+    assert.equal(shownMonth(out), "2026-11");
+    assert.deepEqual(filterLinks(out, "Show").map((l) => [l.text, l.href]), [
+      ["Both", "/reports/half-no-charge?month=2026-11"],
+      ["Half month", "/reports/half-no-charge?month=2026-11&mode=half"],
+      ["No charge", "/reports/half-no-charge?month=2026-11&mode=nocharge"],
+    ]);
+    const takers = filterLinks(out, "Taken by");
+    assert.equal(takers[0].text, "Everyone");
+    assert.equal(takers.find((l) => l.text === "Sadun Staff")?.href, `/reports/half-no-charge?month=2026-11&staff=${w.staff.id}`);
+    assert.ok(takers.some((l) => l.text === w.admin.username));
+    assert.equal(chosen(out, "Show"), "Both");
+    assert.equal(chosen(out, "Taken by"), "Everyone");
+    assert.ok(!/<select|type="month"/.test(out), "no native list or month box");
     assert.ok(out.includes("Counts and totals cover every row in this filter."));
     assert.ok(out.includes("no waived value is shown"));
   });
@@ -121,7 +144,7 @@ describe("the /reports/half-no-charge page against a real database", { skip: dbS
     assert.ok(/<\/svg>No charge<\/span>/.test(await html({ month: "2026-11" })), "control: both modes show a No-charge chip");
     assert.ok(!/<\/svg>No charge<\/span>/.test(half), "Half only: no No-charge row chip");
     assert.ok(/Half month<\/span>/.test(half));
-    assert.match(half, /<option value="half" selected/);
+    assert.equal(chosen(half, "Show"), "Half month");
     for (const junk of [{ month: "garbage" }, { month: "2026-13" }, { month: "2026-11", mode: "bogus", staff: "no-such-user" }]) {
       const out = await html(junk);
       assert.ok(out.includes("Half and No-charge months") && !out.includes("Nothing recorded in"), JSON.stringify(junk));
@@ -180,44 +203,20 @@ describe("the /reports/half-no-charge page against a real database", { skip: dbS
     assert.ok(!out.includes(">Cancelled<"), "no cancelled row is in the list, so no Cancelled chip");
   });
 
-  /** The `<form>` element of the page tree, with its React key. */
-  type El = { type?: unknown; key?: string | null; props?: { children?: unknown } };
-  function findForm(node: unknown): El | null {
-    if (Array.isArray(node)) {
-      for (const n of node) {
-        const f = findForm(n);
-        if (f) return f;
-      }
-      return null;
-    }
-    if (node && typeof node === "object") {
-      const el = node as El;
-      if (el.type === "form") return el;
-      return findForm(el.props?.children);
-    }
-    return null;
-  }
-  const formKey = async (q: Record<string, string>) => findForm(await Page({ searchParams: Promise.resolve(q) }))?.key;
-
-  test("F4: the filter form is keyed on month|person|kind, so 'This month' remounts it and the selects reset", async () => {
+  test("F4: the filter buttons follow the address, keep each other, and 'This month' clears them all", async () => {
     setSession("ADMIN", w.admin.id);
-    const filtered = await formKey({ month: "2026-11", staff: w.staff.id, mode: "half" });
-    const reset = await formKey({}); // what the "This month" link (no query) renders
-    assert.equal(filtered, `2026-11|${w.staff.id}|HALF`);
-    assert.match(String(reset), /^\d{4}-\d{2}\|\|$/);
-    assert.notEqual(filtered, reset, "a different signature: React remounts the form and the selects take their new defaults");
-    // each part of the signature matters on its own
-    const keys = new Set([
-      await formKey({ month: "2026-11" }),
-      await formKey({ month: "2026-10" }),
-      await formKey({ month: "2026-11", mode: "half" }),
-      await formKey({ month: "2026-11", mode: "nocharge" }),
-      await formKey({ month: "2026-11", staff: w.staff.id }),
-      await formKey({ month: "2026-11", staff: w.admin.id }),
-    ]);
-    assert.equal(keys.size, 6);
-    // junk is ignored in the key too (it is built from the VALIDATED values)
-    assert.equal(await formKey({ month: "2026-11", staff: "no-such-user", mode: "bogus" }), await formKey({ month: "2026-11" }));
+    const out = await html({ month: "2026-10", staff: w.staff.id, mode: "half" });
+    assert.equal(shownMonth(out), "2026-10");
+    assert.equal(chosen(out, "Show"), "Half month");
+    assert.equal(filterLinks(out, "Show").find((l) => l.text === "No charge")?.href, `/reports/half-no-charge?month=2026-10&staff=${w.staff.id}&mode=nocharge`);
+    assert.equal(filterLinks(out, "Taken by").find((l) => l.text === "Everyone")?.href, "/reports/half-no-charge?month=2026-10&mode=half");
+    assert.equal(filterLinks(out, "This month")[0]?.href, "/reports/half-no-charge");
+    const current = await html({});
+    assert.deepEqual([chosen(current, "Show"), chosen(current, "Taken by"), filterLinks(current, "This month").length], ["Both", "Everyone", 0]);
+    // junk is not carried on into any button
+    const junk = await html({ month: "2026-11", staff: "no-such-user", mode: "bogus" });
+    assert.ok(!junk.includes("no-such-user") && !junk.includes("bogus"));
+    assert.deepEqual([chosen(junk, "Show"), chosen(junk, "Taken by")], ["Both", "Everyone"]);
   });
 
   test("F5: a well-formed month outside 2000-2100 is junk — the page shows the CURRENT month, it does not crash", async () => {
@@ -226,12 +225,11 @@ describe("the /reports/half-no-charge page against a real database", { skip: dbS
     for (const month of ["0999-05", "0000-01", "1999-12", "2101-01", "9999-12", "10000-01", "2026-13", "2026-00", "garbage", ""]) {
       const out = await html({ month });
       assert.ok(out.includes("Half and No-charge months"), month);
-      assert.match(out, /name="month"[^>]*value="\d{4}-\d{2}"/);
-      const shown = /name="month"[^>]*value="(\d{4}-\d{2})"/.exec(out)?.[1];
-      assert.equal(shown, /name="month"[^>]*value="(\d{4}-\d{2})"/.exec(current)?.[1], `${JSON.stringify(month)} falls back to the current month`);
+      assert.match(String(shownMonth(out)), /^\d{4}-\d{2}$/);
+      assert.equal(shownMonth(out), shownMonth(current), `${JSON.stringify(month)} falls back to the current month`);
     }
     // the edges of the range are valid
-    for (const month of ["2000-01", "2100-12"]) assert.match(await html({ month }), new RegExp(`value="${month}"`));
+    for (const month of ["2000-01", "2100-12"]) assert.equal(shownMonth(await html({ month })), month);
   });
 
   test("F10: a former-role taker is named on the page (table, cards, person filter), never a dash, and can be filtered on", async () => {
@@ -249,10 +247,11 @@ describe("the /reports/half-no-charge page against a real database", { skip: dbS
     });
     const out = await html({ month: "2027-04" });
     assert.ok(out.includes("fay.former (former role)"));
-    assert.match(out, new RegExp(`<option value="${fay.id}">fay\\.former \\(former role\\)</option>`), "offered in the person filter");
+    const offered = (page: string) => filterLinks(page, "Taken by").find((l) => l.text === "fay.former (former role)");
+    assert.ok(offered(out)?.href.includes(`staff=${fay.id}`), "offered in the person filter");
     assert.ok(!/<td[^>]*>—<\/td>/.test(out) && !out.includes("Unknown user"), "no dash for a taker");
     const only = await html({ month: "2027-04", staff: fay.id });
-    assert.match(only, new RegExp(`<option value="${fay.id}" selected`), "the filter keeps the former taker selected");
+    assert.equal(offered(only)?.on, true, "the filter keeps the former taker selected");
     assert.ok(only.includes("fay.former (former role)") && only.includes("1250.00"));
   });
 

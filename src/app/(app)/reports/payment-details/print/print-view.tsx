@@ -15,7 +15,7 @@ import { PRINT_CSS } from "./print-css";
 const CONT_LABEL = 20; // the "(continued)" line above a repeated header
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
-function measure(root: HTMLElement, defs: PrintBlock[]): Block[] {
+export function measure(root: HTMLElement, defs: PrintBlock[]): Block[] {
   return defs.map((def) => {
     const el = root.querySelector<HTMLElement>(`[data-block="${def.id}"]`);
     if (!el) return { id: def.id, height: 0 };

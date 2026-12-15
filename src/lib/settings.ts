@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 
 import { db } from "@/lib/db";
+import { PAYSLIP_PARTS, payslipShowFrom, type PayslipShow } from "@/lib/payslip-display";
 
 /**
  * Reads a `Setting` row. Business values live in the database so the institute
@@ -72,6 +73,8 @@ export type SettingSpec = {
   kind: SettingKind;
   /** Used when the row does not exist yet. */
   fallback: string;
+  /** Listed in its own section of the Settings screen. */
+  group?: "payslip";
 };
 
 export const SETTING_SPECS: SettingSpec[] = [
@@ -166,6 +169,7 @@ export const SETTING_SPECS: SettingSpec[] = [
     kind: "toggle",
     fallback: "on",
   },
+  ...PAYSLIP_PARTS.map((p): SettingSpec => ({ key: p.key, label: p.label, help: p.help, kind: "toggle", fallback: "on", group: "payslip" })),
 ];
 
 /** A toggle's value, with the spec's default when the row is absent. */
@@ -173,6 +177,12 @@ export async function getToggle(key: string): Promise<boolean> {
   const spec = SETTING_SPECS.find((s) => s.key === key);
   const raw = (await getSetting(key)) ?? spec?.fallback ?? "off";
   return raw === "on";
+}
+
+/** Which parts of a payslip are switched on. */
+export async function getPayslipShow(): Promise<PayslipShow> {
+  const byKey = await readSettings();
+  return payslipShowFrom((key) => byKey[key]);
 }
 
 /** Every spec with its current value — what the Settings screen renders. */

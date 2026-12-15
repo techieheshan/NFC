@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, UserRound } from "lucide-react";
@@ -26,13 +26,14 @@ import {
 } from "@/lib/payment-charge";
 import { friendlyDate } from "@/lib/friendly-date";
 import type { MonthDetail, PaymentView } from "@/lib/payment-view";
-import { setVoiceEnabled, VOICE } from "@/lib/voice";
+import { setVoiceEnabled, VOICE, payClip, say, takeCardTap } from "@/lib/voice";
 
 import { ComboSheet } from "./combo-sheet";
 import { CourseCard, type PickedMonth } from "./course-card";
 import { MonthDetailSheet } from "./month-detail";
 import { BackMonthConfirm } from "./back-month-confirm";
 import { MonthSheet } from "./month-sheet";
+import { playReject } from "../attendance/sounds";
 import { RecordedNoCharge } from "./recorded-no-charge";
 
 type Props = {
@@ -74,6 +75,12 @@ function CheckBox({ checked }: { checked: boolean }) {
 
 export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled }: Props) {
   if (voiceEnabled !== undefined) setVoiceEnabled(voiceEnabled);
+  // Opened by a card tap: say whether the classes are paid. Words only; nothing is chosen or charged by this.
+  useEffect(() => {
+    if (!takeCardTap(view.student.id)) return;
+    const clip = payClip(view.courses);
+    if (clip) say(clip);
+  }, [view.student.id, view.courses]);
 
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -142,6 +149,7 @@ export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled
             else setReceipt(res.receipt);
           } else {
             setError(res.error);
+            playReject();
             // The combo question is the server's and can change between the page loading and the
             // tap (midnight, a class marked): reload the cards so the screen shows what it now asks.
             if (res.error === DECISION_MISSING) router.refresh();
@@ -152,6 +160,7 @@ export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled
           setError(
             "Couldn't reach the server, so this payment may not have gone through. Check Receipts before trying again, so nobody is charged twice.",
           );
+          playReject();
         } finally {
           inFlight.current = false;
         }
@@ -317,16 +326,16 @@ export function StudentScreen({ view, takePayment, loadMonthDetail, voiceEnabled
             </span>
           </div>
         )}
-
-        {error && (
-          <p role="alert" className="rounded-2xl border border-[#D64545] bg-[#FDE0E0] px-4 py-3 text-sm font-medium text-[#8A1C1C]">
-            {error}
-          </p>
-        )}
       </div>
 
       {/* The bar is the last thing in the page, so the last card always ends above it. */}
       <div className="sticky bottom-0 z-10 border-t border-[#E1DAF0] bg-background px-4 py-3 lg:px-8">
+        {/* In the bar, not at the end of the list: there it can be below the screen and Take payment looks as if it did nothing. */}
+        {error && (
+          <p role="alert" className="mx-auto mb-3 w-full max-w-lg rounded-2xl border border-[#D64545] bg-[#FDE0E0] px-4 py-3 text-sm font-medium text-[#8A1C1C]">
+            {error}
+          </p>
+        )}
         <div className="mx-auto flex w-full max-w-lg items-center gap-4">
           <div className="min-w-0">
             <p className="text-sm text-[#5B5670]">Total</p>

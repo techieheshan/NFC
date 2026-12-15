@@ -19,6 +19,7 @@ export default async function SubjectsPage() {
       createAction={createSubject}
       updateAction={updateSubject}
       toggleAction={setSubjectActive}
+      icons
     />
   );
 }

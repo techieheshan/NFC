@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { PaymentKind } from "@prisma/client";
 
+import { ReportHeader } from "@/app/(app)/reports/_ui/parts";
+import { DateBox, SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
@@ -102,14 +104,12 @@ export async function PaymentsSearchPage({ searchParams }: PageProps<"/search">)
         ].filter(Boolean).join(" · ");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Read-only. Card numbers match on any part, so the last few printed
-          digits are enough.
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <ReportHeader
+        title="Search"
+        hint="Read-only. Card numbers match on any part, so the last few printed digits are enough."
+        back={{ href: "/search", label: "Back" }}
+      />
 
       {/* The card front door. Tapping opens the profile directly — the same
           continuous reader the attendance counter arms. */}
@@ -127,20 +127,15 @@ export async function PaymentsSearchPage({ searchParams }: PageProps<"/search">)
       {/* Plain GET forms: filters are searchParams, so a search is a fresh
           server render and the URL is shareable. Works before hydration. */}
       {tab === "students" ? (
-        <form className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+        <form className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2">
           <input type="hidden" name="tab" value="students" />
           <Field id="card" label="Card number (any part)" defaultValue={studentFilters.card} placeholder="e.g. 0007" />
           <Field id="name" label="Name" defaultValue={studentFilters.name} />
           <Field id="school" label="School" defaultValue={studentFilters.school} />
-          <div className="space-y-2">
-            <label htmlFor="gradeId" className="block text-sm font-medium">Grade</label>
-            <select id="gradeId" name="gradeId" className={`${FIELD} w-full`} defaultValue={studentFilters.gradeId ?? ""}>
-              <option value="">Any grade</option>
-              {grades.map((g) => (
-                <option key={g.id} value={g.id}>{g.label}</option>
-              ))}
-            </select>
-          </div>
+          <SelectBox
+            name="gradeId" label="Grade" defaultValue={String(studentFilters.gradeId ?? "")}
+            options={[{ value: "", label: "Any grade" }, ...grades.map((g) => ({ value: String(g.id), label: g.label }))]}
+          />
           <Field id="nic" label="NIC" defaultValue={studentFilters.nic} />
           <div className="flex items-end gap-2">
             <Button type="submit">Search</Button>
@@ -152,34 +147,20 @@ export async function PaymentsSearchPage({ searchParams }: PageProps<"/search">)
           </div>
         </form>
       ) : (
-        <form className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+        <form className="grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2">
           <input type="hidden" name="tab" value="payments" />
           <Field id="student" label="Student (card number or name)" defaultValue={paymentFilters.student} />
-          <div className="space-y-2">
-            <label htmlFor="kind" className="block text-sm font-medium">Kind</label>
-            <select id="kind" name="kind" className={`${FIELD} w-full`} defaultValue={paymentFilters.kind ?? ""}>
-              <option value="">All kinds</option>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="from" className="block text-sm font-medium">From</label>
-            <input id="from" name="from" type="date" max={today} className={`${FIELD} w-full`} defaultValue={paymentFilters.from ?? ""} />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="to" className="block text-sm font-medium">To</label>
-            <input id="to" name="to" type="date" max={today} className={`${FIELD} w-full`} defaultValue={paymentFilters.to ?? ""} />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <label htmlFor="courseId" className="block text-sm font-medium">Course</label>
-            <select id="courseId" name="courseId" className={`${FIELD} w-full`} defaultValue={paymentFilters.courseId ?? ""}>
-              <option value="">Any course</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>{courseDisplayName(c)}</option>
-              ))}
-            </select>
+          <SelectBox
+            name="kind" label="Kind" defaultValue={paymentFilters.kind ?? ""}
+            options={[{ value: "", label: "All kinds" }, ...KINDS.map((k) => ({ value: k, label: k }))]}
+          />
+          <DateBox name="from" label="From" defaultValue={paymentFilters.from ?? ""} today={today} max={today} optional />
+          <DateBox name="to" label="To" defaultValue={paymentFilters.to ?? ""} today={today} max={today} optional />
+          <div className="min-w-0 sm:col-span-2">
+            <SelectBox
+              name="courseId" label="Course" icon="course" defaultValue={String(paymentFilters.courseId ?? "")}
+              options={[{ value: "", label: "Any course" }, ...courses.map((c) => ({ value: String(c.id), label: courseDisplayName(c) }))]}
+            />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="cancelled" value="1" defaultChecked={paymentFilters.includeCancelled} className="size-4" />

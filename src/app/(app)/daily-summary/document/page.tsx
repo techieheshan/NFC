@@ -6,6 +6,7 @@ import { otherCashCents } from "@/lib/other-in-snap";
 import { decimalToCents } from "@/lib/cents";
 import { colomboNow } from "@/lib/colombo-time";
 import { resolveRange } from "@/lib/daily-summary-dates";
+import { savedDayBreakdown } from "@/lib/saved-day/lines";
 import { loadSavedDayAs } from "@/lib/saved-day/store";
 
 import { loadDayBundle, loadRangeBundle } from "../bundle";
@@ -52,7 +53,7 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
 
   if (isRange) {
     const b = await loadRangeBundle(range.from, range.to);
-    const model = buildDocModel({ report: b.report, cancelled: b.cancelled, generated: now, generatedBy: b.generatedBy, byDay: b.byDay, otherIn: b.otherIn, otherByDay: b.otherByDay });
+    const model = buildDocModel({ report: b.report, cancelled: b.cancelled, generated: now, generatedBy: b.generatedBy, byDay: b.byDay, breakdown: b.breakdown, noAttendance: b.noAttendance, otherIn: b.otherIn, otherByDay: b.otherByDay });
     return (
       <div className={sinhala.variable}>
         <DocumentView
@@ -80,9 +81,12 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
     const first1 = sv.log[0];
     const model = buildDocModel({
       report: sv.snapshot.report,
+      breakdown: await savedDayBreakdown(sv),
       cancelled: sv.snapshot.cancelled,
       generated: now,
       generatedBy: b.generatedBy,
+      // Read live; left out if the saved No-charge count no longer matches, so it can never contradict the saved figures.
+      noAttendance: sv.snapshot.report.noChargeMonths?.count === b.report.noChargeMonths?.count ? b.noAttendance : undefined,
       otherIn: sv.snapshot.otherIn,
       day: {
         staff: sv.snapshot.staff,
@@ -129,9 +133,11 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
 
   const model = buildDocModel({
     report: b.report,
+    breakdown: b.breakdown,
     cancelled: b.cancelled,
     generated: now,
     generatedBy: b.generatedBy,
+    noAttendance: b.noAttendance,
     otherIn: b.otherIn,
     day: { staff: b.staff, bringForwardCents: typed.bringForwardCents, bank: typed.bank, preparedBy: null, checkedBy: null },
   });

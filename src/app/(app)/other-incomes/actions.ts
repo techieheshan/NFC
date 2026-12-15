@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireOperationalAccess, requireRole } from "@/lib/authz";
-import { colomboDateValue, colomboNow } from "@/lib/colombo-time";
+import { colomboDateValue, colomboNow, to12Hour } from "@/lib/colombo-time";
 import { centsToDecimalString, columnToCents } from "@/lib/saved-day/money";
 import { parseRealDate, shiftDay } from "@/lib/daily-summary-dates";
 import { db } from "@/lib/db";
@@ -41,6 +41,8 @@ export type IncomeRow = {
   cancelled: boolean;
   cancelReason: string | null;
   cancelledBy: string | null;
+  /** The receipt's clock time ("10:17 AM"): only from getIncome, and only when the entry was typed on the day the money came in. */
+  enteredAt?: string | null;
 };
 
 export type CategoryRow = { id: number; code: string; label: string; active: boolean; uses: number };
@@ -111,6 +113,7 @@ export async function getIncome(id: number): Promise<IncomeRow | null> {
     cancelled: r.cancelled,
     cancelReason: r.cancelReason,
     cancelledBy: r.cancelledBy ? personName(r.cancelledBy) : null,
+    enteredAt: colomboNow(r.createdAt).date === r.date.toISOString().slice(0, 10) ? to12Hour(colomboNow(r.createdAt).time) : null,
   };
 }
 

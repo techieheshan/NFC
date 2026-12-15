@@ -1,19 +1,21 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
 import { shiftDay } from "@/lib/daily-summary-dates";
+import { MONTH_LONG } from "@/lib/calendar-grid";
+import { friendlyDate } from "@/lib/friendly-date";
 import { MAX_CSV_DAYS, RANGE_TOO_LONG, dayLong, monthRange, resolvePaymentRange, weekStart } from "@/lib/payment-details";
 import { loadPaymentDetails } from "@/lib/payment-details-query";
 
+import { Chips, Fold, MonthBar, ReportHeader } from "../_ui/parts";
 import { csvHref, PD_ROUTE, screenHref } from "./links";
 import { PaymentDetailsScreen } from "./payment-details-screen";
+import { RangePicker } from "./range-picker";
 
 export const metadata = { title: "Payment details" };
 
-const FIELD = "border-input bg-background h-11 w-full rounded-md border px-3 py-1 text-sm shadow-xs";
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
@@ -49,48 +51,29 @@ export default async function PaymentDetailsPage({
   const day = first(params.day);
   const openDay = details?.days.some((d) => d.d === day) ? day! : null;
 
+  const month = Number(range.from.slice(5, 7));
+  const year = Number(range.from.slice(0, 4));
+  const oneMonth = monthRange(range.from.slice(0, 7))!;
+  const wholeMonth = range.from === oneMonth.from && (range.to === oneMonth.to || range.to === today);
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div>
-        <Button asChild variant="ghost" className="-ml-3 mb-1 h-11 px-3">
-          <Link href="/reports">&larr; Reports</Link>
-        </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">Payment details</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Every payment, day by day, by the day the money came in (Colombo time). Cancelled payments are listed but
-          not counted. Up to 31 days on screen and in print; a CSV can cover a whole year.
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <ReportHeader title="Payment details" hint="By the day the money came in. Cancelled payments are listed, not counted." />
 
-      <nav aria-label="Quick ranges" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {presets.map((p) => (
-          <Button key={p.label} asChild variant={isPreset(p) ? "default" : "outline"} className="h-12">
-            <Link href={screenHref(p.from, p.to)} aria-current={isPreset(p) ? "true" : undefined}>{p.label}</Link>
-          </Button>
-        ))}
-      </nav>
+      <Chips label="Quick ranges" columns="grid-cols-2 sm:grid-cols-4" items={presets.map((p) => ({ text: p.label, href: screenHref(p.from, p.to), on: isPreset(p) }))} />
 
-      {/* Keyed on the range (rule 17): the inputs' defaults apply only at mount. */}
-      <div key={`${range.from}|${range.to}`} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
-        <form method="get" action={PD_ROUTE} className="flex items-end gap-2">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <label htmlFor="pd-month" className="block text-sm font-medium">A month</label>
-            <input id="pd-month" name="month" type="month" className={FIELD} defaultValue={range.from.slice(0, 7)} />
-          </div>
-          <Button type="submit" className="h-12 px-5">Show</Button>
-        </form>
-        <form method="get" action={PD_ROUTE} className="grid grid-cols-2 items-end gap-2">
-          <div className="min-w-0 space-y-1.5">
-            <label htmlFor="pd-from" className="block text-sm font-medium">From</label>
-            <input id="pd-from" name="from" type="date" className={`${FIELD} px-2`} defaultValue={range.from} />
-          </div>
-          <div className="min-w-0 space-y-1.5">
-            <label htmlFor="pd-to" className="block text-sm font-medium">To</label>
-            <input id="pd-to" name="to" type="date" className={`${FIELD} px-2`} defaultValue={range.to} />
-          </div>
-          <Button type="submit" className="col-span-2 h-12">Show these days</Button>
-        </form>
-      </div>
+      <MonthBar
+        year={year} month={month} label={wholeMonth ? `${MONTH_LONG[month - 1]} ${year}` : "Choose a month"}
+        sub="Whole month" hint="Shows every day of that month." path={PD_ROUTE}
+      />
+
+      {/* Keyed on the range (rule 17): the chosen days are state that starts from the address. */}
+      <Fold
+        key={`${range.from}|${range.to}`} label="Other days" open={!range.ok || (!wholeMonth && !presets.some(isPreset))}
+        value={`${friendlyDate(range.from)} to ${friendlyDate(range.to)}`}
+      >
+        <RangePicker from={range.from} to={range.to} />
+      </Fold>
 
       {!range.ok ? (
         <div role="alert" className="border-destructive bg-destructive-soft text-destructive space-y-2 rounded-xl border p-4 text-sm">

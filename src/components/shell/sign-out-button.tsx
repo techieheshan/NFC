@@ -4,6 +4,7 @@ import { signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 
 import { SignOutGuard } from "./sign-out-guard";
+import { SIGN_OUT_LANDING } from "./switch-user-rules";
 
 /**
  * A plain <form> posting to a server action — it still works if JS hasn't
@@ -15,7 +16,7 @@ export function SignOutButton() {
     <SignOutGuard
       action={async () => {
         "use server";
-        await signOut({ redirectTo: "/login" });
+        await signOut({ redirectTo: SIGN_OUT_LANDING });
       }}
     >
       <Button type="submit" variant="ghost" size="sm" className="min-h-11 min-w-11 gap-2">

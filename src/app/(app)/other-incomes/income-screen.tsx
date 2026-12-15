@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { Ban, Banknote, Building2, Plus, Printer } from "lucide-react";
 
+import { DateBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +33,7 @@ function MethodChip({ method }: { method: "CASH" | "BANK" }) {
 }
 
 export function IncomeScreen({
-  rows, categories, receivers, canCancel, today, defaultReceiverId, totals, filterUi,
+  rows, categories, receivers, canCancel, today, defaultReceiverId, totals, filterUi, categoriesLink,
 }: {
   rows: IncomeRow[];
   categories: { id: number; label: string }[];
@@ -43,6 +44,8 @@ export function IncomeScreen({
   /** Already formatted: cash in the drawer, bank, and how many rows are live. */
   totals: { cash: string; bank: string; live: number };
   filterUi: React.ReactNode;
+  /** ADMIN only, else null. */
+  categoriesLink: React.ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
   const [cancelling, setCancelling] = useState<IncomeRow | null>(null);
@@ -52,7 +55,7 @@ export function IncomeScreen({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Other incomes</h1>
-          <p className="text-muted-foreground text-sm">Money that came in with no bill: a donation, rent, a supplier refund.</p>
+          <p className="hidden sm:block text-muted-foreground text-sm">Money that came in with no bill: a donation, rent, a supplier refund.</p>
         </div>
         <Button className="min-h-11 gap-2" onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />
@@ -62,16 +65,23 @@ export function IncomeScreen({
 
       {filterUi}
 
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-xl border p-3">
-          <p className="text-muted-foreground flex items-center gap-1.5"><Banknote className="size-4" aria-hidden />Cash in the drawer</p>
-          <p className="text-lg font-semibold tabular-nums">{totals.cash}</p>
+      {/* A figure of nothing is not shown: the list below says so itself. */}
+      {(totals.cash !== "0.00" || totals.bank !== "0.00") && (
+        <div className="flex gap-3 text-sm">
+          {totals.cash !== "0.00" && (
+            <div className="flex-1 rounded-xl border p-3">
+              <p className="text-muted-foreground flex items-center gap-1.5"><Banknote className="size-4" aria-hidden />Cash in the drawer</p>
+              <p className="text-lg font-semibold tabular-nums">{totals.cash}</p>
+            </div>
+          )}
+          {totals.bank !== "0.00" && (
+            <div className="flex-1 rounded-xl border p-3">
+              <p className="text-muted-foreground flex items-center gap-1.5"><Building2 className="size-4" aria-hidden />Bank (not in the drawer)</p>
+              <p className="text-lg font-semibold tabular-nums">{totals.bank}</p>
+            </div>
+          )}
         </div>
-        <div className="rounded-xl border p-3">
-          <p className="text-muted-foreground flex items-center gap-1.5"><Building2 className="size-4" aria-hidden />Bank (not in the drawer)</p>
-          <p className="text-lg font-semibold tabular-nums">{totals.bank}</p>
-        </div>
-      </div>
+      )}
 
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm">No other income in this period.</p>
@@ -105,7 +115,7 @@ export function IncomeScreen({
               )}
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button asChild variant="outline" className="min-h-11 gap-1.5">
-                  <Link href={`/other-incomes/${r.id}/voucher`}><Printer className="size-4" aria-hidden />Voucher</Link>
+                  <Link href={`/other-incomes/${r.id}/voucher`}><Printer className="size-4" aria-hidden />Receipt</Link>
                 </Button>
                 {canCancel && !r.cancelled && (
                   <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setCancelling(r)}>
@@ -117,6 +127,8 @@ export function IncomeScreen({
           ))}
         </ul>
       )}
+
+      {categoriesLink && <div className="text-center">{categoriesLink}</div>}
 
       {adding && (
         <AddDialog
@@ -154,7 +166,7 @@ function AddDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="overflow-y-auto sm:max-w-md">
         <form action={formAction} className="space-y-4">
           <DialogHeader>
             <DialogTitle>Add other income</DialogTitle>
@@ -174,10 +186,13 @@ function AddDialog({
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">How it came in</legend>
+            {/* What is SENT is this hidden field. React 19 resets the form after a refused save, which put the radios back to
+                Cash underneath while the screen still showed Bank, and the next save recorded a bank transfer as cash. */}
+            <input type="hidden" name="method" value={method} />
             <div className="grid grid-cols-2 gap-2">
               {(["CASH", "BANK"] as const).map((m) => (
                 <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${method === m ? "border-primary border-2 font-medium" : ""}`}>
-                  <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />
+                  <input type="radio" name="methodChoice" value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />
                   {m === "CASH" ? <Banknote className="size-4" aria-hidden /> : <Building2 className="size-4" aria-hidden />}
                   {m === "CASH" ? "Cash" : "Bank transfer"}
                 </label>
@@ -186,10 +201,7 @@ function AddDialog({
             <p className="text-muted-foreground text-xs">Only cash goes into the Daily Summary drawer.</p>
           </fieldset>
 
-          <div className="space-y-2">
-            <Label htmlFor="date">Date</Label>
-            <Input id="date" name="date" type="date" max={today} defaultValue={v?.date ?? today} required className="h-11" />
-          </div>
+          <DateBox name="date" label="Date" id="date" max={today} today={today} defaultValue={v?.date ?? today} />
 
           <div className="space-y-2">
             <Label htmlFor="source">Who gave it (optional)</Label>

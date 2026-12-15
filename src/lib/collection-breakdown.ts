@@ -38,7 +38,7 @@ export type BreakdownLine = {
   /** Stable text key of the group. */
   key: string;
   kind: "tier" | "combo";
-  /** "Full", "25%", "Half month (Full)", "Combo (Chem Theory + Revision)" — the real labels, never invented. */
+  /** "Full", "25%", "Half month (Full)", "Half month (Combo: Chem Theory + Revision)", "Combo (Chem Theory + Revision)" — the real labels, never invented. */
   label: string;
   tierCode: string | null;
   halfMonth: boolean;
@@ -73,7 +73,7 @@ export type CourseBreakdown = {
    * made, so "10 students, 11 payments" is visible instead of hidden inside a single "Full 10". `tiers` is distinct students per tier,
    * Full first then by multiplier, the real tier labels (a Half-month payer counts under their own tier, as it always did).
    */
-  payers: { students: number; payments: number; tiers: TierStudents[] };
+  payers: { students: number; payments: number; tiers: TierStudents[]; repeats?: { months: number; students: number }[] };
 };
 
 const MONTH_NAMES = [
@@ -87,7 +87,9 @@ export const breakdownMonthLabel = (year: number | null, month: number | null) =
 /** The group a payment lands in, and how that group sorts. */
 function classify(p: BreakdownPayment) {
   if (p.combo) {
-    return { key: `combo:${p.combo.id}:${p.amountCents}`, group: 1, rank: 0, label: `Combo (${p.combo.name})`, tierCode: null, halfMonth: false, isCombo: true };
+    // A half month under a combo is its own line, and its label says so (like "Half month (Full)" for a tier), so paper and screen never call it a plain combo.
+    const halfCombo = p.chargeMode === "HALF";
+    return { key: `${halfCombo ? "combohalf" : "combo"}:${p.combo.id}:${p.amountCents}`, group: 1, rank: 0, label: halfCombo ? `Half month (Combo: ${p.combo.name})` : `Combo (${p.combo.name})`, tierCode: null, halfMonth: halfCombo, isCombo: true };
   }
   const half = p.chargeMode === "HALF";
   const tierLabel = p.tier?.label ?? "Tier not recorded";
@@ -108,18 +110,23 @@ function classify(p: BreakdownPayment) {
 function payersOf(payments: readonly BreakdownPayment[]): CourseBreakdown["payers"] {
   const everyone = new Set<number>();
   const perTier = new Map<string, { label: string; multiplier: number; students: Set<number> }>();
+  const monthsOf = new Map<number, number>();
   let rows = 0;
   for (const p of payments) {
     if (p.tier !== null && p.tier.multiplier === 0) continue; // a free-tier row is not a payer
     rows += 1;
     everyone.add(p.studentId);
+    monthsOf.set(p.studentId, (monthsOf.get(p.studentId) ?? 0) + 1);
     if (!p.tier) continue;
     const t = perTier.get(p.tier.code) ?? { label: p.tier.label, multiplier: p.tier.multiplier, students: new Set<number>() };
     t.students.add(p.studentId);
     perTier.set(p.tier.code, t);
   }
+  const repeats = new Map<number, number>(); // months paid -> how many students paid that many (only 2 and more)
+  for (const n of monthsOf.values()) if (n > 1) repeats.set(n, (repeats.get(n) ?? 0) + 1);
   return {
     students: everyone.size,
+    ...(repeats.size > 0 ? { repeats: [...repeats].sort(([a], [b]) => a - b).map(([months, students]) => ({ months, students })) } : {}),
     payments: rows,
     tiers: [...perTier]
       .map(([code, t]) => ({ code, label: t.label, multiplier: t.multiplier, students: t.students.size }))
@@ -191,6 +198,30 @@ export function buildCollectionBreakdown(payments: readonly BreakdownPayment[]):
 /** `Full ×25 @ 2,000.00 = 50,000.00` */
 export const breakdownLineText = (l: BreakdownLine) =>
   `${l.label} ×${l.count} @ ${formatCents(l.unitCents)} = ${formatCents(l.totalCents)}`;
+
+const MONTH_SHORT = MONTH_NAMES.map((m) => m.slice(0, 3));
+
+/** One class's price lines, oldest month first, each with its small month word. The year is added only when the class has months of two years. */
+export function classMonthLines(breakdown: readonly CourseBreakdown[], courseId: number): { key: string; month: string; line: BreakdownLine }[] {
+  const months = breakdown.filter((b) => b.courseId === courseId).flatMap((b) => b.months);
+  const manyYears = new Set(months.map((m) => m.year)).size > 1;
+  return months.flatMap((m) =>
+    m.lines.map((line) => ({
+      key: `${m.year}-${m.month}-${line.key}`,
+      month: m.month ? `${MONTH_SHORT[m.month - 1]}${manyYears && m.year ? ` ${String(m.year).slice(2)}` : ""}` : "No month",
+      line,
+    })),
+  );
+}
+
+/** One class's price lines as the A4 sheet writes them: `Dec` + `Full ×6 @ 1,500.00 = 9,000.00`. */
+export function classPriceLines(breakdown: readonly CourseBreakdown[], courseId: number): { key: string; month: string; text: string }[] {
+  return classMonthLines(breakdown, courseId).map(({ key, month, line }) => ({ key, month, text: breakdownLineText(line) }));
+}
+
+/** Only the classes whose lines add up to the figure shown beside them: a sum that disagrees with its class is left off, never shown. */
+export const breakdownMatching = (breakdown: readonly CourseBreakdown[], courses: readonly { courseId: number; amount: string }[]) =>
+  breakdown.filter((b) => courses.some((c) => c.courseId === b.courseId && decimalToCents(c.amount) === b.totalCents));
 
 /** `ICT 2027 Theory — December 2026 — 55,000.00` */
 export const breakdownSubtotalText = (course: string, m: BreakdownMonth) =>

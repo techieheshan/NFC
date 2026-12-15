@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { KeyRound } from "lucide-react";
+import { ChevronRight, KeyRound } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { getAllSettings } from "@/lib/settings";
 
@@ -9,42 +8,31 @@ import { SettingsScreen } from "./settings-screen";
 
 export const metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   // ADMIN only, from the nav config. Every write action re-checks it.
   const user = await requireNavAccess("/settings");
 
   const rows = await getAllSettings();
+  // Another screen may link to one group (`?open=payslip`); anything else is ignored.
+  const { open } = await searchParams;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          The institute&apos;s configurable values, in one place. Nothing here is
-          hardcoded in the app — these rows are what it reads.
-        </p>
-      </div>
-      <SettingsScreen rows={rows} />
+    <div className="mx-auto max-w-3xl space-y-3">
+      <h1 className="text-xl font-semibold">Settings</h1>
+      <SettingsScreen rows={rows} open={typeof open === "string" ? open : undefined} />
 
       {/* Your own password lives here, not on the top bar: the terminal's
           header is touched all day and a stray tap must not land on a password
           screen. Changing someone ELSE's password is User Roles; a forced
           change still routes to the same page on its own. */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-        <div>
-          <h2 className="font-medium">Your password</h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Change the password for <span className="font-medium">{user.username}</span>.
-            Signing in again everywhere is required afterwards.
-          </p>
-        </div>
-        <Button asChild variant="outline" className="gap-2">
-          <Link href="/change-password">
-            <KeyRound className="size-4" aria-hidden />
-            Change my password
-          </Link>
-        </Button>
-      </section>
+      <Link href="/change-password" className="focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-xl border px-3 py-2 focus-visible:ring-2 focus-visible:outline-none">
+        <KeyRound className="text-primary size-5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Change my password</span>
+          <span className="text-muted-foreground block text-xs">{user.username}</span>
+        </span>
+        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      </Link>
     </div>
   );
 }

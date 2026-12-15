@@ -15,7 +15,7 @@ export default async function StreamsPage() {
     streamsWithSubjects(),
     db.subject.findMany({
       where: { active: true },
-      select: { id: true, label: true },
+      select: { id: true, label: true, icon: true },
       orderBy: { label: "asc" },
     }),
   ]);

@@ -8,6 +8,8 @@ import { ReceiptText, ScanLine, Search, X } from "lucide-react";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { StudentSearch } from "@/components/scan/student-search";
 import { useNfcScan } from "@/components/scan/use-nfc-scan";
+import { noteCardTap } from "@/lib/voice";
+import { playReject } from "../attendance/sounds";
 import {
   Dialog,
   DialogContent,
@@ -54,12 +56,15 @@ export function StartScreen({
         const found = await identify(input);
         if (found) {
           // Stay "busy" while the next screen loads: a stray tap must not open it twice.
+          if (input.cardUid) noteCardTap(found.studentId); // a tapped card: the next screen says paid or not paid
           router.push(`/payment-new/${found.studentId}`);
           return;
         }
         setNotFound(true);
+        playReject();
       } catch {
         setFailed(true);
+        playReject();
       }
       busy.current = false;
       setOpening(false);
@@ -77,7 +82,8 @@ export function StartScreen({
     [router],
   );
 
-  const nfc = useNfcScan((cardUid) => void open({ cardUid }), { autoStart: true });
+  // Stays on after every card, so an unknown card or a lost connection does not stop the next tap.
+  const nfc = useNfcScan((cardUid) => void open({ cardUid }), { continuous: true, autoStart: true });
 
   const live = nfc.scanning && nfc.support === "supported";
   const hint =
@@ -99,7 +105,8 @@ export function StartScreen({
       <div className="relative">
         <button
           type="button"
-          onClick={() => void nfc.start()}
+          // Never a second scan beside a live one: each card would then be read twice.
+          onClick={() => void (live || nfc.start())}
           aria-label={live ? "Reader listening for cards" : "Turn the card reader on"}
           className={`relative isolate flex h-[min(22rem,46vh)] w-full items-center justify-center overflow-hidden rounded-3xl transition-colors ${
             live
@@ -113,7 +120,7 @@ export function StartScreen({
               <span className="xenon-ring xenon-ring-2 absolute size-44 rounded-full bg-white/35" aria-hidden />
             </span>
           )}
-          <svg viewBox="0 0 200 200" className="relative size-52" aria-hidden>
+          <svg viewBox="0 0 200 200" className="relative size-[min(13rem,30vh)]" aria-hidden>
             <circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="4" />
             <circle cx="100" cy="100" r="55" fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="2" />
             <rect x="66" y="78" width="68" height="46" rx="8" fill="currentColor" />

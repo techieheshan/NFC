@@ -1,46 +1,29 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Power } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DAYS,
-  DAY_LABEL,
-  DAY_SHORT,
-  attendanceWindow,
-  formatTime,
-} from "@/lib/schedule-time";
+import { DAYS } from "@/lib/schedule-time";
 
 import type { ActionState, HallOption, ScheduleFilters, ScheduleRow } from "./actions";
+import { ClassCard } from "./class-card";
 import { CoursePicker, type CourseOption } from "./course-picker";
+import { DayFold } from "./day-fold";
+import { DayChips, FormFooter, FormSection, TimeFields } from "./form-parts";
 import { HallField } from "./hall-field";
 import { WindowFields } from "./window-fields";
 
 const EMPTY: ActionState = { ok: false };
-
-const SELECT_CLASS =
-  "border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none";
 
 type Props = {
   initialRows: ScheduleRow[];
@@ -80,13 +63,13 @@ export function ScheduleManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           {rows.filter((r) => r.active).length} active of {rows.length}
         </p>
         <Button
           onClick={() => setCreating(true)}
-          className="gap-2"
+          className="h-11 gap-2"
           disabled={courses.length === 0}
         >
           <Plus className="size-4" aria-hidden />
@@ -111,81 +94,46 @@ export function ScheduleManager({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-20">Day</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Grade</TableHead>
-                <TableHead>Time</TableHead>
-                <TableHead className="w-24">Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => {
-                const w = attendanceWindow(row);
-                return (
-                  <TableRow key={row.id} className={row.active ? "" : "opacity-60"}>
-                    <TableCell className="font-medium">
-                      {DAY_SHORT[row.dayOfWeek]}
-                    </TableCell>
-                    <TableCell className="max-w-72">
-                      {/* Composed names get long; truncate rather than let the
-                          Actions column slide off the right edge. */}
-                      <div className="truncate font-medium" title={row.course}>
-                        {row.course}
-                      </div>
-                      <div className="text-muted-foreground text-xs">{row.subject}</div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{row.teacher}</TableCell>
-                    <TableCell className="text-muted-foreground">{row.grade}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="tabular-nums">
-                        {formatTime(row.startTime)} – {formatTime(row.endTime)}
-                      </div>
-                      {/* The attendance window this row implies, so staff can
-                          sanity-check the offsets without opening the form. */}
-                      <div className="text-muted-foreground text-xs tabular-nums">
-                        marks {w.opens}–{w.closes}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={row.active ? "default" : "secondary"}>
-                        {row.active ? "Active" : "Inactive"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setEditing(row)}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          Edit
-                        </Button>
-                        <form action={async (fd) => { await toggleAction(fd); onChanged(); }}>
-                          <input type="hidden" name="id" value={row.id} />
-                          <input
-                            type="hidden"
-                            name="active"
-                            value={row.active ? "false" : "true"}
-                          />
-                          <Button variant="outline" size="sm" type="submit">
-                            {row.active ? "Deactivate" : "Reactivate"}
-                          </Button>
-                        </form>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="space-y-3">
+          {/* One fold per weekday (Monday first), each with its classes in time order. The list already arrives sorted that way. */}
+          {DAYS.map((d) => {
+            const dayRows = rows.filter((r) => r.dayOfWeek === d);
+            if (dayRows.length === 0) return null;
+            return (
+              <DayFold key={d} day={d} count={dayRows.length} open={rows.every((r) => r.dayOfWeek === d)}>
+                {dayRows.map((row) => (
+                  <ClassCard
+                    key={row.id}
+                    day={row.dayOfWeek}
+                    row={row}
+                    hall={row.defaultHall}
+                    sub={`${row.teacher} · ${row.grade}`}
+                    chip={row.active ? undefined : "Off"}
+                    dimmed={!row.active}
+                  >
+                    <Button variant="outline" className="h-11 flex-1 gap-1.5" onClick={() => setEditing(row)}>
+                      <Pencil className="size-4" aria-hidden />
+                      Edit
+                    </Button>
+                    <form
+                      action={async (fd) => {
+                        await toggleAction(fd);
+                        onChanged();
+                      }}
+                      className="flex-1"
+                    >
+                      <input type="hidden" name="id" value={row.id} />
+                      <input type="hidden" name="active" value={row.active ? "false" : "true"} />
+                      <Button variant="outline" type="submit" className="h-11 w-full gap-1.5">
+                        <Power className="size-4" aria-hidden />
+                        {row.active ? "Turn off" : "Turn on"}
+                      </Button>
+                    </form>
+                  </ClassCard>
+                ))}
+              </DayFold>
+            );
+          })}
         </div>
       )}
 
@@ -248,121 +196,52 @@ function ScheduleDialog({
   // the rejected submission — otherwise a validation error clears the user's work.
   const v = state.values;
 
-  /**
-   * `defaultValue` on a <select> is only honoured at mount, so React's
-   * post-action form reset drops the selection back to the placeholder — and
-   * because that placeholder is `disabled`, the browser then omits `dayOfWeek`
-   * from the submission entirely and every retry fails.
-   *
-   * Keying these two on the echoed value remounts them with the right default
-   * after a rejected submit, which fixes it without making them controlled.
-   */
   const dayDefault = v?.dayOfWeek ?? row?.dayOfWeek ?? "";
   const activeDefault = v ? v.active === "on" : row ? row.active : true;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="overflow-y-auto sm:max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>{isCreate ? "Add schedule" : "Edit schedule"}</DialogTitle>
-            <DialogDescription>
-              A recurring weekly session. The same course can run on several days.
-            </DialogDescription>
+            <DialogDescription>Every week, same day and time.</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
+          <div className="space-y-3 py-3">
             {row && <input type="hidden" name="id" value={row.id} />}
 
-            <CoursePicker
-              courses={courses}
-              defaultValue={v?.courseId ? Number(v.courseId) : row?.courseId}
-            />
+            <FormSection step={1} title="Class">
+              <CoursePicker courses={courses} defaultValue={v?.courseId ? Number(v.courseId) : row?.courseId} />
+            </FormSection>
 
-            <div className="space-y-2">
-              <Label htmlFor="dayOfWeek">Day of week</Label>
-              <select
-                key={`day-${dayDefault}`}
-                id="dayOfWeek"
-                name="dayOfWeek"
-                className={SELECT_CLASS}
-                defaultValue={dayDefault}
-                required
-              >
-                <option value="" disabled>
-                  Select day…
-                </option>
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {DAY_LABEL[d]}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <FormSection step={2} title="When">
+              <DayChips value={dayDefault} />
+              <TimeFields start={v?.startTime ?? row?.startTime ?? ""} end={v?.endTime ?? row?.endTime ?? ""} />
+            </FormSection>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="startTime">Start time</Label>
-                <Input
-                  id="startTime"
-                  name="startTime"
-                  type="time"
-                  defaultValue={v?.startTime ?? row?.startTime ?? ""}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="endTime">End time</Label>
-                <Input
-                  id="endTime"
-                  name="endTime"
-                  type="time"
-                  defaultValue={v?.endTime ?? row?.endTime ?? ""}
-                  required
-                />
-              </div>
-            </div>
-
-            <HallField
-              name="defaultHallId"
-              label="Default hall"
-              value={v?.defaultHallId ?? (row?.defaultHall ? String(row.defaultHall.id) : "")}
-              halls={halls}
-              current={row?.defaultHall}
-            />
+            <FormSection step={3} title="Where">
+              <HallField
+                name="defaultHallId"
+                label="Usual hall"
+                value={v?.defaultHallId ?? (row?.defaultHall ? String(row.defaultHall.id) : "")}
+                halls={halls}
+                current={row?.defaultHall}
+              />
+            </FormSection>
 
             <WindowFields
               opensBefore={Number(v?.attendanceOpensBeforeMin ?? row?.attendanceOpensBeforeMin ?? 30)}
               closesBefore={Number(v?.attendanceClosesBeforeMin ?? row?.attendanceClosesBeforeMin ?? 30)}
             />
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                key={`active-${activeDefault}`}
-                id="active"
-                name="active"
-                defaultChecked={activeDefault}
-              />
-              <Label htmlFor="active" className="font-normal">
-                Active
-              </Label>
-            </div>
-
-            {state.error && (
-              <p role="alert" className="text-destructive text-sm">
-                {state.error}
-              </p>
-            )}
+            <Label htmlFor="active" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-3 text-base font-semibold">
+              <Checkbox key={`active-${activeDefault}`} id="active" name="active" className="size-6" defaultChecked={activeDefault} />
+              Active (on the timetable)
+            </Label>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : isCreate ? "Create" : "Save"}
-            </Button>
-          </DialogFooter>
+          <FormFooter error={state.error} pending={pending} submitLabel={isCreate ? "Create" : "Save"} onCancel={() => onOpenChange(false)} />
         </form>
       </DialogContent>
     </Dialog>

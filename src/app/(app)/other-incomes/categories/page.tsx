@@ -20,7 +20,7 @@ export default async function IncomeCategoriesPage() {
       <Button asChild variant="ghost" className="min-h-11"><Link href="/other-incomes">← Back to other incomes</Link></Button>
       <div>
         <h1 className="text-xl font-semibold">Income categories</h1>
-        <p className="text-muted-foreground text-sm">A category in use is retired, never deleted, so old incomes keep their name.</p>
+        <p className="hidden sm:block text-muted-foreground text-sm">A category in use is retired, never deleted, so old incomes keep their name.</p>
       </div>
       <CategoryManager categories={categories} />
     </div>

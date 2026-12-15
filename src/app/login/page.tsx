@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth, signIn } from "@/auth";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,10 +14,25 @@ import { getToggle } from "@/lib/settings";
 
 import { MAX_SIGN_OUTS, switchedCount } from "@/components/shell/switch-user-rules";
 
-import { QuickLoginPanel } from "./quick-panel";
+import { LoginHeader } from "./login-header";
 import { SettleSignOut } from "./settle-sign-out";
 
 export const metadata = { title: "Sign in" };
+
+/** Small bubbles rising behind the form: where they start across the width, how big, how long one rise takes, and how far into it they begin. */
+const BUBBLES = [
+  { left: "8%", size: 10, seconds: 8, delay: 1 },
+  { left: "20%", size: 16, seconds: 11, delay: 6 },
+  { left: "33%", size: 8, seconds: 9, delay: 3 },
+  { left: "47%", size: 14, seconds: 12, delay: 8 },
+  { left: "58%", size: 9, seconds: 8, delay: 5 },
+  { left: "70%", size: 18, seconds: 13, delay: 2 },
+  { left: "82%", size: 11, seconds: 10, delay: 7 },
+  { left: "92%", size: 7, seconds: 9, delay: 4 },
+];
+
+/** The username of a refused sign-in, so the box is not emptied. A short-lived cookie, not the URL: a password typed into the wrong box must not reach a log. */
+const NAME_COOKIE = "xenon-sign-in-name";
 
 async function login(formData: FormData) {
   "use server";
@@ -27,6 +43,7 @@ async function login(formData: FormData) {
   } catch (error) {
     // A successful signIn throws NEXT_REDIRECT, which must be rethrown.
     if (error instanceof AuthError) {
+      (await cookies()).set(NAME_COOKIE, username.slice(0, 64), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/login", maxAge: 60 });
       // A locked account carries the Colombo time the lock lifts, so the page
       // can say something true instead of "wrong password".
       const code = error instanceof CredentialsSignin ? error.code : "";
@@ -37,6 +54,8 @@ async function login(formData: FormData) {
     }
     throw error;
   }
+
+  (await cookies()).set(NAME_COOKIE, "", { path: "/login", maxAge: 0 });
 
   // A good PASSWORD sign-in makes this device a registered terminal for staff card sign-in (only while the feature is on) and resets the
   // terminal's quick sign-in count. A failure here must never stop a person from signing in with a password they typed correctly.
@@ -86,33 +105,38 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const failed = "error" in params;
   const lockedUntil = typeof params.locked === "string" ? params.locked : null;
   const revoked = "revoked" in params;
-  // Staff card sign-in: the panel shows only while the feature is on AND this device is already a registered terminal (a password sign-in made it one).
-  const quickOn = await getToggle("quick_login_enabled");
-  const registered = quickOn && Boolean((await cookies()).get(TERMINAL_COOKIE)?.value);
   const passwordNeeded = "pw" in params;
+  // Card sign-in is signalled by rings round the logo, never by words: they show only while the feature is on, this device has signed in
+  // with a password once (a password sign-in makes it a registered terminal), and a password is not being asked for.
+  const quickOn = await getToggle("quick_login_enabled");
+  const armed = quickOn && Boolean((await cookies()).get(TERMINAL_COOKIE)?.value) && !passwordNeeded;
   const prefill = typeof params.u === "string" ? params.u.slice(0, 64) : "";
+  const refusedName = failed || lockedUntil ? ((await cookies()).get(NAME_COOKIE)?.value ?? "") : "";
   const passwordChanged = "changed" in params;
 
   return (
-    <div className="from-secondary flex min-h-screen items-center justify-center bg-gradient-to-b to-transparent px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <span className="bg-primary text-primary-foreground grid size-12 place-items-center rounded-xl text-lg font-bold">
-            X
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Xenon</h1>
-            <p className="text-muted-foreground text-sm">Sign in to continue</p>
-          </div>
-        </div>
+    <div
+      className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12"
+      style={{ background: "linear-gradient(#6b21b8, #a45be6)" }}
+    >
+      {/* Two big glows drifting and a few small bubbles rising, behind the card: plain rgba and transform, so an old Chrome draws them too.
+          They always move; the card-reader rings round the logo are what mean "a card works" (see globals.css). */}
+      <div aria-hidden className="xenon-drift pointer-events-none absolute -top-16 -left-16 size-64 rounded-full" style={{ background: "rgba(255,255,255,0.12)" }} />
+      <div aria-hidden className="xenon-drift pointer-events-none absolute -right-20 -bottom-20 size-72 rounded-full" style={{ background: "rgba(255,255,255,0.1)", animationDelay: "-4s" }} />
+      {BUBBLES.map((b, i) => (
+        <span
+          key={i}
+          aria-hidden
+          className="xenon-bubble pointer-events-none absolute rounded-full"
+          style={{ left: b.left, bottom: -24, width: b.size, height: b.size, background: "rgba(255,255,255,0.28)", animationDuration: `${b.seconds}s`, animationDelay: `-${b.delay}s` }}
+        />
+      ))}
+      <div className="relative w-full max-w-sm">
+        <LoginHeader armed={armed} />
 
         {(switchedCount(params.switched) !== null || passwordNeeded) && <SettleSignOut attempt={switchedCount(params.switched) ?? 0} active={false} passwordFor={passwordNeeded ? prefill : undefined} />}
-        {registered && !passwordNeeded && <QuickLoginPanel />}
-        {quickOn && !registered && (
-          <p className="text-muted-foreground mb-4 text-center text-xs">Staff: sign in with your password once on this device to turn on card sign-in here.</p>
-        )}
 
-        <form action={login} className="bg-card space-y-4 rounded-xl border p-6 shadow-sm">
+        <form action={login} className="xenon-rise-late bg-card space-y-4 rounded-3xl p-6 shadow-2xl">
           {lockedUntil ? (
             <p
               role="alert"
@@ -153,27 +177,21 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
-              defaultValue={prefill}
+              defaultValue={prefill || refusedName}
               required
             />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus={passwordNeeded && prefill !== ""}
-              required
-            />
+            <PasswordField autoFocus={(passwordNeeded && prefill !== "") || refusedName !== ""} />
           </div>
 
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="h-12 w-full text-base">
             Sign in
           </Button>
         </form>
+        <p className="mt-5 text-center text-sm" style={{ color: "rgba(255,255,255,0.9)" }}>Forgot your password? Ask the admin.</p>
       </div>
     </div>
   );

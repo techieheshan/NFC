@@ -1,98 +1,51 @@
-import Link from "next/link";
-
-import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
-import { db } from "@/lib/db";
-import { buildTimetable, currentColomboDate } from "@/lib/report-timetable";
-import { courseScopeFor } from "@/lib/reports";
+import { parseRealDate, shiftDay } from "@/lib/daily-summary-dates";
+import { hrefWith } from "@/lib/report-href";
 
+import { Arrow, Chips, PdfLink, ReportHeader } from "../_ui/parts";
+import { NamePicker, WeekPicker } from "../_ui/pickers";
+import { loadTimetable } from "./params";
 import { TimetableScreen } from "./timetable-report";
+import { weekLabel } from "./week-label";
 
 export const metadata = { title: "Timetable" };
 
-const FIELD = "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
-
-function toStr(v: string | string[] | undefined) {
-  const raw = Array.isArray(v) ? v[0] : v;
-  return raw && raw !== "" ? raw : undefined;
-}
-function toId(v: string | string[] | undefined) {
-  const n = Number(toStr(v));
-  return Number.isInteger(n) && n > 0 ? n : undefined;
-}
+const PATH = "/reports/timetable";
 
 export default async function TimetablePage({ searchParams }: PageProps<"/reports/timetable">) {
-  // All three roles; a TEACHER is narrowed to their own classes below.
+  // All three roles; a TEACHER is narrowed to their own classes in loadTimetable.
   const user = await requireNavAccess("/reports");
-  const isTeacher = user.role === "TEACHER";
-
-  const params = await searchParams;
-  const today = currentColomboDate();
-  const rawDate = toStr(params.date);
-  const anchor = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : today;
-
-  // A teacher's own id comes from the database, never from the query string;
-  // their filter cannot be widened, only their own week shown.
-  const scope = await courseScopeFor(user);
-  const ownTeacherId = scope && "teacherId" in scope ? scope.teacherId : undefined;
-  const askedTeacher = toId(params.teacherId);
-  const teacherId = isTeacher ? (ownTeacherId ?? -1) : askedTeacher;
-
-  const [report, teachers] = await Promise.all([
-    buildTimetable(anchor, { teacherId }),
-    isTeacher
-      ? []
-      : db.teacher.findMany({
-          where: { active: true },
-          select: { id: true, name: true },
-          orderBy: { name: "asc" },
-        }),
-  ]);
-
-  const subtitle = [
-    `Week of ${report.from} to ${report.to}`,
-    isTeacher ? "your classes" : teachers.find((t) => t.id === teacherId)?.name,
-    "resolved hall per day, one-day reassignments included",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const { isTeacher, today, anchor, askedTeacherId, report, teachers } = await loadTimetable(user, await searchParams);
+  const keep = { teacherId: askedTeacherId };
+  const week = (delta: number) => {
+    const d = parseRealDate(shiftDay(anchor, delta));
+    return d ? hrefWith(PATH, { date: d, ...keep }) : null;
+  };
+  const thisWeek = today >= report.from && today <= report.to;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Timetable</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          The week by room. Built from the same resolver the allocation screen
-          uses, so a class moved for one day appears in its temporary hall on
-          that day and its usual one on the rest.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-3">
+      <ReportHeader title="Timetable" hint="The week, class by class, with the hall used that day." />
 
-      <form className="flex flex-wrap items-end gap-3 rounded-xl border p-4">
-        <div className="space-y-2">
-          <label htmlFor="date" className="block text-sm font-medium">Week of</label>
-          <input id="date" name="date" type="date" className={FIELD} defaultValue={anchor} />
-        </div>
-        {!isTeacher && (
-          <div className="space-y-2">
-            <label htmlFor="teacherId" className="block text-sm font-medium">Teacher</label>
-            <select id="teacherId" name="teacherId" className={FIELD} defaultValue={teacherId ?? ""}>
-              <option value="">All teachers</option>
-              {teachers.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
-        <Button type="submit">Show</Button>
-        <Button asChild variant="ghost"><Link href="/reports/timetable">This week</Link></Button>
-      </form>
+      <nav aria-label="Week" data-week={report.from} className="flex items-center gap-2">
+        <Arrow side="left" label="Previous week" href={week(-7)} />
+        <WeekPicker date={anchor} label={weekLabel(report.from, report.to)} path={PATH} keep={keep} />
+        <Arrow side="right" label="Next week" href={week(7)} />
+      </nav>
+      {!thisWeek && <Chips label="This week" columns="grid-cols-1" items={[{ text: "Back to this week", href: hrefWith(PATH, keep), on: false }]} />}
+
+      {!isTeacher && (
+        <NamePicker
+          icon="teacher" label="Teacher" title="Choose a teacher" hint="Shows that teacher's classes." allLabel="All teachers"
+          options={teachers.map((t) => ({ id: t.id, title: t.name }))} chosen={askedTeacherId} path={PATH} param="teacherId" keep={{ date: anchor === today ? undefined : anchor }}
+        />
+      )}
 
       <TimetableScreen
-        key={`${anchor}|${teacherId ?? ""}`}
+        key={`${anchor}|${askedTeacherId ?? ""}`}
         report={report}
-        subtitle={subtitle}
         today={today}
+        pdf={<PdfLink href={hrefWith(`${PATH}/print`, { date: anchor === today ? undefined : anchor, ...keep })} />}
       />
     </div>
   );

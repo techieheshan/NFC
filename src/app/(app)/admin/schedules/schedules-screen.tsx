@@ -67,13 +67,13 @@ export function SchedulesScreen({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Schedules</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           The timetable attendance will be matched against.
         </p>
       </div>
 
       <Tabs defaultValue={tab}>
-        <TabsList>
+        <TabsList className="w-full group-data-horizontal/tabs:h-[52px]">
           <TabsTrigger value="weekly">Weekly timetable</TabsTrigger>
           <TabsTrigger value="additional">Additional classes</TabsTrigger>
         </TabsList>

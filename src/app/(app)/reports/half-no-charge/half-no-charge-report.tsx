@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { Ban, CheckCircle2 } from "lucide-react";
+import { Ban, CheckCircle2, UserX } from "lucide-react";
 
 import { to12Hour } from "@/lib/colombo-time";
 import { friendlyDate } from "@/lib/friendly-date";
+import { accentColor } from "@/lib/day-colors";
 import { capNotes } from "@/lib/half-no-charge-notes";
 import { DETAIL_CAP, modeLabel, type DetailRow, type HalfNoChargeReport } from "@/lib/report-half-no-charge";
+
+import { Tile } from "../_ui/parts";
 
 /**
  * The per-staff counts and the detail list. Everything shown is the server's: nothing is added up
@@ -33,7 +36,14 @@ export function HalfNoChargeScreen({ report }: { report: HalfNoChargeReport }) {
   const share = (s: { months: number; all: number; percent: number }) => `${s.months} of ${s.all} (${s.percent}%)`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* The amount has its own line: in a third of a phone's width it broke in the middle of the number. */}
+      <div className="grid grid-cols-2 gap-2">
+        <Tile label="Half months" value={report.totals.half} color="blue" />
+        <Tile label="No charge" value={report.totals.noCharge} color="green" />
+        <Tile label="Half amount" value={report.totals.halfAmount} color="purple" wide />
+      </div>
+
       <section className="space-y-3">
         <h2 className="font-medium">By staff — {report.label}</h2>
 
@@ -76,20 +86,20 @@ export function HalfNoChargeScreen({ report }: { report: HalfNoChargeReport }) {
             </div>
 
             <ul className="space-y-2 sm:hidden">
-              {report.staff.map((s) => (
-                <li key={s.userId} className="rounded-xl border p-3 text-sm">
-                  <p className="font-medium">{s.name}</p>
+              {report.staff.map((s, n) => (
+                <li key={s.userId} className="rounded-2xl border-2 p-3 text-sm" style={{ backgroundColor: accentColor(n).tint, borderColor: accentColor(n).edge, color: accentColor(n).ink }}>
+                  <p className="font-bold">{s.name}</p>
                   <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
-                    <dt className="text-muted-foreground">Half months</dt>
+                    <dt>Half months</dt>
                     <dd className="text-right tabular-nums">{s.half} · {s.halfAmount}</dd>
-                    <dt className="text-muted-foreground">No-charge months</dt>
+                    <dt>No-charge months</dt>
                     <dd className="text-right tabular-nums">{s.noCharge}</dd>
-                    <dt className="text-muted-foreground">Share of their months</dt>
+                    <dt>Share of their months</dt>
                     <dd className="text-right tabular-nums">{share(s.share)}</dd>
                   </dl>
                 </li>
               ))}
-              <li className="bg-muted rounded-xl border p-3 text-sm font-semibold">
+              <li className="rounded-2xl border-2 bg-white p-3 text-sm font-bold">
                 <span className="flex justify-between">
                   <span>Total</span>
                   <span className="tabular-nums">
@@ -148,7 +158,7 @@ export function HalfNoChargeScreen({ report }: { report: HalfNoChargeReport }) {
 
         <ul className="space-y-2 sm:hidden">
           {report.rows.map((r) => (
-            <li key={r.id} className={`rounded-xl border p-3 text-sm ${r.cancelled ? "text-muted-foreground bg-muted" : "bg-white"}`}>
+            <li key={r.id} className={`rounded-2xl border-2 p-3 text-sm ${r.cancelled ? "text-muted-foreground bg-muted border-dashed" : r.mode === "NO_CHARGE" ? "border-[#b9e3c8] bg-white" : "border-[#d9c7f3] bg-white"}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <ReceiptLink row={r} />
                 <Chips row={r} />
@@ -200,6 +210,12 @@ function Chips({ row }: { row: DetailRow }) {
         </span>
       ) : (
         <span className="rounded-full bg-[#F1EBFD] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#4C1D95]">{modeLabel("HALF")}</span>
+      )}
+      {row.noAttendance && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-900">
+          <UserX className="size-3" aria-hidden />
+          No attendance
+        </span>
       )}
       {row.cancelled && (
         <span className="inline-flex items-center gap-1 rounded-full border border-[#C0362C] bg-[#FDE7E5] px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#7A1A12]">

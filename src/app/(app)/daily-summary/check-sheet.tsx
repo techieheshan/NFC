@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { SelectBox } from "@/components/form-boxes";
 import { formatCents } from "@/lib/cents";
 import { checkRefusalMessage, NO_ADMIN } from "@/lib/saved-day/texts";
 import type { CheckOutcome } from "@/lib/saved-day/store";
 
 import { markChecked } from "./saved-actions";
 import { BottomSheet, SheetRow } from "./bottom-sheet";
-import { SELECT } from "./day-parts";
-import type { Signer } from "./signer-lists";
+import { signerOptions, type Signer } from "./signer-lists";
 
 /**
  * "Admin check": shows the three numbers the admin is checking, a select of ACTIVE admins only, and "Mark as checked". It posts the
@@ -64,13 +64,12 @@ export function CheckSheet({
           <p role="alert" aria-labelledby="admin-label" className="mt-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{NO_ADMIN}</p>
         </>
       ) : (
-        <>
-          <label htmlFor="checked-by" className="mt-4 block text-sm font-medium">Checked by (admin) <span className="text-destructive">*</span></label>
-          <select id="checked-by" className={`${SELECT} mt-1`} value={checkedById} onChange={(e) => setCheckedById(e.target.value)}>
-            <option value="" disabled>Select an admin…</option>
-            {admins.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </>
+        <div className="mt-4">
+          <SelectBox
+            label="Checked by (admin) *" icon="teacher" placeholder="Select an admin…" value={checkedById} onChange={setCheckedById}
+            options={signerOptions(admins, false)}
+          />
+        </div>
       )}
 
       {refusal && (

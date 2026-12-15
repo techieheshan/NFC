@@ -139,6 +139,8 @@ model HallAllocationOverride {
 model Subject {
   id        Int      @id @default(autoincrement())
   label     String   @unique // ICT, Chemistry, BTECH, ETECH, ...
+  /// A key into SUBJECT_ICONS (src/lib/subject-icons.tsx), not a URL. NULL = no icon chosen (screens draw a neutral one).
+  icon      String?
   active    Boolean  @default(true)
   courses   Course[]
   /// The streams that offer this subject. See Stream.subjects.

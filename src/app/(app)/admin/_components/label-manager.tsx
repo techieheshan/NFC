@@ -16,14 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { SUBJECT_ICON_KEYS, SubjectIcon } from "@/lib/subject-icons";
 
 const EMPTY: ActionState = { ok: false };
 
@@ -35,6 +28,8 @@ type Props = {
   createAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   updateAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   toggleAction: (formData: FormData) => Promise<void>;
+  /** Subjects only: show each row's icon and offer the picker in the create/edit sheet. Grades leave this off and look exactly as before. */
+  icons?: boolean;
 };
 
 /**
@@ -48,6 +43,7 @@ export function LabelManager({
   createAction,
   updateAction,
   toggleAction,
+  icons = false,
 }: Props) {
   const [editing, setEditing] = useState<LabelRow | null>(null);
   const [creating, setCreating] = useState(false);
@@ -79,53 +75,37 @@ export function LabelManager({
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{noun}</TableHead>
-                <TableHead className="w-32">Status</TableHead>
-                <TableHead className="w-56 text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id} className={row.active ? "" : "opacity-60"}>
-                  <TableCell className="font-medium">{row.label}</TableCell>
-                  <TableCell>
-                    <Badge variant={row.active ? "default" : "secondary"}>
-                      {row.active ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => setEditing(row)}
-                      >
-                        <Pencil className="size-3.5" aria-hidden />
-                        Edit
-                      </Button>
-                      <form action={toggleAction}>
-                        <input type="hidden" name="id" value={row.id} />
-                        <input
-                          type="hidden"
-                          name="active"
-                          value={row.active ? "false" : "true"}
-                        />
-                        <Button variant="outline" size="sm" type="submit">
-                          {row.active ? "Deactivate" : "Reactivate"}
-                        </Button>
-                      </form>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <ul className="space-y-2">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className={`flex flex-col gap-3 rounded-2xl border bg-white p-3 sm:flex-row sm:items-center ${row.active ? "" : "opacity-60"}`}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                {icons && (
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f1e8fb] text-[#6b2fb3]">
+                    <SubjectIcon icon={row.icon} className="size-5" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 text-base font-medium break-words">{row.label}</span>
+                <Badge variant={row.active ? "default" : "secondary"}>{row.active ? "Active" : "Inactive"}</Badge>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="h-11 flex-1 gap-1.5 sm:flex-none" onClick={() => setEditing(row)}>
+                  <Pencil className="size-4" aria-hidden />
+                  Edit
+                </Button>
+                <form action={toggleAction} className="flex flex-1 sm:flex-none">
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="active" value={row.active ? "false" : "true"} />
+                  <Button variant="outline" type="submit" className="h-11 flex-1">
+                    {row.active ? "Deactivate" : "Reactivate"}
+                  </Button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
 
       <LabelDialog
@@ -137,6 +117,7 @@ export function LabelManager({
         placeholder={placeholder}
         action={createAction}
         submitLabel="Create"
+        icons={icons}
       />
 
       <LabelDialog
@@ -149,6 +130,7 @@ export function LabelManager({
         action={updateAction}
         submitLabel="Save"
         row={editing}
+        icons={icons}
       />
     </div>
   );
@@ -163,6 +145,7 @@ function LabelDialog({
   action,
   submitLabel,
   row,
+  icons,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -172,6 +155,7 @@ function LabelDialog({
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
   row?: LabelRow | null;
+  icons: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY);
 
@@ -183,7 +167,8 @@ function LabelDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* With the icon picker the sheet must not grab focus on open: on a phone that raises the keyboard over the icons. Tap the name to rename. */}
+      <DialogContent onOpenAutoFocus={icons ? (e) => e.preventDefault() : undefined}>
         <form action={formAction}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -201,6 +186,7 @@ function LabelDialog({
               autoComplete="off"
               required
             />
+            {icons && <IconPicker current={row?.icon ?? null} />}
             {state.error && (
               <p role="alert" className="text-destructive text-sm">
                 {state.error}
@@ -223,5 +209,34 @@ function LabelDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * ONE picker inside the sheet (not one per row). Plain radio buttons in the form, so there is no client state and no effect: the sheet is
+ * keyed on the row, so `defaultChecked` is right at mount. "None" sends an empty value, which the server stores as no icon.
+ * Each choice is a 44 px square; the selected one is ringed (no `:has()`, only the sibling `peer-checked`, fine on Chrome 102).
+ */
+function IconPicker({ current }: { current: string | null }) {
+  return (
+    <fieldset className="space-y-2 pt-2">
+      <legend className="text-sm font-medium">Icon</legend>
+      <div className="grid grid-cols-6 gap-2">
+        <label className="relative block">
+          <input type="radio" name="icon" value="" defaultChecked={current === null} className="peer sr-only" />
+          <span className="text-muted-foreground peer-checked:ring-primary peer-focus-visible:ring-ring grid size-11 place-items-center rounded-xl border text-[11px] peer-checked:ring-2 peer-focus-visible:ring-2">
+            None
+          </span>
+        </label>
+        {SUBJECT_ICON_KEYS.map((key) => (
+          <label key={key} className="relative block" title={key}>
+            <input type="radio" name="icon" value={key} defaultChecked={current === key} className="peer sr-only" aria-label={key} />
+            <span className="peer-checked:ring-primary peer-focus-visible:ring-ring peer-checked:bg-[#f1e8fb] grid size-11 place-items-center rounded-xl border peer-checked:ring-2 peer-focus-visible:ring-2">
+              <SubjectIcon icon={key} className="size-5" />
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

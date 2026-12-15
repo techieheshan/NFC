@@ -9,7 +9,9 @@ import {
   type CancelledSummary, type DayFigures, type StaffCollected,
 } from "@/lib/daily-summary-extras";
 import { otherInByDay, otherInFor } from "@/lib/daily-summary-other-in";
+import { noAttendanceCount } from "@/lib/no-attendance";
 import { db } from "@/lib/db";
+import { reportFor } from "@/lib/staff-advance";
 import { displayName } from "@/lib/display-name";
 import { otherInSnap, type OtherInSnap } from "@/lib/other-in-snap";
 import { centsToDecimalString } from "@/lib/saved-day/money";
@@ -39,6 +41,8 @@ export type DayBundle = {
   breakdown: CourseBreakdown[];
   /** Other income of the day. ABSENT on a day with none, so such a day is exactly what it was. */
   otherIn?: OtherInSnap;
+  /** No-charge months of the day with no attendance. ABSENT when there are none. */
+  noAttendance?: number;
   signers: { prepared: Signer[]; checked: Signer[] };
   /** Who is signed in, named as staff know them — printed in the document footer. */
   generatedBy: string;
@@ -57,6 +61,7 @@ export type RangeBundle = {
   /** Other income of the range, ABSENT when there is none. Cash and bank per day only appear then. */
   otherIn?: OtherInSnap;
   otherByDay?: Record<string, { cash: string; bank: string }>;
+  noAttendance?: number;
   generatedBy: string;
 };
 
@@ -78,7 +83,7 @@ async function activeSigners() {
 }
 
 export async function loadDayBundle(rawDate: unknown): Promise<DayBundle> {
-  await requireRole([...OPERATIONAL]);
+  const user = await requireRole([...OPERATIONAL]);
   const today = colomboNow().date;
   const date = resolveDay(rawDate, today);
   const [report, cancelled, staff, breakdown, other, signers, generatedBy] = await Promise.all([
@@ -91,11 +96,13 @@ export async function loadDayBundle(rawDate: unknown): Promise<DayBundle> {
     signedInName(),
   ]);
   const otherIn = otherInSnap(other);
-  return { date, today, report, cancelled, staff, breakdown, ...(otherIn ? { otherIn } : {}), signers, generatedBy };
+  // Asked only when there is a No-charge month, so an ordinary day costs no extra query.
+  const noAttendance = report.noChargeMonths ? await noAttendanceCount(date, date) : 0;
+  return { ...(noAttendance > 0 ? { noAttendance } : {}), date, today, report: reportFor(user.role, report), cancelled, staff, breakdown, ...(otherIn ? { otherIn } : {}), signers, generatedBy };
 }
 
 export async function loadRangeBundle(rawFrom: unknown, rawTo: unknown): Promise<RangeBundle> {
-  await requireRole([...OPERATIONAL]);
+  const user = await requireRole([...OPERATIONAL]);
   const today = colomboNow().date;
   const { from, to, clamped } = resolveRange(rawFrom, rawTo, today);
   const [report, cancelled, breakdown, byDay, other, generatedBy] = await Promise.all([
@@ -110,5 +117,6 @@ export async function loadRangeBundle(rawFrom: unknown, rawTo: unknown): Promise
   const otherByDay = otherIn
     ? Object.fromEntries([...otherInByDay(other)].map(([d, v]) => [d, { cash: centsToDecimalString(v.cash), bank: centsToDecimalString(v.bank) }]))
     : undefined;
-  return { from, to, today, clamped, report, cancelled, breakdown, byDay, ...(otherIn ? { otherIn, otherByDay } : {}), generatedBy };
+  const noAttendance = report.noChargeMonths ? await noAttendanceCount(from, to) : 0;
+  return { ...(noAttendance > 0 ? { noAttendance } : {}), from, to, today, clamped, report: reportFor(user.role, report), cancelled, breakdown, byDay, ...(otherIn ? { otherIn, otherByDay } : {}), generatedBy };
 }

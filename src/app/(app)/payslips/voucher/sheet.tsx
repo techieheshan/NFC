@@ -1,5 +1,8 @@
 import { CollectionBreakdownList } from "@/components/collection-breakdown-list";
+import { formatMoney } from "@/lib/cents";
 import { colomboNow, to12Hour } from "@/lib/colombo-time";
+import { friendlyDate } from "@/lib/friendly-date";
+import { SHOW_ALL, showsBreakdown, showsTiers, type PayslipShow } from "@/lib/payslip-display";
 import type { Payslip } from "@/lib/payslips";
 
 /**
@@ -26,13 +29,16 @@ export function PayslipSheet({
   monthLabel,
   range,
   last = false,
+  show = SHOW_ALL,
 }: {
   slip: Payslip;
   teacher: { name: string; nic: string | null; phone: string | null };
   monthLabel: string;
-  /** "2026-08-01 → 2026-08-31", the cash-basis window the figures cover. */
+  /** "1 Aug 2026 → 31 Aug 2026", the cash-basis window the figures cover. */
   range: string;
   last?: boolean;
+  /** Which parts the admin has left switched on (Settings). Figures are never changed by it. */
+  show?: PayslipShow;
 }) {
   const now = colomboNow();
   const empty = slip.lines.length === 0;
@@ -50,7 +56,7 @@ export function PayslipSheet({
           <p className="text-lg font-semibold">Payslip — {monthLabel}</p>
           <p>{range}</p>
           <p className="text-xs">
-            Generated {now.date} {to12Hour(now.time)} (Asia/Colombo)
+            Generated {friendlyDate(now.date)} {to12Hour(now.time)} (Asia/Colombo)
           </p>
         </div>
       </header>
@@ -58,20 +64,22 @@ export function PayslipSheet({
       <div className="mt-4 flex flex-wrap justify-between gap-4 text-sm">
         <div>
           <p className="text-xl font-semibold">{slip.teacher}</p>
-          {teacher.nic && <p>NIC {teacher.nic}</p>}
-          {teacher.phone && <p>{teacher.phone}</p>}
+          {show.contact && teacher.nic && <p>NIC {teacher.nic}</p>}
+          {show.contact && teacher.phone && <p>{teacher.phone}</p>}
         </div>
-        <div className="text-right">
-          <p>
-            <span className="font-medium">{slip.payingStudents}</span> students ·{" "}
-            <span className="font-medium">{slip.lineCards}</span> cards
-          </p>
-          {slip.tierCounts.length > 0 && (
-            <p className="text-xs">
-              {slip.tierCounts.map((t) => `${t.students} ${t.label.toLowerCase()}`).join(", ")}
+        {show.cards && (
+          <div className="text-right">
+            <p>
+              <span className="font-medium">{slip.payingStudents}</span> students ·{" "}
+              <span className="font-medium">{slip.lineCards}</span> cards
             </p>
-          )}
-        </div>
+            {showsTiers(show) && slip.tierCounts.length > 0 && (
+              <p className="text-xs">
+                {slip.tierCounts.map((t) => `${t.students} ${t.label.toLowerCase()}`).join(", ")}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {empty ? (
@@ -84,12 +92,12 @@ export function PayslipSheet({
             <tr className="border-y border-black text-left">
               <th className="py-1.5 pr-2 font-semibold">Course</th>
               <th className="px-2 py-1.5 font-semibold">Month</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Cards</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Rate</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Gross</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Inst %</th>
-              <th className="px-2 py-1.5 text-right font-semibold">Institute</th>
-              <th className="py-1.5 pl-2 text-right font-semibold">Teacher</th>
+              {show.cards && <th className="px-2 py-1.5 text-right font-semibold">Cards</th>}
+              {show.rate && <th className="px-2 py-1.5 text-right font-semibold">Rate</th>}
+              {show.gross && <th className="px-2 py-1.5 text-right font-semibold">Gross</th>}
+              {show.institutePercent && <th className="px-2 py-1.5 text-right font-semibold">Inst %</th>}
+              {show.instituteMoney && <th className="px-2 py-1.5 text-right font-semibold">Institute</th>}
+              {show.lineTeacher && <th className="py-1.5 pl-2 text-right font-semibold">Teacher</th>}
             </tr>
           </thead>
           <tbody>
@@ -103,34 +111,34 @@ export function PayslipSheet({
                   {l.halfMonth && <span className="block w-0 min-w-full">(Half month)</span>}
                 </td>
                 <td className="px-2 py-1 whitespace-nowrap">{l.billingLabel}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{l.cards}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{l.rate}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{l.gross}</td>
-                <td className="px-2 py-1 text-right tabular-nums">{l.sharePercent}%</td>
-                <td className="px-2 py-1 text-right tabular-nums">{l.instituteShare}</td>
-                <td className="py-1 pl-2 text-right tabular-nums">{l.teacherShare}</td>
+                {show.cards && <td className="px-2 py-1 text-right tabular-nums">{l.cards}</td>}
+                {show.rate && <td className="px-2 py-1 text-right tabular-nums">{formatMoney(l.rate)}</td>}
+                {show.gross && <td className="px-2 py-1 text-right tabular-nums">{formatMoney(l.gross)}</td>}
+                {show.institutePercent && <td className="px-2 py-1 text-right tabular-nums">{l.sharePercent}%</td>}
+                {show.instituteMoney && <td className="px-2 py-1 text-right tabular-nums">{formatMoney(l.instituteShare)}</td>}
+                {show.lineTeacher && <td className="py-1 pl-2 text-right tabular-nums">{formatMoney(l.teacherShare)}</td>}
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-black font-semibold">
               <td className="py-1.5 pr-2" colSpan={2}>Totals</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{slip.lineCards}</td>
-              <td className="px-2 py-1.5" />
-              <td className="px-2 py-1.5 text-right tabular-nums">{slip.totalCollected}</td>
-              <td className="px-2 py-1.5" />
-              <td className="px-2 py-1.5 text-right tabular-nums">{slip.totalInstituteShare}</td>
-              <td className="py-1.5 pl-2 text-right tabular-nums">{slip.totalTeacherShare}</td>
+              {show.cards && <td className="px-2 py-1.5 text-right tabular-nums">{slip.lineCards}</td>}
+              {show.rate && <td className="px-2 py-1.5" />}
+              {show.gross && <td className="px-2 py-1.5 text-right tabular-nums">{formatMoney(slip.totalCollected)}</td>}
+              {show.institutePercent && <td className="px-2 py-1.5" />}
+              {show.instituteMoney && <td className="px-2 py-1.5 text-right tabular-nums">{formatMoney(slip.totalInstituteShare)}</td>}
+              {show.lineTeacher && <td className="py-1.5 pl-2 text-right tabular-nums">{formatMoney(slip.totalTeacherShare)}</td>}
             </tr>
           </tfoot>
         </table>
       )}
 
-      {!empty && slip.breakdown && slip.breakdown.length > 0 && (
+      {!empty && showsBreakdown(show) && slip.breakdown && slip.breakdown.length > 0 && (
         <div className="mt-4 text-[11px]">
           <p className="font-semibold">Who paid what</p>
           <CollectionBreakdownList
-            className="mt-1"
+            className="payslip-paid mt-1"
             breakdown={slip.breakdown}
             headingClass="font-medium"
             lineClass="text-neutral-700"
@@ -138,27 +146,27 @@ export function PayslipSheet({
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-start justify-between gap-6">
+      <div className="payslip-bottom mt-5 flex flex-wrap items-start justify-between gap-6">
         <div className="min-w-56 flex-1 text-[11px]">
-          <p className="font-semibold">Advances taken</p>
-          {slip.advanceLines.length === 0 ? (
+          {show.advanceDetails && <p className="font-semibold">Advances taken</p>}
+          {!show.advanceDetails ? null : slip.advanceLines.length === 0 ? (
             <p className="text-neutral-600">None this month.</p>
           ) : (
             <table className="mt-1 w-full border-collapse">
               <tbody>
                 {slip.advanceLines.map((a, i) => (
                   <tr key={i} className="border-b border-neutral-300">
-                    <td className="py-1 pr-2 whitespace-nowrap">{a.date}</td>
+                    <td className="py-1 pr-2 whitespace-nowrap">{friendlyDate(a.date)}</td>
                     <td className="py-1 pr-2">
                       {a.reason}
-                      <span className="block text-neutral-600">authorized by {a.authorizedBy}</span>
+                      {show.authorizer && <span className="block text-neutral-600">authorized by {a.authorizedBy}</span>}
                     </td>
-                    <td className="py-1 text-right tabular-nums">{a.amount}</td>
+                    <td className="py-1 text-right tabular-nums">{formatMoney(a.amount)}</td>
                   </tr>
                 ))}
                 <tr className="font-semibold">
                   <td className="py-1 pr-2" colSpan={2}>Total advances</td>
-                  <td className="py-1 text-right tabular-nums">{slip.advances}</td>
+                  <td className="py-1 text-right tabular-nums">{formatMoney(slip.advances)}</td>
                 </tr>
               </tbody>
             </table>
@@ -172,14 +180,14 @@ export function PayslipSheet({
                     <tr key={a.adjustmentId} className="border-b border-neutral-300">
                       <td className="py-1 pr-2">
                         {a.title}
-                        <span className="block text-neutral-600">agreed {a.consentOn}: {a.consentNote}</span>
+                        {show.adjustmentNotes && <span className="block text-neutral-600">agreed {friendlyDate(a.consentOn)}: {a.consentNote}</span>}
                       </td>
-                      <td className="py-1 text-right tabular-nums">{a.sign}{a.amount}</td>
+                      <td className="py-1 text-right tabular-nums">{a.sign}{formatMoney(a.amount)}</td>
                     </tr>
                   ))}
                   <tr className="font-semibold">
                     <td className="py-1 pr-2">Net adjustments</td>
-                    <td className="py-1 text-right tabular-nums">{slip.adjustmentsNet}</td>
+                    <td className="py-1 text-right tabular-nums">{signed(slip.adjustmentsNet ?? "0")}</td>
                   </tr>
                 </tbody>
               </table>
@@ -188,29 +196,34 @@ export function PayslipSheet({
         </div>
 
         <div className="w-72 shrink-0 space-y-1 text-sm">
-          <Row label="Cards" value={String(slip.lineCards)} />
-          <Row label="Gross collected" value={slip.totalCollected} />
-          <Row label="Institute share" value={slip.totalInstituteShare} />
-          <Row label="Teacher share" value={slip.totalTeacherShare} />
-          <Row label="Advances taken" value={`-${slip.advances}`} />
+          {show.cards && <Row label="Cards" value={String(slip.lineCards)} />}
+          {show.gross && <Row label="Gross collected" value={formatMoney(slip.totalCollected)} />}
+          {show.instituteMoney && <Row label="Institute share" value={formatMoney(slip.totalInstituteShare)} />}
+          <Row label="Teacher share" value={formatMoney(slip.totalTeacherShare)} />
+          <Row label="Advances taken" value={`-${formatMoney(slip.advances)}`} />
           {slip.adjustmentLines?.map((a) => (
-            <Row key={a.adjustmentId} label={`Adjustment: ${a.title}`} value={`${a.sign}${a.amount}`} />
+            <Row key={a.adjustmentId} label={`Adjustment: ${a.title}`} value={`${a.sign}${formatMoney(a.amount)}`} />
           ))}
           <div className="flex justify-between border-t-2 border-black pt-1.5 text-lg font-bold">
             <span>Final salary</span>
-            <span className="tabular-nums">{slip.finalSalary}</span>
+            <span className="tabular-nums">{signed(slip.finalSalary)}</span>
           </div>
-          {slip.finalSalary.startsWith("-") && <p className="border border-black px-2 py-1 text-sm font-bold">Owes Xenon {slip.finalSalary.slice(1)}</p>}
+          {slip.finalSalary.startsWith("-") && <p className="border border-black px-2 py-1 text-sm font-bold">Owes Xenon {formatMoney(slip.finalSalary.slice(1))}</p>}
         </div>
       </div>
 
-      <footer className="mt-10 flex justify-between gap-8 text-xs">
-        <span className="w-52 border-t border-black pt-1 text-center">Teacher signature</span>
-        <span className="w-52 border-t border-black pt-1 text-center">Issued by</span>
-      </footer>
+      {show.signatures && (
+        <footer className="payslip-sign mt-10 flex justify-between gap-8 text-xs">
+          <span className="w-52 border-t border-black pt-1 text-center">Teacher signature</span>
+          <span className="w-52 border-t border-black pt-1 text-center">Issued by</span>
+        </footer>
+      )}
     </section>
   );
 }
+
+/** A figure that may be negative, with the plain hyphen the rest of the sheet uses. */
+const signed = (value: string) => formatMoney(value).replace("−", "-");
 
 function Row({ label, value }: { label: string; value: string }) {
   return (

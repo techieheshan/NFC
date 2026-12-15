@@ -1,16 +1,19 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
 import { db } from "@/lib/db";
+import { addDays, clashNotes, dayLabel } from "@/lib/allocation-view";
 import { classesForDate } from "@/lib/halls";
 
 import { AllocationScreen } from "./allocation-screen";
 
 export const metadata = { title: "Hall Allocation" };
 
-const FIELD = "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
+const STEP = "focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-xl border bg-white focus-visible:ring-2 focus-visible:outline-none";
 
 export default async function HallAllocationPage({
   searchParams,
@@ -34,16 +37,28 @@ export default async function HallAllocationPage({
   ]);
 
   const dateFilter = (
-    <form className="bg-muted flex flex-wrap items-end gap-3 rounded-xl border p-4">
-      <div className="space-y-1.5">
-        <label htmlFor="date" className="block text-sm font-medium">Day</label>
-        <input id="date" name="date" type="date" className={FIELD} defaultValue={date} />
+    <div className="space-y-3 rounded-2xl border bg-[#f5f1fc] p-3">
+      <div className="flex items-center gap-2">
+        <Link href={`/hall-allocation?date=${addDays(date, -1)}`} aria-label="Previous day" className={STEP}>
+          <ChevronLeft className="size-5" aria-hidden />
+        </Link>
+        <p className="flex-1 text-center text-base font-semibold">
+          {dayLabel(date)}
+          {date === today && <span className="ml-2 rounded-full bg-[#f1e8fb] px-2 py-0.5 text-xs font-medium text-[#6b2fb3]">Today</span>}
+        </p>
+        <Link href={`/hall-allocation?date=${addDays(date, 1)}`} aria-label="Next day" className={STEP}>
+          <ChevronRight className="size-5" aria-hidden />
+        </Link>
       </div>
-      <Button type="submit" variant="secondary">Show</Button>
-      {date !== today && (
-        <Button asChild variant="ghost"><Link href="/hall-allocation">Today</Link></Button>
-      )}
-    </form>
+      <form className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <DateBox name="date" label="Pick a day" defaultValue={date} today={today} submit />
+        </div>
+        {date !== today && (
+          <Button asChild variant="outline" className="h-11"><Link href="/hall-allocation">Today</Link></Button>
+        )}
+      </form>
+    </div>
   );
 
   return (
@@ -56,6 +71,7 @@ export default async function HallAllocationPage({
         today={today}
         classes={classes}
         halls={halls}
+        clashes={clashNotes(classes, halls.map((h) => h.id))}
         dateFilter={dateFilter}
       />
     </div>

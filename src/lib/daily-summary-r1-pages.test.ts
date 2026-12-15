@@ -299,10 +299,12 @@ describe("daily summary R1 pages against a real database", { skip: dbSkip }, () 
     assert.ok(html.includes("Save day") && html.includes("auto=print") && html.includes("auto=pdf") && html.includes("History"));
     assert.ok(html.includes("Collected by staff") && html.includes("Several days") && html.includes("Left in drawer"));
     assert.ok(html.includes("− Deductions") && html.includes("950.00") && !html.includes("−950.00"), "the Deductions figure carries no second minus sign");
-    assert.ok(html.includes("Smart card replacement (0)") && html.includes("Admission includes the first smart card") && !html.includes("Smart card (0)"));
-    // "Not paid" is shown only as a class's count tile (the Daily Summary clean-up), never as a money line.
+    // A kind with nothing in it has no row: this day sold no admission and no smart card (the paper keeps both lines at 0.00).
+    assert.ok(!html.includes("Admission") && !html.includes("Smart card"));
+    // "Not paid" is not about the day: it is off the screen altogether (the paper keeps it).
     assert.ok(!html.includes("Asia/Colombo") && !html.includes("−0.00"));
-    assert.equal((html.match(/Not paid/g) ?? []).length, (html.match(/data-class-block/g) ?? []).length, "Not paid appears once per class, as its tile");
+    assert.ok(!html.includes("Not paid") && !html.includes(">Registered<"));
+    assert.equal((html.match(/data-paid="true"/g) ?? []).length, (html.match(/data-class-block/g) ?? []).length, "every class says how many students paid");
     const quiet = await page(day as never, { date: "2026-10-11" });
     assert.ok(!quiet.includes("−0.00") && !quiet.includes("-0.00") && quiet.includes("Not saved"));
   });

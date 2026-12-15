@@ -1,144 +1,95 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CalendarDays, CircleAlert, Clock, Percent, ReceiptText, Split, Users, Wallet, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
-import { courseDisplayName } from "@/lib/course-name";
-import { db } from "@/lib/db";
-import {
-  buildStudentList,
-  currentColomboMonth,
-  reportableCourses,
-} from "@/lib/report-student-list";
-
-import { ReportScreen } from "./report-screen";
+import { DAY_COLORS } from "@/lib/day-colors";
 
 export const metadata = { title: "Reports" };
 
-const FIELD = "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
+const TILE =
+  "focus-visible:ring-ring flex h-full min-h-36 w-full flex-col items-start justify-start gap-2 rounded-3xl border-2 p-3 text-left whitespace-normal focus-visible:ring-2 focus-visible:outline-none";
 
-function toStr(v: string | string[] | undefined): string | undefined {
-  const raw = Array.isArray(v) ? v[0] : v;
-  return raw && raw !== "" ? raw : undefined;
-}
-function toId(v: string | string[] | undefined): number | undefined {
-  const n = Number(toStr(v));
-  return Number.isInteger(n) && n > 0 ? n : undefined;
+/** Each tile borrows a weekday's swatch: a set of clearly different, non-status colours. */
+function tileColors(day: keyof typeof DAY_COLORS) {
+  const col = DAY_COLORS[day];
+  return { backgroundColor: col.tint, borderColor: col.edge, color: col.ink };
 }
 
+function TileBody({ day, icon: Icon, title, blurb }: { day: keyof typeof DAY_COLORS; icon: LucideIcon; title: React.ReactNode; blurb: string }) {
+  return (
+    <>
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-white" style={{ backgroundColor: DAY_COLORS[day].solid }}>
+        <Icon className="size-6" aria-hidden />
+      </span>
+      <span className="block text-base leading-tight font-bold">{title}</span>
+      <span className="block text-xs leading-snug font-medium">{blurb}</span>
+    </>
+  );
+}
+
+function ReportTile(props: { href: string; day: keyof typeof DAY_COLORS; icon: LucideIcon; title: string; blurb: string }) {
+  return (
+    <Link href={props.href} className={TILE} style={tileColors(props.day)}>
+      <TileBody {...props} />
+    </Link>
+  );
+}
+
+/** Tiles only. Each report has its own page under /reports/*, and guards itself. */
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  // All three roles. What a TEACHER may see is narrowed in the library, from
-  // the database — not from anything in this request.
   const user = await requireNavAccess("/reports");
   const isTeacher = user.role === "TEACHER";
 
+  // The student list used to live here: an old bookmark or an old open screen still asks this address for it.
   const params = await searchParams;
-  const teacherId = toId(params.teacherId);
-  const courseId = toId(params.courseId);
-
-  const asked = toStr(params.month);
-  const now = currentColomboMonth();
-  const [year, month] =
-    asked && /^\d{4}-\d{2}$/.test(asked) ? asked.split("-").map(Number) : [now.year, now.month];
-
-  // Independent reads, so they run side by side. On a remote database every
-  // query is a few hundred milliseconds of round trip; asked one after another
-  // they made this the slowest screen in the app (~2.5s a tap).
-  const [{ courses, blocked, teacherScoped }, teachers, report] = await Promise.all([
-    reportableCourses(user, teacherId),
-    // Teachers never pick a teacher — theirs is fixed and shown read-only.
-    isTeacher
-      ? Promise.resolve([] as { id: number; name: string }[])
-      : db.teacher.findMany({
-          where: { active: true },
-          select: { id: true, name: true },
-          orderBy: { name: "asc" },
-        }),
-    // "All courses" is a real selection now, so the report is always built —
-    // there is no "pick a course first" state to fall back to.
-    buildStudentList(user, { courseId, teacherId, year, month }),
-  ]);
-  const ownName = isTeacher && teacherScoped
-    ? (await db.teacher.findUnique({ where: { id: teacherScoped }, select: { name: true } }))?.name ?? null
-    : null;
-
-  const monthValue = `${year}-${String(month).padStart(2, "0")}`;
+  const asked = new URLSearchParams();
+  for (const key of ["teacherId", "courseId", "month"]) {
+    const v = params[key];
+    const one = Array.isArray(v) ? v[0] : v;
+    if (one !== undefined) asked.set(key, one);
+  }
+  if (asked.size > 0) redirect(`/reports/student-list?${asked}`);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* The other reports live under /reports/*; this is the way in. */}
-      <nav className="flex flex-wrap gap-2">
-        <Button asChild variant="secondary" className="h-12 px-4 text-base"><Link href="/reports">Student list</Link></Button>
-        <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/class-schedule">Class schedule</Link></Button>
-        <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/timetable">Timetable</Link></Button>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
+      <nav aria-label="Reports" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <ReportTile href="/reports/student-list" day="MON" icon={Users} title="Student list" blurb="Paid and not paid, month by month" />
+        <ReportTile href="/reports/class-schedule" day="TUE" icon={CalendarDays} title="Class schedule" blurb="The weekly classes" />
+        <ReportTile href="/reports/timetable" day="WED" icon={Clock} title="Timetable" blurb="One week, hall by hall" />
         {!isTeacher && (
           <>
-            <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/not-paid">Not paid</Link></Button>
-            <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/monthly-income">Month-end</Link></Button>
+            <ReportTile href="/reports/not-paid" day="SAT" icon={CircleAlert} title="Not paid" blurb="Who still owes a month" />
+            <ReportTile href="/reports/monthly-income" day="FRI" icon={Wallet} title="Month-end" blurb="Shares and expenses for a month" />
           </>
         )}
         {/* The review of what staff recorded as Half or No charge: the admin's, so only the admin sees the way in. */}
         {user.role === "ADMIN" && (
-          <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/half-no-charge">Half &amp; No charge</Link></Button>
+          <Button asChild variant="outline" className={TILE} style={tileColors("THU")}>
+            <Link href="/reports/half-no-charge">
+              <TileBody day="THU" icon={Percent} title="Half &amp; No charge" blurb="What staff recorded at the counter" />
+            </Link>
+          </Button>
         )}
-        {/* Every payment day by day, with receipt numbers: money detail, so the admin's alone, like the button above. */}
+        {/* Every payment day by day, with receipt numbers: money detail, so the admin's alone, like the tile above. */}
         {user.role === "ADMIN" && (
-          <Button asChild variant="outline" className="h-12 px-4 text-base"><Link href="/reports/payment-details">Payment details</Link></Button>
+          <Button asChild variant="outline" className={TILE} style={tileColors("SUN")}>
+            <Link href="/reports/payment-details">
+              <TileBody day="SUN" icon={ReceiptText} title="Payment details" blurb="Every payment, day by day" />
+            </Link>
+          </Button>
+        )}
+        {/* Who paid or got which part of shared expenses and bonuses: pay data, the admin's alone. */}
+        {user.role === "ADMIN" && (
+          <Button asChild variant="outline" className={TILE} style={tileColors("MON")}>
+            <Link href="/reports/salary-adjustments">
+              <TileBody day="MON" icon={Split} title="Salary adjustments" blurb="How money was divided" />
+            </Link>
+          </Button>
         )}
       </nav>
-
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Student list report</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Who has paid for a course in a given month. Read-only, by billing month —
-          a fee stamped for that month counts however late it was taken.
-        </p>
-      </div>
-
-      {blocked && (
-        <p className="border-destructive bg-destructive-soft text-destructive rounded-lg border px-4 py-3 text-sm">
-          This login is not linked to a teacher record, so it has no courses.
-        </p>
-      )}
-
-      <form className="flex flex-wrap items-end gap-3 rounded-xl border p-4">
-        <div className="space-y-2">
-          <label htmlFor="teacherId" className="block text-sm font-medium">Teacher</label>
-          {isTeacher ? (
-            // Fixed, and not a form field at all — there is nothing to submit.
-            <p className={`${FIELD} flex items-center bg-muted`}>{ownName ?? "—"}</p>
-          ) : (
-            <select id="teacherId" name="teacherId" className={FIELD} defaultValue={teacherId ?? ""}>
-              <option value="">All teachers</option>
-              {teachers.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div className="min-w-56 flex-1 space-y-2">
-          <label htmlFor="courseId" className="block text-sm font-medium">Course</label>
-          <select id="courseId" name="courseId" className={`${FIELD} w-full`} defaultValue={courseId ?? ""}>
-            {/* A teacher's "all" is all of THEIR courses: the option submits an
-                empty courseId and the scope in the library does the narrowing. */}
-            <option value="">All courses</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>{courseDisplayName(c)}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="month" className="block text-sm font-medium">Month</label>
-          <input id="month" name="month" type="month" className={FIELD} defaultValue={monthValue} />
-        </div>
-
-        <Button type="submit">Show</Button>
-        <Button asChild variant="ghost"><Link href="/reports">Clear</Link></Button>
-      </form>
-
-      {/* Keyed on the selection: a new selection remounts rather than syncing. */}
-      <ReportScreen key={`${courseId ?? ""}|${teacherId ?? ""}|${monthValue}`} report={report} />
     </div>
   );
 }

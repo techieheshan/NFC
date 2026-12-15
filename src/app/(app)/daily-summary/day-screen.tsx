@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useReducer, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Download, History, Landmark, Pencil, Printer, Save, ShieldCheck } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Download, History, Pencil, Printer, Save, ShieldCheck } from "lucide-react";
 
+import { CalendarSheet } from "@/app/(app)/reports/_ui/pickers";
 import { amountErrorText, decimalToCents, formatCents, parseTypedAmount } from "@/lib/cents";
 import { MAX_BANK_LINES, computeCashFlow, type BankLine } from "@/lib/cash-flow";
 import { dayLabelShort, shiftDay } from "@/lib/daily-summary-dates";
@@ -17,7 +18,8 @@ import type { DailySummary } from "@/lib/reports";
 
 import { BankSheet } from "./bank-sheet";
 import { blockReason as blockReasonFor } from "./block-reason";
-import { Banner, Chip, DetailSections, MoneyFlow } from "./day-parts";
+import { Banner, DetailSections, MoneyFlow } from "./day-parts";
+import { BankButton, BAR_BUTTON } from "./day-buttons";
 import { ReconcileNotice } from "./reconcile-notice";
 import { reconcileWarning } from "./extra-lines";
 import { SaveSheet } from "./save-sheet";
@@ -35,7 +37,7 @@ import { typedQuery } from "./typed-state";
  * Checked by selects any more: Done by is chosen in the Save sheet and the admin check is its own step on the saved day.
  */
 export function DayScreen({
-  date, today, dateText, report, cancelled, staff, breakdown, otherIn, doners, initial, notices, hint, unreadable,
+  date, today, dateText, report, cancelled, staff, breakdown, otherIn, noAttendance, doners, initial, notices, hint, unreadable,
 }: {
   date: string;
   today: string;
@@ -47,6 +49,7 @@ export function DayScreen({
   breakdown?: CourseBreakdown[];
   /** Other income of the day; ABSENT on a day with none. */
   otherIn?: OtherInSnap;
+  noAttendance?: number;
   /** Active ADMIN and STAFF accounts: the Done by choices. */
   doners: Signer[];
   initial: { bf: string; bank: BankLine[] };
@@ -60,6 +63,7 @@ export function DayScreen({
   const [typed, dispatch] = useReducer(typedReducer, undefined, () => initialTypedState({ ...initial, preparedId: "", checkedId: "" }, notices.map((n) => n.key)));
   const { bfText, bank, openNotices } = typed;
   const [editingBf, setEditingBf] = useState(false);
+  const [showZero, setShowZero] = useState(false);
   const [bankSheet, setBankSheet] = useState(false);
   const [saveSheet, setSaveSheet] = useState(false);
   // A save went through and the screen has not shown it yet: every action stays off while the refresh is in flight, so a quick second tap
@@ -100,13 +104,8 @@ export function DayScreen({
   const hintWhen = hint ? (hint.daysAgo === 1 ? "Yesterday" : dayLabelShort(hint.date).replace(/ \d{4}$/, "")) : "";
 
   return (
-    <div className={`mx-auto w-full max-w-[720px] space-y-4 ${unreadable ? "pb-72" : "pb-44"}`}>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Daily Summary</h1>
-        <Link href="/daily-summary/history" className="text-primary flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium underline-offset-4 hover:underline">
-          <History className="size-4" aria-hidden /> History
-        </Link>
-      </div>
+    <div className={`mx-auto w-full max-w-[720px] space-y-2.5 ${unreadable ? "pb-48" : "pb-28"}`}>
+      <DayHeader date={date} />
       {unreadable && <Banner tone="amber" role="alert">{UNREADABLE_DAY}</Banner>}
       {notices.filter((n) => openNotices.includes(n.key)).map((n) => (
         <p key={n.key} role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{n.text}</p>
@@ -114,15 +113,24 @@ export function DayScreen({
 
       <DateStrip date={date} today={today} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href={`/daily-summary/range?from=${shiftDay(date, -6)}&to=${date}`} className="text-primary flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline">
-          Several days
-        </Link>
-        {!unreadable && <Chip tone="grey">{NOT_SAVED_CHIP}</Chip>}
-      </div>
+      {!unreadable && (
+        <p className="text-center"><span className="inline-block rounded-full bg-[#E8E6EE] px-3 py-1 text-xs font-bold text-[#4A4560]">{NOT_SAVED_CHIP}</span></p>
+      )}
 
       <MoneyFlow
+        showZero={showZero}
+        onToggleZero={() => setShowZero((v) => !v)}
         report={report}
+        noAttendance={noAttendance}
+        breakdown={breakdown}
+        openAll
+        editable
+        bankAction={
+          <>
+            <BankButton disabled={bank.length >= MAX_BANK_LINES || unreadable || settled} onClick={() => setBankSheet(true)} />
+            {bank.length >= MAX_BANK_LINES && <p className="text-muted-foreground pt-1 text-center text-xs">The list holds up to {MAX_BANK_LINES} bank lines.</p>}
+          </>
+        }
         cancelled={cancelled}
         flow={flow}
         otherIn={otherIn}
@@ -148,7 +156,8 @@ export function DayScreen({
                   <span className="block text-sm font-medium">Bring-forward</span>
                   <span className="text-muted-foreground block text-xs">Opening cash · tap to type</span>
                 </span>
-                <span className="text-lg font-semibold tabular-nums">{formatCents(bfCents)}</span>
+                <span className="bg-background ml-auto rounded-lg border px-3 py-2 text-lg font-semibold tabular-nums">{formatCents(bfCents)}</span>
+                <Pencil className="size-4 shrink-0 text-[#6b2fb3]" aria-hidden />
               </button>
             )}
             {!bfParsed.ok && <p role="alert" className="text-destructive text-sm">{amountErrorText(bfParsed.reason)}</p>}
@@ -172,19 +181,11 @@ export function DayScreen({
       />
       {flow.overdrawn && <p role="alert" className="text-destructive text-sm">The bank lines add up to more than the drawer should hold. Remove or correct a line.</p>}
 
-      <button
-        type="button" onClick={() => setBankSheet(true)} disabled={bank.length >= MAX_BANK_LINES || unreadable || settled}
-        className="border-primary text-primary flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 text-base font-medium disabled:opacity-50"
-      >
-        <Landmark className="size-5" aria-hidden /> Take money to bank
-      </button>
-      {bank.length >= MAX_BANK_LINES && <p className="text-muted-foreground text-center text-xs">The list holds up to {MAX_BANK_LINES} bank lines.</p>}
-
       <ReconcileNotice text={unreconciled} />
-      <DetailSections report={report} staff={staff} breakdown={breakdown} />
+      <DetailSections report={report} staff={staff} breakdown={breakdown} openAll />
 
-      {/* sticky bottom bar: Save day, then Print and Download PDF (a draft) */}
-      <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:left-64">
+      {/* sticky bottom bar: the same four buttons on every day screen; one that cannot be used yet is grey */}
+      <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-3 py-2.5 backdrop-blur lg:left-64">
         <div className="mx-auto max-w-[720px] space-y-2">
           {settled ? (
             <p role="status" className="text-muted-foreground text-center text-xs">
@@ -194,21 +195,19 @@ export function DayScreen({
           ) : (
             blockReason && <p role="alert" className="text-muted-foreground text-center text-xs">{blockReason}</p>
           )}
-          <button
-            type="button" disabled={off} onClick={() => setSaveSheet(true)}
-            className="bg-primary text-primary-foreground flex h-12 w-full items-center justify-center gap-2 rounded-md text-base font-medium disabled:opacity-50"
-          >
-            <Save className="size-5" aria-hidden /> Save day
-          </button>
-          {unreadable && (
-            <div className="grid grid-cols-2 gap-3">
-              <Action href={null} icon={<Pencil className="size-5" aria-hidden />} label="Edit" variant="outline" />
-              <Action href={null} icon={<ShieldCheck className="size-5" aria-hidden />} label="Admin check" variant="outline" />
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Action href={off ? null : docHref("print")} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
-            <Action href={off ? null : docHref("pdf")} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />
+          {unreadable && <Action href={null} icon={<ShieldCheck className="size-5" aria-hidden />} label="Admin check" variant="outline" />}
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              type="button" disabled={off} onClick={() => setSaveSheet(true)}
+              className={`${BAR_BUTTON} bg-primary text-primary-foreground border-primary disabled:opacity-50`}
+            >
+              <Save className="size-5" aria-hidden /> Save day
+            </button>
+            <button type="button" disabled className={`${BAR_BUTTON} bg-background opacity-50`}>
+              <Pencil className="size-5" aria-hidden /> Edit
+            </button>
+            <Action compact href={off ? null : docHref("print")} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
+            <Action compact href={off ? null : docHref("pdf")} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />
           </div>
         </div>
       </div>
@@ -237,28 +236,64 @@ export function DayScreen({
   );
 }
 
-export function DateStrip({ date, today }: { date: string; today: string }) {
+/** The title with the two other ways of looking: several days together, and the saved days. */
+export function DayHeader({ date }: { date: string }) {
+  const pill = "text-primary flex min-h-11 shrink-0 items-center gap-1.5 px-1.5 text-sm font-semibold";
   return (
-    <div className="flex items-center justify-between gap-2">
-      <Link href={`/daily-summary?date=${shiftDay(date, -1)}`} aria-label="Previous day" className="border-input grid size-11 shrink-0 place-items-center rounded-md border">
-        <ChevronLeft className="size-5" aria-hidden />
+    <div className="flex items-center gap-2">
+      <h1 className="min-w-0 flex-1 text-lg leading-tight font-semibold tracking-tight">Daily Summary</h1>
+      <Link href={`/daily-summary/range?from=${shiftDay(date, -6)}&to=${date}`} aria-label="Several days" className={pill}>
+        <CalendarRange className="size-4" aria-hidden /> Days
       </Link>
-      <p className="min-w-0 flex-1 text-center text-base font-semibold">{dayLabelShort(date)}</p>
+      <Link href="/daily-summary/history" className={pill}>
+        <History className="size-4" aria-hidden /> History
+      </Link>
+    </div>
+  );
+}
+
+/** ‹ day ›. Tap the day itself for the calendar. */
+export function DateStrip({ date, today }: { date: string; today: string }) {
+  const arrow = "border-input text-primary grid size-12 shrink-0 place-items-center rounded-xl border";
+  return (
+    <div className="flex items-center gap-2">
+      <Link href={`/daily-summary?date=${shiftDay(date, -1)}`} aria-label="Previous day" className={arrow}>
+        <ChevronLeft className="size-6" aria-hidden />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <CalendarSheet
+          key={date}
+          value={date}
+          max={today}
+          title="Choose a day"
+          hint="Tap a day."
+          hrefFor={(d) => `/daily-summary?date=${d}`}
+          trigger={
+            <button type="button" className="border-input text-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-2 text-base font-bold">
+              <CalendarDays className="size-5 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{dayLabelShort(date)}</span>
+              <ChevronDown className="size-4 shrink-0" aria-hidden />
+            </button>
+          }
+        />
+      </div>
       {date < today ? (
-        <Link href={`/daily-summary?date=${shiftDay(date, 1)}`} aria-label="Next day" className="border-input grid size-11 shrink-0 place-items-center rounded-md border">
-          <ChevronRight className="size-5" aria-hidden />
+        <Link href={`/daily-summary?date=${shiftDay(date, 1)}`} aria-label="Next day" className={arrow}>
+          <ChevronRight className="size-6" aria-hidden />
         </Link>
       ) : (
-        <span aria-disabled="true" className="border-input text-muted-foreground opacity-40 grid size-11 shrink-0 place-items-center rounded-md border">
-          <ChevronRight className="size-5" aria-hidden />
+        <span aria-disabled="true" className={`${arrow} opacity-40`}>
+          <ChevronRight className="size-6" aria-hidden />
         </span>
       )}
     </div>
   );
 }
 
-export function Action({ href, icon, label, variant }: { href: string | null; icon: ReactNode; label: string; variant: "outline" | "solid" }) {
-  const cls = `flex h-12 items-center justify-center gap-2 rounded-md text-base font-medium ${variant === "solid" ? "bg-primary text-primary-foreground" : "border-input bg-background border"}`;
+/** A link that looks like a button (or the dead button when it may not be used). `compact` is the small square one: icon over a word. */
+export function Action({ href, icon, label, compact, variant }: { href: string | null; icon: ReactNode; label: string; compact?: boolean; variant: "outline" | "solid" }) {
+  const shape = compact ? BAR_BUTTON : "flex h-12 w-full items-center justify-center gap-2 rounded-xl border text-base font-medium";
+  const cls = `${shape} ${variant === "solid" ? "bg-primary text-primary-foreground border-primary" : "border-input bg-background"}`;
   return href ? (
     <Link href={href} className={cls}>{icon}{label}</Link>
   ) : (

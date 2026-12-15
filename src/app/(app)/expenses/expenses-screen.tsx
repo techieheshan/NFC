@@ -1,35 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState, useTransition } from "react";
-import { Pencil, Plus, Receipt, Trash2, Wallet } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { decimalToCents, formatCents, formatMoney } from "@/lib/cents";
+import { friendlyDate } from "@/lib/friendly-date";
 
-import type {
-  ActionState,
-  Authorizer,
-  DateRange,
-  ExpenseFilters,
-  ExpenseRow,
-  StaffAdvanceReport,
-} from "./actions";
+import type { ActionState, Authorizer, DateRange, ExpenseFilters, ExpenseRow, StaffAdvanceReport } from "./actions";
 import {
   DeleteExpenseDialog,
   EditExpenseDialog,
+  StaffAdvanceDialog,
   TeacherAdvanceDialog,
   XenonExpenseDialog,
   type Option,
 } from "./expense-dialogs";
+
+type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 
 type Props = {
   initialExpenses: ExpenseRow[];
@@ -37,20 +27,21 @@ type Props = {
   teachers: Option[];
   authorizers: Authorizer[];
   staff: Option[];
+  /** ADMIN: everyone a staff advance can be given to. */
+  advanceTo: { value: string; label: string }[];
   today: string;
-  tab: string;
-  /** Edit and delete are ADMIN-only; STAFF never sees the controls. */
-  canEdit: boolean;
+  tab: "all" | "staff";
+  /** ADMIN: edit, delete, and everything about staff advances. The server guards each of these itself. */
+  isAdmin: boolean;
   filters: ExpenseFilters;
   range: DateRange;
-  expenseFilterUi: React.ReactNode;
-  reportFilterUi: React.ReactNode;
+  filterUi: React.ReactNode;
   listExpenses: (f: ExpenseFilters) => Promise<ExpenseRow[]>;
   listStaffAdvances: (r: DateRange) => Promise<StaffAdvanceReport>;
-  createTeacherAdvance: (prev: ActionState, fd: FormData) => Promise<ActionState>;
-  createXenonExpense: (prev: ActionState, fd: FormData) => Promise<ActionState>;
-  updateExpense: (prev: ActionState, fd: FormData) => Promise<ActionState>;
-  deleteExpense: (prev: ActionState, fd: FormData) => Promise<ActionState>;
+  createTeacherAdvance: Action;
+  createXenonExpense: Action;
+  updateExpense: Action;
+  deleteExpense: Action;
 };
 
 export function ExpensesScreen({
@@ -59,13 +50,13 @@ export function ExpensesScreen({
   teachers,
   authorizers,
   staff,
+  advanceTo,
   today,
   tab,
-  canEdit,
+  isAdmin,
   filters,
   range,
-  expenseFilterUi,
-  reportFilterUi,
+  filterUi,
   listExpenses,
   listStaffAdvances,
   createTeacherAdvance,
@@ -77,10 +68,12 @@ export function ExpensesScreen({
   const [report, setReport] = useState(initialReport);
   const [, startTransition] = useTransition();
 
-  const [advanceOpen, setAdvanceOpen] = useState(false);
-  const [xenonOpen, setXenonOpen] = useState(false);
+  const [adding, setAdding] = useState<"teacher" | "xenon" | "staff" | null>(null);
   const [editing, setEditing] = useState<ExpenseRow | null>(null);
   const [deleting, setDeleting] = useState<ExpenseRow | null>(null);
+  const close = useCallback((open: boolean) => {
+    if (!open) setAdding(null);
+  }, []);
 
   // Re-read through the guarded actions after a write, rather than waiting on
   // revalidation to reach a remote database.
@@ -91,206 +84,132 @@ export function ExpensesScreen({
     });
   }, [listExpenses, listStaffAdvances, filters, range]);
 
-  const total = rows.reduce((s, r) => s + Number(r.amount), 0);
+  const total = rows.reduce((s, r) => s + decimalToCents(r.amount), 0);
+
+  const add = (kind: "teacher" | "xenon" | "staff", label: string) => (
+    <Button variant="secondary" className="h-auto min-h-14 flex-col gap-0.5 px-1 py-2 text-xs whitespace-normal" onClick={() => setAdding(kind)}>
+      <Plus className="size-4" aria-hidden />
+      <span className="w-min text-center leading-tight">{label}</span>
+    </Button>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Expenses</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Teacher advances and institute costs.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" className="gap-2" onClick={() => setAdvanceOpen(true)}>
-            <Plus className="size-4" aria-hidden />
-            Teacher advance
-          </Button>
-          <Button className="gap-2" onClick={() => setXenonOpen(true)}>
-            <Plus className="size-4" aria-hidden />
-            Xenon expense
-          </Button>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <h1 className="text-xl font-semibold">Expenses</h1>
+
+      <div className={`grid gap-2 ${isAdmin ? "grid-cols-3" : "grid-cols-2"}`}>
+        {add("teacher", "Teacher advance")}
+        {add("xenon", "Xenon expense")}
+        {isAdmin && add("staff", "Staff advance")}
       </div>
 
-      <Tabs defaultValue={tab}>
-        <TabsList>
-          <TabsTrigger value="all">All expenses</TabsTrigger>
-          <TabsTrigger value="staff">Staff advances</TabsTrigger>
-        </TabsList>
+      {isAdmin && (
+        <nav aria-label="Which list" className="bg-muted grid grid-cols-2 gap-1 rounded-xl p-1">
+          {([["all", "All expenses"], ["staff", "Staff advances"]] as const).map(([key, label]) => (
+            <Link
+              key={key}
+              href={`/expenses?tab=${key}`}
+              aria-current={tab === key ? "page" : undefined}
+              className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-medium ${tab === key ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
-        <TabsContent value="all" className="mt-4 space-y-4">
-          {expenseFilterUi}
+      {filterUi}
 
-          {rows.length === 0 ? (
-            <Empty icon={Receipt} title="No expenses match" hint="Adjust the filters, or record one." />
-          ) : (
-            <>
-              <div className="overflow-x-auto rounded-xl border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-28">Date</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Person</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Authorized by</TableHead>
-                      {canEdit && <TableHead className="text-right">Actions</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((r) => (
-                      <TableRow key={r.id}>
-                        <TableCell className="whitespace-nowrap font-medium tabular-nums">
-                          {r.date}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={r.typeCode === "TEACHER_ADVANCE" ? "default" : "secondary"}>
-                            {r.typeLabel}
-                          </Badge>
-                          {r.isStaffAdvance && (
-                            <Badge variant="outline" className="ml-1.5">
-                              Staff advance
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {r.person?.name ?? "—"}
-                        </TableCell>
-                        <TableCell className="max-w-56 truncate">{r.reason}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.amount}</TableCell>
-                        <TableCell className="text-xs">
-                          <span className="block font-medium">{r.authorizedBy}</span>
-                          <span className="text-muted-foreground block">
-                            entered by {r.recordedBy}
-                          </span>
-                        </TableCell>
-                        {canEdit && (
-                          <TableCell>
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="gap-1.5"
-                                onClick={() => setEditing(r)}
-                              >
-                                <Pencil className="size-3.5" aria-hidden />
-                                Edit
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="gap-1.5"
-                                onClick={() => setDeleting(r)}
-                              >
-                                <Trash2 className="size-3.5" aria-hidden />
-                                Delete
-                              </Button>
-                            </div>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div className="flex justify-between rounded-xl border px-4 py-3 text-sm font-medium">
-                <span>{rows.length} expenses shown</span>
-                <span className="tabular-nums">{total.toFixed(2)}</span>
-              </div>
-            </>
-          )}
-        </TabsContent>
-
-        <TabsContent value="staff" className="mt-4 space-y-4">
-          {reportFilterUi}
-
-          <p className="text-muted-foreground text-sm">
-            Xenon expenses flagged as staff advances. They are already counted once
-            as ordinary Xenon costs — this view exists so the separate payroll
-            system can deduct them manually.
-          </p>
-
-          {report.rows.length === 0 ? (
-            <Empty icon={Wallet} title="No staff advances" hint="None in this date range." />
-          ) : (
-            <>
-              <div className="rounded-xl border p-4">
-                <p className="mb-2 text-sm font-medium">Per staff member</p>
-                <ul className="divide-y text-sm">
-                  {report.totals.map((t) => (
-                    <li key={t.staffId} className="flex items-center justify-between gap-3 py-1.5">
-                      <span className="min-w-0 truncate">
-                        {t.staff}
-                        <span className="text-muted-foreground ml-2 text-xs">
-                          {t.count} {t.count === 1 ? "advance" : "advances"}
+      {tab === "all" ? (
+        rows.length === 0 ? (
+          <Empty text="No expenses in this view." />
+        ) : (
+          <>
+            <Total label={`${rows.length} ${rows.length === 1 ? "expense" : "expenses"}`} amount={formatCents(total)} />
+            <ul className="divide-y rounded-xl border">
+              {rows.map((r) => (
+                <li key={r.id}>
+                  <details className="group">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium group-open:whitespace-normal">{r.reason}</span>
+                        <span className="text-muted-foreground block text-xs">
+                          {friendlyDate(r.date)} · {r.person?.name ?? r.typeLabel}
                         </span>
                       </span>
-                      <span className="shrink-0 font-medium tabular-nums">{t.total}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-2 flex justify-between border-t pt-2 text-sm font-medium">
-                  <span>Total</span>
-                  <span className="tabular-nums">{report.grandTotal}</span>
-                </div>
-              </div>
+                      <span className="shrink-0 text-right">
+                        <span className="block font-semibold tabular-nums">{formatMoney(r.amount)}</span>
+                        {r.isStaffAdvance && <Badge variant="outline">Staff advance</Badge>}
+                      </span>
+                      <ChevronDown className="text-muted-foreground size-4 shrink-0 group-open:[transform:rotate(180deg)]" aria-hidden />
+                    </summary>
+                    <div className="space-y-2 px-3 pb-3">
+                      <p className="text-muted-foreground text-xs">
+                        {r.typeLabel} · Authorized by {r.authorizedBy} · entered by {r.recordedBy}
+                      </p>
+                      {isAdmin && (
+                        <div className="flex gap-2">
+                          <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setEditing(r)}>
+                            <Pencil className="size-4" aria-hidden />
+                            Edit
+                          </Button>
+                          <Button variant="outline" className="min-h-11 gap-1.5" onClick={() => setDeleting(r)}>
+                            <Trash2 className="size-4" aria-hidden />
+                            Delete
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      ) : report.rows.length === 0 ? (
+        <Empty text="No staff advances in this view." />
+      ) : (
+        <>
+          <Total label="Total advanced" amount={formatMoney(report.grandTotal)} />
+          <ul className="divide-y rounded-xl border text-sm">
+            {report.totals.map((t) => (
+              <li key={t.staffId} className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{t.staff}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {t.count} {t.count === 1 ? "advance" : "advances"}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">{formatMoney(t.total)}</span>
+              </li>
+            ))}
+          </ul>
+          <ul className="divide-y rounded-xl border text-sm">
+            {report.rows.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block break-words">{r.reason}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {friendlyDate(r.date)} · {r.staff} · Authorized by {r.authorizedBy}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">{formatMoney(r.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
-              <div className="overflow-x-auto rounded-xl border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-28">Date</TableHead>
-                      <TableHead>Staff</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead>Authorized by</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {report.rows.map((r) => (
-                      <TableRow key={r.id}>
-                        <TableCell className="whitespace-nowrap tabular-nums">{r.date}</TableCell>
-                        <TableCell className="font-medium">{r.staff}</TableCell>
-                        <TableCell className="max-w-64 truncate">{r.reason}</TableCell>
-                        <TableCell className="text-muted-foreground text-xs">{r.authorizedBy}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.amount}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </>
-          )}
-        </TabsContent>
-      </Tabs>
+      {/* Each add form is mounted only while open, so it always starts empty. */}
+      {adding === "teacher" && (
+        <TeacherAdvanceDialog open onOpenChange={close} onDone={refresh} action={createTeacherAdvance} teachers={teachers} authorizers={authorizers} today={today} />
+      )}
+      {adding === "xenon" && <XenonExpenseDialog open onOpenChange={close} onDone={refresh} action={createXenonExpense} authorizers={authorizers} today={today} />}
+      {isAdmin && adding === "staff" && (
+        <StaffAdvanceDialog open onOpenChange={close} onDone={refresh} action={createXenonExpense} staff={advanceTo} authorizers={authorizers} today={today} />
+      )}
 
-      <TeacherAdvanceDialog
-        key={advanceOpen ? "adv" : "adv-closed"}
-        open={advanceOpen}
-        onOpenChange={setAdvanceOpen}
-        onDone={refresh}
-        action={createTeacherAdvance}
-        teachers={teachers}
-        authorizers={authorizers}
-        today={today}
-      />
-
-      <XenonExpenseDialog
-        key={xenonOpen ? "xen" : "xen-closed"}
-        open={xenonOpen}
-        onOpenChange={setXenonOpen}
-        onDone={refresh}
-        action={createXenonExpense}
-        staff={staff}
-        authorizers={authorizers}
-        today={today}
-      />
-
-      {canEdit && (
+      {isAdmin && (
         <>
           <EditExpenseDialog
             key={editing ? `edit-${editing.id}` : "edit-closed"}
@@ -301,6 +220,7 @@ export function ExpensesScreen({
             teachers={teachers}
             staff={staff}
             authorizers={authorizers}
+            today={today}
           />
           <DeleteExpenseDialog
             key={deleting ? `del-${deleting.id}` : "del-closed"}
@@ -315,20 +235,15 @@ export function ExpensesScreen({
   );
 }
 
-function Empty({
-  icon: Icon,
-  title,
-  hint,
-}: {
-  icon: typeof Receipt;
-  title: string;
-  hint: string;
-}) {
+function Total({ label, amount }: { label: string; amount: string }) {
   return (
-    <div className="rounded-xl border border-dashed p-10 text-center">
-      <Icon className="text-muted-foreground mx-auto size-8" aria-hidden />
-      <p className="mt-3 font-medium">{title}</p>
-      <p className="text-muted-foreground mt-1 text-sm">{hint}</p>
+    <div className="bg-muted flex items-center justify-between rounded-xl px-3 py-3">
+      <span className="text-sm">{label}</span>
+      <span className="text-lg font-semibold tabular-nums">{amount}</span>
     </div>
   );
+}
+
+function Empty({ text }: { text: string }) {
+  return <p className="rounded-xl border border-dashed p-6 text-center text-sm">{text}</p>;
 }

@@ -1,42 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import Link from "next/link";
+import { Phone } from "lucide-react";
 
-import { downloadReportPdf } from "@/components/reports/report-pdf";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { accentColor } from "@/lib/day-colors";
+import { hrefWith } from "@/lib/report-href";
 import type { NotPaidReport } from "@/lib/report-not-paid";
+import { courseTitle, hasWords, searchWords } from "@/lib/student-list-view";
 
-/** The collections work-list. The PDF is the same rows, same filters. */
-export function NotPaidScreen({ report, subtitle }: { report: NotPaidReport; subtitle: string }) {
-  const [exporting, setExporting] = useState(false);
-
-  async function exportPdf() {
-    setExporting(true);
-    try {
-      await downloadReportPdf({
-        filename: `xenon-not-paid-${report.year}-${String(report.month).padStart(2, "0")}.pdf`,
-        title: `Not paid — ${report.label}`,
-        subtitle,
-        tables: [
-          {
-            head: ["Student", "Card number", "Phone", "Course", "Teacher"],
-            body: report.rows.map((r) => [
-              r.student, r.cardNumber ?? "—", r.phone ?? "—", r.course, r.teacher,
-            ]),
-          },
-          {
-            title: "Non-payers per course",
-            head: ["Course", "Teacher", "Not paid"],
-            body: report.perCourse.map((c) => [c.course, c.teacher, c.count]),
-          },
-        ],
-      });
-    } finally {
-      setExporting(false);
-    }
-  }
+/**
+ * The collections work-list. All courses: one tile per course. One course, or a search: the students.
+ * Every name and count is the server's; the print page shows the same rows.
+ */
+export function NotPaidScreen({
+  report,
+  courseId,
+  teacherId,
+  monthValue,
+  pdf,
+}: {
+  report: NotPaidReport;
+  courseId?: number;
+  teacherId?: number;
+  monthValue: string;
+  pdf: React.ReactNode;
+}) {
+  const [query, setQuery] = useState("");
+  const words = searchWords(query);
 
   if (report.total === 0) {
     return (
@@ -46,58 +38,82 @@ export function NotPaidScreen({ report, subtitle }: { report: NotPaidReport; sub
     );
   }
 
+  const showTiles = !courseId && words.length === 0;
+  const rows = showTiles ? [] : report.rows.filter((r) => hasWords(`${r.student} ${r.cardNumber ?? ""} ${r.phone ?? ""} ${r.course} ${r.teacher}`, words));
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm">
-          <Badge variant="destructive">{report.total} not paid</Badge>
-          <span className="text-muted-foreground">for {report.label}</span>
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Input
+          type="search"
+          aria-label="Search"
+          placeholder={courseId ? "Name, card or phone" : "Find student or course"}
+          className="h-12 min-w-0 flex-1 text-base"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {pdf}
+      </div>
+
+      {courseId && (
+        <p className="text-sm font-semibold">
+          <Link href={hrefWith("/reports/not-paid", { month: monthValue, teacherId })} className="inline-flex min-h-11 items-center">
+            &larr; All courses
+          </Link>
         </p>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={exportPdf} disabled={exporting}>
-          <Download className="size-3.5" aria-hidden />
-          {exporting ? "Preparing…" : "Download PDF"}
-        </Button>
-      </div>
+      )}
 
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm">
-          <thead className="text-muted-foreground border-b text-left">
-            <tr>
-              <th className="p-3 font-medium">Student</th>
-              <th className="p-3 font-medium">Card number</th>
-              <th className="p-3 font-medium">Phone</th>
-              <th className="p-3 font-medium">Course</th>
-              <th className="p-3 font-medium">Teacher</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {report.rows.map((r) => (
-              <tr key={`${r.studentId}:${r.courseId}`}>
-                <td className="p-3">{r.student}</td>
-                <td className="p-3 font-mono text-xs">{r.cardNumber ?? "—"}</td>
-                <td className="p-3 tabular-nums">{r.phone ?? "—"}</td>
-                <td className="p-3">{r.course}</td>
-                <td className="text-muted-foreground p-3">{r.teacher}</td>
-              </tr>
+      {showTiles ? (
+        <>
+          <p className="text-sm font-semibold">Tap a course to see who owes.</p>
+          <ul className="grid grid-cols-2 gap-2">
+            {report.perCourse.map((c) => {
+              const col = accentColor(c.courseId);
+              return (
+                <li key={c.courseId} data-course={c.courseId} className="min-w-0">
+                  <Link
+                    href={hrefWith("/reports/not-paid", { month: monthValue, teacherId, courseId: c.courseId })}
+                    className="flex h-full min-h-28 flex-col justify-between gap-2 rounded-2xl border-2 p-3"
+                    style={{ backgroundColor: col.tint, borderColor: col.edge, color: col.ink }}
+                  >
+                    <span className="min-w-0">
+                      <span data-f="course" className="block text-sm leading-snug font-bold break-words">{courseTitle(c.course, c.teacher)}</span>
+                      <span data-f="teacher" className="block text-xs break-words">{c.teacher}</span>
+                    </span>
+                    <span>
+                      <span data-f="count" className="text-2xl font-bold tabular-nums">{c.count}</span> <span className="text-xs font-semibold">not paid</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <>
+          {words.length > 0 && <p className="text-muted-foreground text-sm">{rows.length} of {report.total} shown</p>}
+          <ul className="divide-y rounded-2xl border bg-white">
+            {rows.map((r) => (
+              <li key={`${r.studentId}:${r.courseId}`} data-row data-course-name={r.course} data-teacher={r.teacher} className="px-3 py-2">
+                <p data-f="student" className="text-sm font-semibold break-words">{r.student}</p>
+                <p className="flex flex-wrap items-center justify-between gap-x-3">
+                  <span data-f="card" className="text-muted-foreground font-mono text-xs">{r.cardNumber ?? "—"}</span>
+                  {r.phone ? (
+                    <a href={`tel:${r.phone}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#4C1D95] tabular-nums">
+                      <Phone className="size-4" aria-hidden />
+                      <span data-f="phone">{r.phone}</span>
+                    </a>
+                  ) : (
+                    <span data-f="phone" className="text-muted-foreground text-sm">—</span>
+                  )}
+                </p>
+                {!courseId && <p className="text-muted-foreground text-xs break-words">{r.course} · {r.teacher}</p>}
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      <section className="rounded-xl border">
-        <h2 className="border-b p-3 font-medium">Non-payers per course</h2>
-        <ul className="divide-y text-sm">
-          {report.perCourse.map((c) => (
-            <li key={c.courseId} className="flex items-center justify-between gap-3 p-3">
-              <span className="min-w-0">
-                <span className="block break-words">{c.course}</span>
-                <span className="text-muted-foreground block text-xs">{c.teacher}</span>
-              </span>
-              <Badge variant="destructive">{c.count}</Badge>
-            </li>
-          ))}
-        </ul>
-      </section>
+            {rows.length === 0 && <li className="text-muted-foreground p-3 text-sm">Nothing matches.</li>}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

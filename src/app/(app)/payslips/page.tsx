@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { MonthBox, SelectBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
@@ -9,7 +10,6 @@ import { PayslipsScreen } from "./payslips-screen";
 
 export const metadata = { title: "Payslips" };
 
-const FIELD = "border-input bg-background h-9 rounded-md border px-3 py-1 text-sm shadow-xs";
 
 function toStr(v: string | string[] | undefined): string | undefined {
   const raw = Array.isArray(v) ? v[0] : v;
@@ -45,16 +45,17 @@ export default async function PayslipsPage({ searchParams }: PageProps<"/payslip
   const thisMonth = colomboNow().date.slice(0, 7);
 
   const filterUi = view.canPickMonth ? (
-    <form method="get" className="bg-muted flex flex-wrap items-end gap-3 rounded-xl border p-4">
-      <div className="space-y-1.5">
-        <label htmlFor="month" className="block text-sm font-medium">Month</label>
-        <input id="month" name="month" type="month" className={FIELD} defaultValue={current} />
+    <form method="get" className="space-y-3 rounded-xl border p-3">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <MonthBox name="month" label="Month" defaultValue={current} />
+        </div>
+        <Button type="submit" variant="secondary">Show</Button>
       </div>
-      <Button type="submit" variant="secondary">Show</Button>
       {current !== thisMonth && (
-        <Button asChild variant="ghost">
-          <Link href="/payslips">This month</Link>
-        </Button>
+        <Link href="/payslips" className="text-primary inline-block py-1 text-sm font-medium">
+          Back to this month
+        </Link>
       )}
 
       {/*
@@ -65,19 +66,14 @@ export default async function PayslipsPage({ searchParams }: PageProps<"/payslip
         role itself.
       */}
       {view.report.slips.length > 0 && (
-        <div className="ml-auto flex flex-wrap items-end gap-2 border-l pl-3">
-          <div className="space-y-1.5">
-            <label htmlFor="teacherId" className="block text-sm font-medium">
-              Payslip for
-            </label>
-            <select id="teacherId" name="teacherId" className={FIELD} form="voucher-form">
-              <option value="">All teachers (one page each)</option>
-              {view.report.slips.map((s) => (
-                <option key={s.teacherId} value={s.teacherId}>{s.teacher}</option>
-              ))}
-            </select>
+        <div className="flex items-end gap-2 border-t pt-3">
+          <div className="min-w-0 flex-1">
+            <SelectBox
+              name="teacherId" label="Payslip for" icon="teacher" form="voucher-form" defaultValue=""
+              options={[{ value: "", label: "All teachers" }, ...view.report.slips.map((s) => ({ value: String(s.teacherId), label: s.teacher }))]}
+            />
           </div>
-          <Button type="submit" form="voucher-form">Print payslip</Button>
+          <Button type="submit" form="voucher-form">Print</Button>
         </div>
       )}
     </form>

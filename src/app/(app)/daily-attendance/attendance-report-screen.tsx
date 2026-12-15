@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { AlertTriangle, ChevronRight, ClipboardList, Download } from "lucide-react";
 
-import { MonthStateBoxes } from "@/components/attendance/month-state";
+import { HeadCounts } from "@/components/attendance/head-counts";
+import { MonthStateLine } from "@/components/attendance/month-state";
 import { downloadReportPdf } from "@/components/reports/report-pdf";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,10 +35,10 @@ export function AttendanceReportScreen({
             (report.scoped ? " · your courses only" : ""),
           tables: [
             {
-              head: ["Course", "Teacher", "Session", "Attended", "Absent", "Total", `Paid ${report.monthLabel}`, "Not paid", "Overdue", "Free"],
+              head: ["Course", "Teacher", "Session", "Registered", "Attended", "Did not attend", `Paid ${report.monthLabel}`, "Not paid", "Overdue", "Free"],
               body: report.courses.map((c) => [
                 c.course, c.teacher, c.sessions.join(" + "),
-                c.attended, c.absent, c.total,
+                c.total, c.attended, c.absent,
                 c.states.paid, c.states.notPaid, c.states.overdue, c.states.free,
               ]),
             },
@@ -52,25 +53,15 @@ export function AttendanceReportScreen({
   const unreconciled = report.courses.filter((c) => !c.statesReconcile).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Daily Attendance</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {report.date} ({report.dayLabel})
-            {report.scoped && " · your courses only"}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            Attendance: selected day. Payments: {report.monthLabel}.
-          </p>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg leading-tight font-semibold tracking-tight">Daily Attendance</h1>
+          {report.scoped && <p className="text-muted-foreground text-xs">Your classes only</p>}
         </div>
-        <Button
-          onClick={exportPdf}
-          disabled={busy || report.courses.length === 0}
-          className="gap-2"
-        >
+        <Button onClick={exportPdf} disabled={busy || report.courses.length === 0} className="h-11 shrink-0 gap-2">
           <Download className="size-4" aria-hidden />
-          {busy ? "Preparing…" : "Download PDF"}
+          {busy ? "Preparing…" : "PDF"}
         </Button>
       </div>
 
@@ -100,46 +91,38 @@ export function AttendanceReportScreen({
                     not, and who owes. */}
                 <Link
                   href={`/daily-attendance/${c.courseId}?date=${report.date}`}
-                  className="bg-card hover:border-primary focus-visible:ring-ring block min-h-12 space-y-3 rounded-xl border p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  className="bg-card focus-visible:ring-ring border-primary block overflow-hidden rounded-2xl border-2 shadow-md focus-visible:ring-4 focus-visible:outline-none"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="bg-primary text-primary-foreground flex items-center justify-between gap-2 px-3 py-2.5">
                     <div className="min-w-0">
                       <p className="text-lg leading-snug font-semibold break-words">{c.course}</p>
-                      <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
+                      <p className="flex flex-wrap items-center gap-1.5 text-sm">
                         {c.teacher}
                         {c.sessions.includes("additional") && (
-                          <Badge variant="outline">Additional</Badge>
+                          <Badge variant="secondary">Additional</Badge>
                         )}
                       </p>
                     </div>
-                    <ChevronRight className="text-muted-foreground mt-1 size-5 shrink-0" aria-hidden />
+                    <ChevronRight className="size-6 shrink-0" aria-hidden />
                   </div>
 
-                  <p className="text-sm tabular-nums">
-                    Attended <span className="font-semibold">{c.attended}</span>
-                    <span className="text-muted-foreground"> · </span>
-                    Absent <span className="font-semibold">{c.absent}</span>
-                    <span className="text-muted-foreground"> · </span>
-                    Total <span className="font-semibold">{c.total}</span>
-                  </p>
+                  <div className="space-y-2.5 p-3">
 
-                  <MonthStateBoxes counts={c.states} />
+                    <HeadCounts registered={c.total} attended={c.attended} didNotAttend={c.absent} />
+
+                    <MonthStateLine counts={c.states} month={report.monthLabel} />
+                  </div>
                 </Link>
               </li>
             ))}
           </ul>
 
-          <p className="text-muted-foreground text-xs">
-            Total = Paid + Not paid + Overdue + Free. Overdue means this month and
-            last month are both unpaid. Free enrolments generate no payment row, so
-            they are counted separately rather than as debtors.
-            {unreconciled > 0 && (
-              <span className="text-destructive ml-1 inline-flex items-center gap-1">
-                <AlertTriangle className="size-3" aria-hidden />
-                {unreconciled} card(s) do not add up.
-              </span>
-            )}
-          </p>
+          {unreconciled > 0 && (
+            <p className="text-destructive flex items-center gap-1 text-xs">
+              <AlertTriangle className="size-3" aria-hidden />
+              {unreconciled} class(es): the payment counts do not add up.
+            </p>
+          )}
         </>
       )}
     </div>

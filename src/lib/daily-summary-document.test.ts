@@ -117,12 +117,11 @@ test("no minus sign on zero: a day with no deductions prints 0.00", () => {
   assert.ok(!html(m).includes("−0.00") && !html(m).includes("-0.00"));
 });
 
-test("courses with no payments are named in the note, not given rows; Sinhala names pass through untouched", () => {
+test("courses with no payments are left out altogether; Sinhala names pass through untouched", () => {
   const m = dayModel();
   assert.deepEqual(m.courses.map((c) => c.course), ["ICT Theory", "භෞතික විද්‍යාව - Theory"]);
-  assert.deepEqual(m.noPaymentCourses, ["Biology Paper Class"]);
   const text = html(m);
-  assert.ok(text.includes("No payments: Biology Paper Class."));
+  assert.ok(!text.includes("Biology Paper Class") && !text.includes("No payments:"));
   assert.ok(text.includes("සුනිල් ගුණසේන මහතා"));
 });
 

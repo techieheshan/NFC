@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DateBox } from "@/components/form-boxes";
 import { Button } from "@/components/ui/button";
 import { requireNavAccess } from "@/lib/authz";
 import { colomboNow } from "@/lib/colombo-time";
@@ -44,7 +45,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
         <h1 className="text-2xl font-semibold tracking-tight">
           {user.role === "ADMIN" ? "Receipts & Cancel" : "Receipts"}
         </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="hidden sm:block text-muted-foreground mt-1 text-sm">
           Find a receipt to reprint.
           {user.role === "ADMIN" &&
             " Cancelling voids the whole receipt, with a reason on record."}
@@ -70,17 +71,11 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/receipt
             autoComplete="off"
           />
         </div>
-        <div className="space-y-2">
-          <label htmlFor="from" className="block text-sm font-medium">
-            From
-          </label>
-          <input id="from" name="from" type="date" className={FIELD} defaultValue={from ?? ""} max={today} />
+        <div className="w-full sm:w-auto sm:min-w-44 sm:flex-1">
+          <DateBox name="from" label="From" defaultValue={from ?? ""} today={today} max={today} optional />
         </div>
-        <div className="space-y-2">
-          <label htmlFor="to" className="block text-sm font-medium">
-            To
-          </label>
-          <input id="to" name="to" type="date" className={FIELD} defaultValue={to ?? ""} max={today} />
+        <div className="w-full sm:w-auto sm:min-w-44 sm:flex-1">
+          <DateBox name="to" label="To" defaultValue={to ?? ""} today={today} max={today} optional />
         </div>
         <label className="flex h-9 items-center gap-2 text-sm">
           <input

@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { useCallback, useRef, useState, useTransition } from "react";
 
 import { setVoiceEnabled, VOICE } from "@/lib/voice";
 
@@ -14,17 +13,17 @@ import type {
   StudentView,
   SubjectPick,
 } from "./actions";
-import type { StreamPick } from "./course-cascade";
 import { CardScanner } from "./card-scanner";
 import { ExistingStudent } from "./existing-student";
-import type { FeeTierOption } from "./enrolment-picker";
 import { NewStudentForm } from "./new-student-form";
+import type { FeeTierOption, StreamPick } from "./parts";
+import { SavedScreen, type SavedSummary } from "./saved-screen";
 
 type Phase =
   | { kind: "scan" }
   | { kind: "new"; captured: Identifier }
   | { kind: "existing"; student: StudentView; captured: Identifier }
-  | { kind: "saved" };
+  | { kind: "saved"; summary: SavedSummary };
 
 type Props = {
   /** Step 1 of the cascade; subjects and courses load per step. */
@@ -55,34 +54,6 @@ type Props = {
  * scan -> (new | existing) -> back to scan. There is no student list here by
  * design; browsing students belongs to the Search tag.
  */
-/**
- * Confirm, then get out of the way — the same shape as the payment screen's
- * auto-advance. There is no "next card" button because there is no decision to
- * make: registration is finished, and the next student is a tap away. The beat
- * on screen is long enough to read the line about admission still being unpaid.
- */
-function SavedThenScan({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    const timer = window.setTimeout(onDone, 2200);
-    return () => window.clearTimeout(timer);
-  }, [onDone]);
-
-  return (
-    <div className="mx-auto max-w-md space-y-6 text-center">
-      <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-        <CheckCircle2 className="size-8" aria-hidden />
-      </span>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Student saved</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Admission is still unpaid — take payment on the Payment screen.
-        </p>
-      </div>
-      <p className="text-muted-foreground text-sm">Ready for the next student…</p>
-    </div>
-  );
-}
-
 export function RegistrationScreen({
   streams,
   courseCount,
@@ -134,9 +105,16 @@ export function RegistrationScreen({
     (identifier: Identifier) => {
       setLookupError(null);
       startTransition(async () => {
-        const result = await lookupCard(identifier);
+        let result: LookupResult;
+        try {
+          result = await lookupCard(identifier);
+        } catch {
+          result = { status: "invalid", message: "Couldn't look that card up. Check the connection and try again." };
+        }
         if (result.status === "invalid") {
           setLookupError(result.message);
+          // A tap on the saved screen must not leave that screen standing with nothing coming.
+          setPhase({ kind: "scan" });
         } else if (result.status === "new") {
           setPhase({ kind: "new", captured: result.captured });
         } else {
@@ -167,7 +145,7 @@ export function RegistrationScreen({
   }, [refreshStudent, showStudent]);
 
   if (phase.kind === "saved") {
-    return <SavedThenScan onDone={backToScan} />;
+    return <SavedScreen summary={phase.summary} busy={pending} onDone={backToScan} onTap={(cardUid) => handleIdentify({ cardUid })} />;
   }
 
   if (phase.kind === "new") {
@@ -180,9 +158,10 @@ export function RegistrationScreen({
         loadSubjects={loadSubjects}
         loadCourses={loadCourses}
         action={createStudent}
-        onSaved={() => {
+        onSaved={(summary) => {
           VOICE.registered();
-          setPhase({ kind: "saved" });
+          setLookupError(null);
+          setPhase({ kind: "saved", summary });
         }}
         onBack={backToScan}
       />

@@ -93,6 +93,8 @@ export async function createTeacher(
           passwordHash,
           role: "TEACHER",
           teacherId: created.id,
+          // An admin typed it, so they choose their own at first sign-in (AGENTS rule 20).
+          mustChangePassword: true,
         },
       });
     });
