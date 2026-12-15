@@ -10,6 +10,7 @@ import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import type { StudentBrief } from "@/lib/students";
 
 import { findHref, PAYMENTS_TAB } from "./links";
+import { playReject } from "../attendance/sounds";
 
 /**
  * Search v2 — Start. The board's three things: the big card tile, a QR scan, and "Name or number".
@@ -47,8 +48,10 @@ export function SearchStart({
           return;
         }
         setNotFound(true);
+        playReject();
       } catch {
         setFailed(true);
+        playReject();
       }
       busy.current = false;
       setOpening(false);
