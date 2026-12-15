@@ -521,7 +521,7 @@ function AddCardDialog({ user, onClose }: { user: UserRow; onClose: () => void }
           <input type="hidden" name="userId" value={user.id} />
           <DialogHeader>
             <DialogTitle className="break-all">Add a card for {user.username}</DialogTitle>
-            <DialogDescription>A student&apos;s card is refused. A card that was removed before cannot be added again.</DialogDescription>
+            <DialogDescription>A student&apos;s card is refused. A card that was removed before can be added again.</DialogDescription>
           </DialogHeader>
           <CardField start={state.values?.uid ?? ""} required title="Card" />
           {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}

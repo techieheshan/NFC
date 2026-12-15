@@ -72,7 +72,7 @@ describe("New user with a card (database)", { skip: dbSkip }, () => {
     for (const [role, uid, text] of [
       ["STAFF", "zz", /Tap the card, or type/],
       ["STAFF", student.cardUid!, /student's card/],
-      ["STAFF", "04F0F0F0F0F0", /already enrolled/],
+      ["STAFF", "04F0F0F0F0F0", /already given/],
       ["ADMIN", "04F1F1F1F1F1", /Only a staff login can have a card/],
     ] as const) {
       const username = name();
@@ -84,6 +84,20 @@ describe("New user with a card (database)", { skip: dbSkip }, () => {
       assert.equal(await db.user.findUnique({ where: { username } }), null, `${uid}: no login left behind`);
     }
     assert.deepEqual(await counts(), before);
+  });
+
+  test("a revoked card can be given again with a new login, and the old holder is signed out", async () => {
+    admin();
+    const old = name();
+    await A_.createUser(none, form({ username: old, password: "longenough1", role: "STAFF", uid: "04ABCD00AA01" }));
+    const oldUser = await db.user.findUniqueOrThrow({ where: { username: old }, include: { staffCredentials: true } });
+    await db.staffCredential.update({ where: { id: oldUser.staffCredentials[0].id }, data: { revokedAt: new Date(), revokedById: w.admin.id, revokeReason: "lost" } });
+    const username = name();
+    const r = await A_.createUser(none, form({ username, password: "longenough1", role: "STAFF", uid: "04ABCD00AA01" }));
+    assert.equal(r.ok, true, r.error);
+    const again = await db.user.findUniqueOrThrow({ where: { username }, include: { staffCredentials: true } });
+    assert.deepEqual(again.staffCredentials.map((c) => [c.id, c.revokedAt]), [[oldUser.staffCredentials[0].id, null]]);
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: oldUser.id } })).tokenVersion, oldUser.tokenVersion + 1);
   });
 
   test("a taken username leaves no card behind", async () => {

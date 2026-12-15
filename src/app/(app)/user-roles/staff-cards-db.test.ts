@@ -154,10 +154,28 @@ describe("staff cards, QR and terminals (database)", { skip: dbSkip }, () => {
     assert.deepEqual([after.revokeReason, after.revokedById, after.revokedAt !== null, after.nfcUid], ["lost on the bus", w.admin.id, true, card.nfcUid]);
     assert.equal((await S.revokeStaffCredential(none, form({ id: String(card.id), reason: "lost on the bus" }))).ok, false);
     assert.equal((await S.revokeStaffCredential(none, form({ id: "99999", reason: "lost on the bus" }))).ok, false);
-    assert.equal((await S.enrollNfcCard(none, form({ userId: staffId, uid: card.nfcUid! }))).ok, false, "a revoked card cannot be enrolled again");
     const { quickSessionStillValid } = await import("@/lib/quick-login");
     const term = await db.quickLoginTerminal.create({ data: { tokenHash: sha256("t-1") } });
     assert.equal(await quickSessionStillValid(card.id, term.id), false, "a session from a revoked card is over");
+  });
+
+  test("a revoked card can be given out again (15 Dec 2026): the same row comes back, its old holder is signed out, nothing else is lost", async () => {
+    admin();
+    const other = (await db.user.create({ data: { username: "second-staff", passwordHash: "x", role: "STAFF" } })).id;
+    const card = await db.staffCredential.findFirstOrThrow({ where: { kind: "NFC", revokedAt: { not: null } } });
+    const holder = await db.user.findUniqueOrThrow({ where: { id: card.userId }, select: { tokenVersion: true } });
+    const before = await db.staffCredential.count();
+    const r = await S.enrollNfcCard(none, form({ userId: other, uid: card.nfcUid! }));
+    assert.equal(r.ok, true, r.error);
+    const back = await db.staffCredential.findUniqueOrThrow({ where: { id: card.id } });
+    assert.deepEqual([back.userId, back.revokedAt, back.revokedById, back.revokeReason, back.lastUsedAt, back.createdById], [other, null, null, null, null, w.admin.id]);
+    assert.match(back.label ?? "", /Added again 2026-11-16; it had been removed: lost on the bus/);
+    assert.equal(await db.staffCredential.count(), before, "the same row, not a new one");
+    assert.equal((await db.user.findUniqueOrThrow({ where: { id: card.userId } })).tokenVersion, holder.tokenVersion + 1, "the old holder's sessions end");
+    assert.equal((await S.enrollNfcCard(none, form({ userId: staffId, uid: card.nfcUid! }))).ok, false, "a card in use is still refused");
+    const { quickSessionStillValid } = await import("@/lib/quick-login");
+    const term = await db.quickLoginTerminal.create({ data: { tokenHash: sha256("t-1b") } });
+    assert.equal(await quickSessionStillValid(back.id, term.id), true, "the card works again for its new holder");
   });
 
   test("terminals: name them, revoke them (a revoked terminal refusing sign-in is proved in quick-login-db.test.ts)", async () => {

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import qrcode from "qrcode-generator";
 
 import { requireRole } from "@/lib/authz";
-import { checkNewStaffCardUid } from "@/lib/staff-card-uid";
+import { checkNewStaffCardUid, giveStaffCard } from "@/lib/staff-card-uid";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/prisma-errors";
 import { purgeOldQuickEvents } from "@/lib/quick-login";
@@ -81,11 +81,10 @@ export async function enrollNfcCard(_prev: ActionState, formData: FormData): Pro
   if (!holder) return fail(formData, "Pick an active STAFF login.");
   const checked = await checkNewStaffCardUid(String(formData.get("uid") ?? ""));
   if (!checked.ok) return fail(formData, checked.error);
-  const uid = checked.uid;
   try {
-    await db.staffCredential.create({ data: { userId: holder.id, kind: "NFC", nfcUid: uid, label: text(formData.get("label"), 60) || null, createdById: admin.id } });
+    await db.$transaction((tx) => giveStaffCard(tx, checked, holder.id, admin.id, text(formData.get("label"), 60) || null));
   } catch (e) {
-    if (isUniqueViolation(e)) return fail(formData, "That card is already enrolled.");
+    if (isUniqueViolation(e) || (e instanceof Error && e.message === "That card is already given to someone.")) return fail(formData, "That card is already given to someone.");
     throw e;
   }
   revalidatePath("/user-roles");

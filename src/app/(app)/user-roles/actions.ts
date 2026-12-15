@@ -9,7 +9,7 @@ import { colomboNow, to12Hour } from "@/lib/colombo-time";
 import { hashPassword, passwordField, usernameField } from "@/lib/credentials";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/prisma-errors";
-import { checkNewStaffCardUid } from "@/lib/staff-card-uid";
+import { checkNewStaffCardUid, giveStaffCard, type CardCheck } from "@/lib/staff-card-uid";
 
 const PATH = "/user-roles";
 
@@ -129,12 +129,12 @@ export async function createUser(
   // An optional staff card, given together with the login. Checked BEFORE anything is written, and written in the same transaction as the
   // user, so a refused card never leaves a login behind and a taken username never leaves a card behind.
   const rawUid = String(formData.get("uid") ?? "").trim();
-  let uid: string | null = null;
+  let card: Extract<CardCheck, { ok: true }> | null = null;
   if (rawUid !== "") {
     if (role !== "STAFF") return fail(formData, "Only a staff login can have a card.");
     const checked = await checkNewStaffCardUid(rawUid);
     if (!checked.ok) return fail(formData, checked.error);
-    uid = checked.uid;
+    card = checked;
   }
 
   try {
@@ -150,14 +150,15 @@ export async function createUser(
         },
         select: { id: true },
       });
-      if (uid) await tx.staffCredential.create({ data: { userId: user.id, kind: "NFC", nfcUid: uid, createdById: admin.id } });
+      if (card) await giveStaffCard(tx, card, user.id, admin.id);
     });
   } catch (error) {
     // The unique index is the authority; a pre-check would still race.
     if (isUniqueViolation(error)) {
-      if (uid && !(await db.user.findFirst({ where: { username }, select: { id: true } }))) return fail(formData, "That card is already enrolled.");
+      if (card && !(await db.user.findFirst({ where: { username }, select: { id: true } }))) return fail(formData, "That card is already given to someone.");
       return fail(formData, `Username "${username}" is already taken.`);
     }
+    if (error instanceof Error && error.message === "That card is already given to someone.") return fail(formData, error.message);
     throw error;
   }
 
