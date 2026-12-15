@@ -344,7 +344,7 @@ describe("Release 2 screens and document, rendered against a real database", { s
     // the LIVE figures of THIS day (one 777.00 admission), not the day before's 15,000.00 or its 12,000.00 left in the drawer
     assert.match(h, /Should be in the drawer<\/span><span[^>]*>777\.00</, "Should be in the drawer is the live 777.00");
     assert.match(h, /Left in drawer<\/span>[\s\S]{0,160}?>777\.00</, "Left in drawer is the live 777.00");
-    assert.match(h, /Total collected<\/span><span[^>]*>777\.00</, "Total collected is the live 777.00");
+    assert.match(h, />Collected<\/span><\/span><\/span><span[^>]*><span[^>]*>777\.00</, "Collected is the live 777.00");
     assert.ok(!h.includes("15,000.00") && !h.includes("12,000.00"), "nothing of the other day");
   });
 

@@ -2,7 +2,7 @@
 
 import { useReducer, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Landmark, Pencil, Printer, ShieldCheck } from "lucide-react";
+import { Download, Pencil, Printer, Save, ShieldCheck, X } from "lucide-react";
 
 import { SelectBox } from "@/components/form-boxes";
 import { amountErrorText, formatCents, parseTypedAmount } from "@/lib/cents";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/saved-day/texts";
 
 import { BankSheet } from "./bank-sheet";
+import { BankButton, BAR_BUTTON } from "./day-buttons";
 import { blockReason as blockReasonFor } from "./block-reason";
 import { CheckSheet } from "./check-sheet";
 import { Action, DateStrip, DayHeader } from "./day-screen";
@@ -119,16 +120,18 @@ export function SavedDayScreen({
   };
 
   return (
-    <div className={`mx-auto w-full max-w-[720px] space-y-2 ${editing ? "pb-32" : "pb-24"}`}>
+    <div className={`mx-auto w-full max-w-[720px] space-y-2.5 ${editing ? "pb-32" : saved.check ? "pb-28" : "pb-44"}`}>
       <DayHeader date={date} />
 
       <DateStrip date={date} today={today} />
 
       {/* who saved it and the check, as two quiet lines */}
       <div className="space-y-0.5 text-center text-xs">
-        <p className="text-muted-foreground">
-          {savedChip(saved.version, saved.doneBy.name, savedTime)}
-          {saved.version >= 2 && ` · ${editedChip(saved.version)}`}
+        <p>
+          <span className="inline-block rounded-full bg-[#D9F2E2] px-3 py-1 font-bold text-[#0E6B37]">
+            {savedChip(saved.version, saved.doneBy.name, savedTime)}
+            {saved.version >= 2 && ` · ${editedChip(saved.version)}`}
+          </span>
         </p>
         {saved.check ? (
           <Chip tone="green">
@@ -138,7 +141,7 @@ export function SavedDayScreen({
             </span>
           </Chip>
         ) : (
-          <p className="font-semibold text-amber-800">{saved.checkCleared ? checkClearedChip(saved.checkCleared.by, saved.checkCleared.reason) : NOT_CHECKED_CHIP}</p>
+          <p><span className="inline-block rounded-full bg-[#FFE9CF] px-3 py-1 font-bold text-[#7A3B00]">{saved.checkCleared ? checkClearedChip(saved.checkCleared.by, saved.checkCleared.reason) : NOT_CHECKED_CHIP}</span></p>
         )}
       </div>
 
@@ -155,7 +158,18 @@ export function SavedDayScreen({
       {liveUnreadable && <Banner tone="amber" role="status">The live numbers could not be read, so this saved day cannot be compared with them.</Banner>}
 
       <MoneyFlow
-        zeroBringForward={!editing && cash.bringForward === 0}
+        breakdown={breakdown}
+        editable={editing}
+        bankAction={
+          editing ? (
+            <BankButton disabled={typed.bank.length >= MAX_BANK_LINES || settled} onClick={() => setSheet("bank")} />
+          ) : (
+            <>
+              <BankButton disabled />
+              <p className="text-muted-foreground pt-1 text-center text-xs">Tap Edit first</p>
+            </>
+          )
+        }
         showZero={showZero}
         onToggleZero={() => setShowZero((v) => !v)}
         report={report}
@@ -206,12 +220,6 @@ export function SavedDayScreen({
 
       {editing && (
         <section className="space-y-3 rounded-xl border p-4">
-          <button
-            type="button" onClick={() => setSheet("bank")} disabled={typed.bank.length >= MAX_BANK_LINES || settled}
-            className="border-primary text-primary flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 text-base font-medium disabled:opacity-50"
-          >
-            <Landmark className="size-5" aria-hidden /> Take money to bank
-          </button>
           <SelectBox
             label="Done by *" icon="teacher" placeholder="Select who did this…" value={doneById} onChange={setDoneById}
             options={signerOptions(doners, true)}
@@ -247,7 +255,7 @@ export function SavedDayScreen({
       <ReconcileNotice text={unreconciled} />
       <DetailSections report={report} staff={saved.snapshot.staff} breakdown={breakdown} />
 
-      <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:left-64">
+      <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-3 py-2.5 backdrop-blur lg:left-64">
         <div className="mx-auto max-w-[720px] space-y-2">
           {settled ? (
             <p role="status" className="text-muted-foreground text-center text-xs">
@@ -257,26 +265,38 @@ export function SavedDayScreen({
           ) : (
             editing && editBlock && <p role="alert" className="text-muted-foreground text-center text-xs">{editBlock}</p>
           )}
+          {!editing && !saved.check && (
+            <button
+              type="button" onClick={() => setSheet("check")} disabled={saved.check !== null || settled}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#F2C27E] bg-[#FFE4C2] text-base font-bold text-[#7A3B00] disabled:opacity-50"
+            >
+              <ShieldCheck className="size-5" aria-hidden /> Admin check
+            </button>
+          )}
+          {/* checked: one version is checked once, so the button is kept (off) for the record but not shown */}
+          {!editing && saved.check && <button type="button" disabled className="hidden">Checked</button>}
+          {/* the same four places on every day screen; one that cannot be used now is grey */}
           {editing ? (
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={cancelEdit} disabled={settled || pending} className="border-input bg-background h-12 rounded-md border text-base font-medium disabled:opacity-50">Cancel</button>
+            <div className="grid grid-cols-4 gap-2">
               <button
                 type="button" onClick={send} disabled={pending || settled || editBlock !== null}
-                className="bg-primary text-primary-foreground h-12 rounded-md text-base font-medium disabled:opacity-50"
+                className={`${BAR_BUTTON} bg-primary text-primary-foreground border-primary disabled:opacity-50`}
               >
-                {pending ? "Saving…" : "Save changes"}
+                <Save className="size-5" aria-hidden /> {pending ? "Saving…" : "Save changes"}
               </button>
+              <button type="button" onClick={cancelEdit} disabled={settled || pending} className={`${BAR_BUTTON} bg-background disabled:opacity-50`}>
+                <X className="size-5" aria-hidden /> Cancel
+              </button>
+              <Action compact href={null} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
+              <Action compact href={null} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />
             </div>
           ) : (
-            <div className={`grid gap-2 ${saved.check ? "grid-cols-3" : "grid-cols-4"}`}>
-              <button type="button" onClick={() => sessionDispatch({ type: "start" })} disabled={settled} className="border-input bg-background flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50">
-                <Pencil className="size-5" aria-hidden /> Edit
+            <div className="grid grid-cols-4 gap-2">
+              <button type="button" disabled className={`${BAR_BUTTON} bg-background opacity-50`}>
+                <Save className="size-5" aria-hidden /> Save day
               </button>
-              <button
-                type="button" onClick={() => setSheet("check")} disabled={saved.check !== null || settled}
-                className={`border-input bg-background flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight font-bold disabled:opacity-50 ${saved.check ? "hidden" : ""}`}
-              >
-                <ShieldCheck className="size-5" aria-hidden /> {saved.check ? "Checked" : "Admin check"}
+              <button type="button" onClick={() => sessionDispatch({ type: "start" })} disabled={settled} className={`${BAR_BUTTON} bg-background disabled:opacity-50`}>
+                <Pencil className="size-5" aria-hidden /> Edit
               </button>
               <Action compact href={settled ? null : docHref("print")} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
               <Action compact href={settled ? null : docHref("pdf")} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />

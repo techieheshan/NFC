@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useReducer, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Download, History, Landmark, Pencil, Printer, Save, ShieldCheck } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Download, History, Pencil, Printer, Save, ShieldCheck } from "lucide-react";
 
 import { CalendarSheet } from "@/app/(app)/reports/_ui/pickers";
 import { amountErrorText, decimalToCents, formatCents, parseTypedAmount } from "@/lib/cents";
@@ -19,6 +19,7 @@ import type { DailySummary } from "@/lib/reports";
 import { BankSheet } from "./bank-sheet";
 import { blockReason as blockReasonFor } from "./block-reason";
 import { Banner, DetailSections, MoneyFlow } from "./day-parts";
+import { BankButton, BAR_BUTTON } from "./day-buttons";
 import { ReconcileNotice } from "./reconcile-notice";
 import { reconcileWarning } from "./extra-lines";
 import { SaveSheet } from "./save-sheet";
@@ -103,7 +104,7 @@ export function DayScreen({
   const hintWhen = hint ? (hint.daysAgo === 1 ? "Yesterday" : dayLabelShort(hint.date).replace(/ \d{4}$/, "")) : "";
 
   return (
-    <div className={`mx-auto w-full max-w-[720px] space-y-2 ${unreadable ? "pb-48" : "pb-24"}`}>
+    <div className={`mx-auto w-full max-w-[720px] space-y-2.5 ${unreadable ? "pb-48" : "pb-28"}`}>
       <DayHeader date={date} />
       {unreadable && <Banner tone="amber" role="alert">{UNREADABLE_DAY}</Banner>}
       {notices.filter((n) => openNotices.includes(n.key)).map((n) => (
@@ -113,7 +114,7 @@ export function DayScreen({
       <DateStrip date={date} today={today} />
 
       {!unreadable && (
-        <p className="text-muted-foreground text-center text-xs font-semibold">{NOT_SAVED_CHIP}</p>
+        <p className="text-center"><span className="inline-block rounded-full bg-[#E8E6EE] px-3 py-1 text-xs font-bold text-[#4A4560]">{NOT_SAVED_CHIP}</span></p>
       )}
 
       <MoneyFlow
@@ -121,6 +122,15 @@ export function DayScreen({
         onToggleZero={() => setShowZero((v) => !v)}
         report={report}
         noAttendance={noAttendance}
+        breakdown={breakdown}
+        openAll
+        editable
+        bankAction={
+          <>
+            <BankButton disabled={bank.length >= MAX_BANK_LINES || unreadable || settled} onClick={() => setBankSheet(true)} />
+            {bank.length >= MAX_BANK_LINES && <p className="text-muted-foreground pt-1 text-center text-xs">The list holds up to {MAX_BANK_LINES} bank lines.</p>}
+          </>
+        }
         cancelled={cancelled}
         flow={flow}
         otherIn={otherIn}
@@ -171,19 +181,11 @@ export function DayScreen({
       />
       {flow.overdrawn && <p role="alert" className="text-destructive text-sm">The bank lines add up to more than the drawer should hold. Remove or correct a line.</p>}
 
-      <button
-        type="button" onClick={() => setBankSheet(true)} disabled={bank.length >= MAX_BANK_LINES || unreadable || settled}
-        className="border-primary text-primary flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 text-base font-medium disabled:opacity-50"
-      >
-        <Landmark className="size-5" aria-hidden /> Take money to bank
-      </button>
-      {bank.length >= MAX_BANK_LINES && <p className="text-muted-foreground text-center text-xs">The list holds up to {MAX_BANK_LINES} bank lines.</p>}
-
       <ReconcileNotice text={unreconciled} />
-      <DetailSections report={report} staff={staff} breakdown={breakdown} />
+      <DetailSections report={report} staff={staff} breakdown={breakdown} openAll />
 
-      {/* sticky bottom bar: Save day, then Print and Download PDF (a draft) */}
-      <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:left-64">
+      {/* sticky bottom bar: the same four buttons on every day screen; one that cannot be used yet is grey */}
+      <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-3 py-2.5 backdrop-blur lg:left-64">
         <div className="mx-auto max-w-[720px] space-y-2">
           {settled ? (
             <p role="status" className="text-muted-foreground text-center text-xs">
@@ -193,18 +195,16 @@ export function DayScreen({
           ) : (
             blockReason && <p role="alert" className="text-muted-foreground text-center text-xs">{blockReason}</p>
           )}
-          {unreadable && (
-            <div className="grid grid-cols-2 gap-3">
-              <Action href={null} icon={<Pencil className="size-5" aria-hidden />} label="Edit" variant="outline" />
-              <Action href={null} icon={<ShieldCheck className="size-5" aria-hidden />} label="Admin check" variant="outline" />
-            </div>
-          )}
-          <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2">
+          {unreadable && <Action href={null} icon={<ShieldCheck className="size-5" aria-hidden />} label="Admin check" variant="outline" />}
+          <div className="grid grid-cols-4 gap-2">
             <button
               type="button" disabled={off} onClick={() => setSaveSheet(true)}
-              className="bg-primary text-primary-foreground flex h-16 items-center justify-center gap-2 rounded-xl text-base font-bold disabled:opacity-50"
+              className={`${BAR_BUTTON} bg-primary text-primary-foreground border-primary disabled:opacity-50`}
             >
               <Save className="size-5" aria-hidden /> Save day
+            </button>
+            <button type="button" disabled className={`${BAR_BUTTON} bg-background opacity-50`}>
+              <Pencil className="size-5" aria-hidden /> Edit
             </button>
             <Action compact href={off ? null : docHref("print")} icon={<Printer className="size-5" aria-hidden />} label="Print" variant="outline" />
             <Action compact href={off ? null : docHref("pdf")} icon={<Download className="size-5" aria-hidden />} label="Download PDF" variant="outline" />
@@ -292,8 +292,8 @@ export function DateStrip({ date, today }: { date: string; today: string }) {
 
 /** A link that looks like a button (or the dead button when it may not be used). `compact` is the small square one: icon over a word. */
 export function Action({ href, icon, label, compact, variant }: { href: string | null; icon: ReactNode; label: string; compact?: boolean; variant: "outline" | "solid" }) {
-  const shape = compact ? "h-16 min-w-0 flex-col gap-0.5 rounded-xl px-1 text-center text-[11px] leading-tight font-bold" : "h-12 gap-2 rounded-md text-base font-medium";
-  const cls = `flex items-center justify-center ${shape} ${variant === "solid" ? "bg-primary text-primary-foreground" : "border-input bg-background border"}`;
+  const shape = compact ? BAR_BUTTON : "flex h-12 w-full items-center justify-center gap-2 rounded-xl border text-base font-medium";
+  const cls = `${shape} ${variant === "solid" ? "bg-primary text-primary-foreground border-primary" : "border-input bg-background"}`;
   return href ? (
     <Link href={href} className={cls}>{icon}{label}</Link>
   ) : (
