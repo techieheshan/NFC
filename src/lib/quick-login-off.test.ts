@@ -38,9 +38,17 @@ describe("staff quick login is off by default (source)", () => {
     }
   });
 
-  test("the sign-in screen is username and password only: no card panel, no card hint (decided 15 Dec 2026)", () => {
+  test("the sign-in screen signals the card reader with rings, never with words, and only while the feature is on (decided 15 Dec 2026)", () => {
     const page = read("src/app/login/page.tsx");
-    assert.equal(/QuickLoginPanel|quick-panel|Tap card|card sign-in/i.test(page.replace(/\/\/[^\n]*/g, "")), false);
+    assert.match(page, /const quickOn = await getToggle\("quick_login_enabled"\)/);
+    assert.match(page, /const armed = quickOn && Boolean\(\(await cookies\(\)\)\.get\(TERMINAL_COOKIE\)\?\.value\) && !passwordNeeded/);
+    assert.equal((page.match(/<LoginHeader armed=\{armed\} \/>/g) ?? []).length, 1, "rendered once, behind that gate");
+    const header = read("src/app/login/login-header.tsx");
+    assert.match(header, /autoStart: armed/);
+    assert.match(header, /const listening = armed && nfc\.scanning/);
+    for (const src of [page, header]) assert.equal(/Tap card|tap your card|card sign-in/i.test(src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "")), false, "no words about cards on the sign-in page");
+    const css = read("src/app/globals.css");
+    assert.equal(/xenon-float|xenon-drift/.test(css + page), false, "nothing else on the page moves for ever");
   });
 
   test("Switch user is offered only to STAFF and only while the feature is on", () => {

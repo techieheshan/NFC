@@ -10,9 +10,11 @@ import { Label } from "@/components/ui/label";
 import { db } from "@/lib/db";
 import { registerTerminalOnPasswordLogin } from "@/lib/quick-login";
 import { firstHop, PASSWORD_NEEDED_TEXT, TERMINAL_COOKIE } from "@/lib/quick-login-rules";
+import { getToggle } from "@/lib/settings";
 
 import { MAX_SIGN_OUTS, switchedCount } from "@/components/shell/switch-user-rules";
 
+import { LoginHeader } from "./login-header";
 import { SettleSignOut } from "./settle-sign-out";
 
 export const metadata = { title: "Sign in" };
@@ -92,6 +94,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const lockedUntil = typeof params.locked === "string" ? params.locked : null;
   const revoked = "revoked" in params;
   const passwordNeeded = "pw" in params;
+  // Card sign-in is signalled by rings round the logo, never by words: they show only while the feature is on, this device has signed in
+  // with a password once (a password sign-in makes it a registered terminal), and a password is not being asked for.
+  const quickOn = await getToggle("quick_login_enabled");
+  const armed = quickOn && Boolean((await cookies()).get(TERMINAL_COOKIE)?.value) && !passwordNeeded;
   const prefill = typeof params.u === "string" ? params.u.slice(0, 64) : "";
   const refusedName = failed || lockedUntil ? ((await cookies()).get(NAME_COOKIE)?.value ?? "") : "";
   const passwordChanged = "changed" in params;
@@ -101,19 +107,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12"
       style={{ background: "linear-gradient(#6b21b8, #a45be6)" }}
     >
-      {/* Two soft glows drifting behind the card. Plain rgba and transform, so an old Chrome draws them too. */}
-      <div aria-hidden className="xenon-drift pointer-events-none absolute -top-16 -left-16 size-64 rounded-full" style={{ background: "rgba(255,255,255,0.12)" }} />
-      <div aria-hidden className="xenon-drift pointer-events-none absolute -right-20 -bottom-20 size-72 rounded-full" style={{ background: "rgba(255,255,255,0.1)", animationDelay: "-4s" }} />
+      {/* Two still glows behind the card (plain rgba, so an old Chrome draws them). Nothing on this page may move for ever except the card-reader rings. */}
+      <div aria-hidden className="pointer-events-none absolute -top-16 -left-16 size-64 rounded-full" style={{ background: "rgba(255,255,255,0.12)" }} />
+      <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-20 size-72 rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} />
       <div className="relative w-full max-w-sm">
-        <div className="xenon-rise mb-8 flex flex-col items-center gap-3 text-center text-white">
-          <span className="xenon-float grid size-16 place-items-center rounded-2xl bg-white text-2xl font-bold shadow-lg" style={{ color: "#6b21b8" }}>
-            X
-          </span>
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Xenon</h1>
-            <p className="text-sm" style={{ color: "rgba(255,255,255,0.85)" }}>Sign in to continue</p>
-          </div>
-        </div>
+        <LoginHeader armed={armed} />
 
         {(switchedCount(params.switched) !== null || passwordNeeded) && <SettleSignOut attempt={switchedCount(params.switched) ?? 0} active={false} passwordFor={passwordNeeded ? prefill : undefined} />}
 
