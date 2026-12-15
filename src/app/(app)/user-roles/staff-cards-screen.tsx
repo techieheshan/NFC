@@ -3,7 +3,6 @@
 import { useActionState, useEffect, useState } from "react";
 import { Ban, Lock, Nfc, QrCode } from "lucide-react";
 
-import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { friendlyDate } from "@/lib/friendly-date";
 import { to12Hour } from "@/lib/colombo-time";
 
+import { CardField } from "./card-field";
 import {
   enrollNfcCard, renameTerminal, revokeStaffCredential, revokeTerminal, unlockAccount,
   type ActionState, type CardRow, type StaffCardsView, type StaffCardUser, type TerminalRow,
@@ -120,9 +120,6 @@ export function StaffCardsScreen({ view }: { view: StaffCardsView }) {
 
 function AddCardDialog({ user, onClose }: { user: StaffCardUser; onClose: () => void }) {
   const [state, action, pending] = useActionState(enrollNfcCard, EMPTY);
-  const [uid, setUid] = useState("");
-  const [label, setLabel] = useState(state.values?.label ?? "");
-  const nfc = useNfcScan((read) => setUid(read));
   useEffect(() => {
     if (state.ok) onClose();
   }, [state.ok, onClose]);
@@ -135,20 +132,11 @@ function AddCardDialog({ user, onClose }: { user: StaffCardUser; onClose: () => 
             <DialogTitle>Add a card for {user.name}</DialogTitle>
             <DialogDescription>Tap the card on this device, or type its UID. A student&apos;s card is refused.</DialogDescription>
           </DialogHeader>
-          <Button type="button" variant="outline" className="min-h-11 w-full gap-2" disabled={nfc.support === "unsupported"} onClick={() => nfc.start()}><Nfc className="size-4" aria-hidden />{nfc.scanning ? "Tap the card now…" : "Tap the card"}</Button>
-          {nfc.error && <p role="alert" className="text-destructive text-sm">{nfc.error}</p>}
-          <div className="space-y-2">
-            <Label htmlFor="uid">Card UID</Label>
-            <Input id="uid" name="uid" value={uid} onChange={(e) => setUid(e.target.value)} autoComplete="off" autoCapitalize="characters" className="h-11 font-mono" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="label">Label (optional)</Label>
-            <Input id="label" name="label" value={label} onChange={(e) => setLabel(e.target.value)} autoComplete="off" className="h-11" />
-          </div>
+          <CardField start={state.values?.uid ?? ""} required title="Card" />
           {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>Close</Button>
-            <Button type="submit" className="min-h-11" disabled={pending || uid.trim() === ""}>Save card</Button>
+            <Button type="submit" className="min-h-11" disabled={pending}>Save card</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import qrcode from "qrcode-generator";
 
 import { requireRole } from "@/lib/authz";
-import { normalizeCardUid } from "@/lib/card-uid";
+import { checkNewStaffCardUid } from "@/lib/staff-card-uid";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/prisma-errors";
 import { purgeOldQuickEvents } from "@/lib/quick-login";
@@ -79,10 +79,9 @@ export async function enrollNfcCard(_prev: ActionState, formData: FormData): Pro
   const admin = await requireAdmin();
   const holder = await staffHolder(text(formData.get("userId"), 64));
   if (!holder) return fail(formData, "Pick an active STAFF login.");
-  const uid = normalizeCardUid(String(formData.get("uid") ?? ""));
-  if (!/^[0-9A-F]{4,32}$/.test(uid)) return fail(formData, "Tap the card, or type its UID (letters A to F and digits, 4 to 32 characters).");
-  if (await db.student.findFirst({ where: { cardUid: uid }, select: { id: true } })) return fail(formData, "That UID is a student's card. A student's card cannot be a staff card.");
-  if (await db.staffCredential.findFirst({ where: { nfcUid: uid }, select: { id: true } })) return fail(formData, "That card is already enrolled (a revoked card cannot be used again).");
+  const checked = await checkNewStaffCardUid(String(formData.get("uid") ?? ""));
+  if (!checked.ok) return fail(formData, checked.error);
+  const uid = checked.uid;
   try {
     await db.staffCredential.create({ data: { userId: holder.id, kind: "NFC", nfcUid: uid, label: text(formData.get("label"), 60) || null, createdById: admin.id } });
   } catch (e) {

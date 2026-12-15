@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { ChevronRight, KeyRound, Lock, LogOut, Power, UserPlus, GraduationCap, ShieldCheck, Users } from "lucide-react";
+import { ChevronRight, KeyRound, Nfc, Lock, LogOut, Power, UserPlus, GraduationCap, ShieldCheck, Users } from "lucide-react";
 
 import { SelectBox } from "@/components/form-boxes";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { unlockAccount } from "./staff-card-actions";
+import { CardField } from "./card-field";
+import { enrollNfcCard, unlockAccount } from "./staff-card-actions";
 import {
   createUser,
   logOutAllSessions,
@@ -43,6 +44,7 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
   const [toggling, setToggling] = useState<UserRow | null>(null);
   const [signingOut, setSigningOut] = useState<UserRow | null>(null);
   const [managing, setManaging] = useState<UserRow | null>(null);
+  const [carding, setCarding] = useState<UserRow | null>(null);
 
   const activeAdmins = users.filter((u) => u.role === "ADMIN" && u.active).length;
   const lockedUsers = users.filter((u) => u.active && u.lockedUntil && !u.isSelf);
@@ -114,6 +116,7 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
           onReset={pick(setResetting)}
           onSignOut={pick(setSigningOut)}
           onToggle={pick(setToggling)}
+          onCard={pick(setCarding)}
         />
       )}
 
@@ -121,6 +124,7 @@ export function UsersScreen({ users }: { users: UserRow[] }) {
       {resetting && (
         <ResetDialog key={resetting.id} user={resetting} onClose={() => setResetting(null)} />
       )}
+      {carding && <AddCardDialog key={carding.id} user={carding} onClose={() => setCarding(null)} />}
       {toggling && (
         <ToggleDialog key={toggling.id} user={toggling} onClose={() => setToggling(null)} />
       )}
@@ -183,6 +187,7 @@ function ManageSheet({
   onReset,
   onSignOut,
   onToggle,
+  onCard,
 }: {
   u: UserRow;
   activeAdmins: number;
@@ -190,6 +195,7 @@ function ManageSheet({
   onReset: (u: UserRow) => void;
   onSignOut: (u: UserRow) => void;
   onToggle: (u: UserRow) => void;
+  onCard: (u: UserRow) => void;
 }) {
   const cannotOff = u.active && (u.isSelf || (u.role === "ADMIN" && activeAdmins === 1));
   const why = u.isSelf ? "You cannot turn off your own login." : "This is the last active admin, so it must stay on.";
@@ -208,6 +214,9 @@ function ManageSheet({
         <div className="space-y-2">
           {u.active && u.lockedUntil && !u.isSelf && <LockedBar u={u} />}
           <SheetAction icon={KeyRound} title="Set a new password" help="Choose one for them. They must change it when they next sign in." onClick={() => onReset(u)} />
+          {u.active && u.role === "STAFF" && (
+            <SheetAction icon={Nfc} title="Add a card" help="Tap their card on this phone, or type its number." onClick={() => onCard(u)} />
+          )}
           <SheetAction icon={LogOut} title="Sign out of all devices" help="They are signed out everywhere and must log in again." onClick={() => onSignOut(u)} />
           <SheetAction
             icon={Power}
@@ -284,6 +293,7 @@ function LockedBar({ u }: { u: UserRow }) {
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const [state, formAction, pending] = useActionState(createUser, EMPTY);
+  const [role, setRole] = useState(state.values?.role ?? "STAFF");
   useCloseOnSuccess(state.ok, onClose);
   // React 19 resets the form once the action resolves; without these the
   // username would vanish on "already taken". Passwords are deliberately NOT
@@ -316,7 +326,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             </div>
             <div className="space-y-2">
               <SelectBox
-                name="role" label="Role" defaultValue={v?.role ?? "STAFF"}
+                name="role" label="Role" value={role} onChange={setRole}
                 options={[{ value: "STAFF", label: "Staff" }, { value: "ADMIN", label: "Admin" }]}
               />
             </div>
@@ -331,6 +341,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
               />
               <p className="text-muted-foreground text-xs">At least 8 characters.</p>
             </div>
+            {role === "STAFF" && <CardField start={v?.uid ?? ""} />}
 
             {state.error && (
               <p role="alert" className="text-destructive text-sm">
@@ -492,6 +503,31 @@ function SignOutDialog({ user, onClose }: { user: UserRow; onClose: () => void }
             <Button type="submit" variant="destructive" disabled={pending}>
               {pending ? "Signing out…" : "Sign out everywhere"}
             </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Give an existing staff login a card from the person sheet. The same action as the Card sign-in list below, with no label. */
+function AddCardDialog({ user, onClose }: { user: UserRow; onClose: () => void }) {
+  const [state, action, pending] = useActionState(enrollNfcCard, EMPTY);
+  useCloseOnSuccess(state.ok, onClose);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="userId" value={user.id} />
+          <DialogHeader>
+            <DialogTitle className="break-all">Add a card for {user.username}</DialogTitle>
+            <DialogDescription>A student&apos;s card is refused. A card that was removed before cannot be added again.</DialogDescription>
+          </DialogHeader>
+          <CardField start={state.values?.uid ?? ""} required title="Card" />
+          {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save card"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

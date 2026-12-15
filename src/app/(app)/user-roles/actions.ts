@@ -9,6 +9,7 @@ import { colomboNow, to12Hour } from "@/lib/colombo-time";
 import { hashPassword, passwordField, usernameField } from "@/lib/credentials";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/prisma-errors";
+import { checkNewStaffCardUid } from "@/lib/staff-card-uid";
 
 const PATH = "/user-roles";
 
@@ -105,7 +106,7 @@ export async function createUser(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireRole(ADMIN);
+  const admin = await requireRole(ADMIN);
 
   const parsed = z
     .object({
@@ -125,20 +126,36 @@ export async function createUser(
 
   const { username, password, role } = parsed.data;
 
+  // An optional staff card, given together with the login. Checked BEFORE anything is written, and written in the same transaction as the
+  // user, so a refused card never leaves a login behind and a taken username never leaves a card behind.
+  const rawUid = String(formData.get("uid") ?? "").trim();
+  let uid: string | null = null;
+  if (rawUid !== "") {
+    if (role !== "STAFF") return fail(formData, "Only a staff login can have a card.");
+    const checked = await checkNewStaffCardUid(rawUid);
+    if (!checked.ok) return fail(formData, checked.error);
+    uid = checked.uid;
+  }
+
   try {
-    await db.user.create({
-      data: {
-        username,
-        role,
-        passwordHash: await hashPassword(password),
-        // The admin picked this one, so it is a handover token, not a password.
-        // The account cannot reach the app until its owner replaces it.
-        mustChangePassword: true,
-      },
+    await db.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          username,
+          role,
+          passwordHash: await hashPassword(password),
+          // The admin picked this one, so it is a handover token, not a password.
+          // The account cannot reach the app until its owner replaces it.
+          mustChangePassword: true,
+        },
+        select: { id: true },
+      });
+      if (uid) await tx.staffCredential.create({ data: { userId: user.id, kind: "NFC", nfcUid: uid, createdById: admin.id } });
     });
   } catch (error) {
     // The unique index is the authority; a pre-check would still race.
     if (isUniqueViolation(error)) {
+      if (uid && !(await db.user.findFirst({ where: { username }, select: { id: true } }))) return fail(formData, "That card is already enrolled.");
       return fail(formData, `Username "${username}" is already taken.`);
     }
     throw error;
