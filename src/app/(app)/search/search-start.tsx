@@ -56,7 +56,8 @@ export function SearchStart({
     [resolveCard, router],
   );
 
-  const nfc = useNfcScan((cardUid) => void open({ cardUid }), { autoStart: true });
+  // Stays on after every card, so an unknown card or a lost connection does not stop the next tap.
+  const nfc = useNfcScan((cardUid) => void open({ cardUid }), { continuous: true, autoStart: true });
   const live = nfc.scanning && nfc.support === "supported";
   const hint = nfc.support === "unsupported" ? "No NFC here: scan the QR or search" : nfc.error ? "Card reader off: tap here" : "Starting…";
 
@@ -70,7 +71,8 @@ export function SearchStart({
 
       <button
         type="button"
-        onClick={() => void nfc.start()}
+        // Never a second scan beside a live one: each card would then be read twice.
+        onClick={() => void (live || nfc.start())}
         aria-label={live ? "Card reader listening: tap a card to open the profile" : "Turn the card reader on"}
         className={`relative isolate flex h-72 w-full flex-col items-center justify-center overflow-hidden rounded-3xl transition-colors ${
           live ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border-2 border-dashed"
