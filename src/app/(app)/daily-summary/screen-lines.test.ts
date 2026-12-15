@@ -29,7 +29,7 @@ const day = buildCollectionBreakdown([
   pay({ amountCents: 0, chargeMode: "NO_CHARGE" }),
 ]);
 
-test("a half month under a combo says so on the screen; the A4 sheet's wording is unchanged", () => {
+test("a half month under a combo says so on the screen and on the A4 sheet", () => {
   assert.deepEqual(classScreenLines(day, 1).map((l) => `${l.what} = ${l.total}`), [
     "Full × 1 @ 3,000.00 = 3,000.00",
     "Half × 1 @ 1,500.00 = 1,500.00",
@@ -38,13 +38,15 @@ test("a half month under a combo says so on the screen; the A4 sheet's wording i
     "Half month (Full) × 1 @ 1,500.00 = 1,500.00",
   ]);
   const paper = classPriceLines(day, 1).map((l) => l.text);
-  assert.ok(paper.includes("Combo (Theory + Paper) ×1 @ 1,000.00 = 1,000.00"));
-  assert.ok(!paper.some((t) => t.startsWith("Half month (Combo")));
+  assert.ok(paper.includes("Combo (Theory + Paper) ×2 @ 2,000.00 = 4,000.00"));
+  assert.ok(paper.includes("Half month (Combo: Theory + Paper) ×1 @ 1,000.00 = 1,000.00"));
 });
 
 test("two different combos in one class keep their names", () => {
   const b = buildCollectionBreakdown([pay({ combo, amountCents: 200_000 }), pay({ combo: { id: 8, name: "Theory + Revision" }, amountCents: 180_000 })]);
   assert.deepEqual(classScreenLines(b, 1).map((l) => l.what.split(" × ")[0]).sort(), ["Combo (Theory + Paper)", "Combo (Theory + Revision)"]);
+  const h = buildCollectionBreakdown([pay({ combo, amountCents: 200_000 }), pay({ combo: { id: 8, name: "Theory + Revision" }, amountCents: 90_000, chargeMode: "HALF" })]);
+  assert.deepEqual(classScreenLines(h, 1).map((l) => l.what.split(" × ")[0]).sort(), ["Combo (Theory + Paper)", "Half month (Combo: Theory + Revision)"]);
 });
 
 test("Class fees split: Full fee, Combo, Half fee, Half month, No charge; the counts are months and the money adds up", () => {

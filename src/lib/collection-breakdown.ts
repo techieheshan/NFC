@@ -38,7 +38,7 @@ export type BreakdownLine = {
   /** Stable text key of the group. */
   key: string;
   kind: "tier" | "combo";
-  /** "Full", "25%", "Half month (Full)", "Combo (Chem Theory + Revision)" — the real labels, never invented. */
+  /** "Full", "25%", "Half month (Full)", "Half month (Combo: Chem Theory + Revision)", "Combo (Chem Theory + Revision)" — the real labels, never invented. */
   label: string;
   tierCode: string | null;
   halfMonth: boolean;
@@ -87,9 +87,9 @@ export const breakdownMonthLabel = (year: number | null, month: number | null) =
 /** The group a payment lands in, and how that group sorts. */
 function classify(p: BreakdownPayment) {
   if (p.combo) {
-    // A half month under a combo is its own line and says so through `halfMonth`; the label is unchanged (payslip and A4 sheet).
+    // A half month under a combo is its own line, and its label says so (like "Half month (Full)" for a tier), so paper and screen never call it a plain combo.
     const halfCombo = p.chargeMode === "HALF";
-    return { key: `${halfCombo ? "combohalf" : "combo"}:${p.combo.id}:${p.amountCents}`, group: 1, rank: 0, label: `Combo (${p.combo.name})`, tierCode: null, halfMonth: halfCombo, isCombo: true };
+    return { key: `${halfCombo ? "combohalf" : "combo"}:${p.combo.id}:${p.amountCents}`, group: 1, rank: 0, label: halfCombo ? `Half month (Combo: ${p.combo.name})` : `Combo (${p.combo.name})`, tierCode: null, halfMonth: halfCombo, isCombo: true };
   }
   const half = p.chargeMode === "HALF";
   const tierLabel = p.tier?.label ?? "Tier not recorded";

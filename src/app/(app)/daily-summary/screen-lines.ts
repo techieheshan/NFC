@@ -15,11 +15,13 @@ export type ScreenLine = { key: string; month: string; what: string; total: stri
  */
 export function classScreenLines(breakdown: readonly CourseBreakdown[], courseId: number): ScreenLine[] {
   const rows = classMonthLines(breakdown, courseId);
-  const oneCombo = new Set(rows.filter((r) => r.line.kind === "combo").map((r) => r.line.label)).size === 1;
+  // A half month under a combo is labelled "Half month (Combo: name)"; its combo is "Combo (name)" for the purpose of counting combos.
+  const comboOf = (l: BreakdownLine) => l.label.replace(/^Half month \(Combo: (.*)\)$/, "Combo ($1)");
+  const oneCombo = new Set(rows.filter((r) => r.line.kind === "combo").map((r) => comboOf(r.line))).size === 1;
   const name = (l: BreakdownLine) => {
     if (l.kind !== "combo") return l.label;
-    const combo = oneCombo ? "Combo" : l.label;
-    return l.halfMonth ? `Half month (${combo})` : combo;
+    if (!oneCombo) return l.label; // already "Combo (name)" or "Half month (Combo: name)"
+    return l.halfMonth ? "Half month (Combo)" : "Combo";
   };
   return rows.map(({ key, month, line }) => ({ key, month, what: `${name(line)} × ${line.count} @ ${formatCents(line.unitCents)}`, total: formatCents(line.totalCents) }));
 }
