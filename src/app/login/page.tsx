@@ -13,10 +13,14 @@ import { getToggle } from "@/lib/settings";
 
 import { MAX_SIGN_OUTS, switchedCount } from "@/components/shell/switch-user-rules";
 
+import { PasswordField } from "./password-field";
 import { QuickLoginPanel } from "./quick-panel";
 import { SettleSignOut } from "./settle-sign-out";
 
 export const metadata = { title: "Sign in" };
+
+/** The username of a refused sign-in, so the box is not emptied. A short-lived cookie, not the URL: a password typed into the wrong box must not reach a log. */
+const NAME_COOKIE = "xenon-sign-in-name";
 
 async function login(formData: FormData) {
   "use server";
@@ -27,6 +31,7 @@ async function login(formData: FormData) {
   } catch (error) {
     // A successful signIn throws NEXT_REDIRECT, which must be rethrown.
     if (error instanceof AuthError) {
+      (await cookies()).set(NAME_COOKIE, username.slice(0, 64), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/login", maxAge: 60 });
       // A locked account carries the Colombo time the lock lifts, so the page
       // can say something true instead of "wrong password".
       const code = error instanceof CredentialsSignin ? error.code : "";
@@ -37,6 +42,8 @@ async function login(formData: FormData) {
     }
     throw error;
   }
+
+  (await cookies()).set(NAME_COOKIE, "", { path: "/login", maxAge: 0 });
 
   // A good PASSWORD sign-in makes this device a registered terminal for staff card sign-in (only while the feature is on) and resets the
   // terminal's quick sign-in count. A failure here must never stop a person from signing in with a password they typed correctly.
@@ -91,6 +98,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const registered = quickOn && Boolean((await cookies()).get(TERMINAL_COOKIE)?.value);
   const passwordNeeded = "pw" in params;
   const prefill = typeof params.u === "string" ? params.u.slice(0, 64) : "";
+  const refusedName = failed || lockedUntil ? ((await cookies()).get(NAME_COOKIE)?.value ?? "") : "";
   const passwordChanged = "changed" in params;
 
   return (
@@ -153,21 +161,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
-              defaultValue={prefill}
+              defaultValue={prefill || refusedName}
               required
             />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus={passwordNeeded && prefill !== ""}
-              required
-            />
+            <PasswordField autoFocus={(passwordNeeded && prefill !== "") || refusedName !== ""} />
           </div>
 
           <Button type="submit" className="w-full">
