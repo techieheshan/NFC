@@ -1,3 +1,4 @@
+import { formatDeduction, formatMoney } from "@/lib/cents";
 import type { MonthlyIncome } from "@/lib/report-monthly-income";
 
 import { bandBlock, kpiBlock, noteBlock, tableBlock, type PrintBlock, type PrintMeta } from "../../_ui/blocks";
@@ -35,21 +36,21 @@ export const EXPENSE_COLS = [
 export function instituteLines(report: MonthlyIncome): [string, string][] {
   const i = report.institute;
   const lines: [string, string][] = [
-    ["Course collections", i.totalCollected],
-    ["Teacher share (paid out)", i.totalTeacherShare],
-    ["Institute share (kept)", i.totalInstituteShare],
-    ["Admission income", i.admissionIncome],
-    ["Smart-card income", i.smartCardIncome],
+    ["Course collections", formatMoney(i.totalCollected)],
+    ["Teacher share (paid out)", formatMoney(i.totalTeacherShare)],
+    ["Institute share (kept)", formatMoney(i.totalInstituteShare)],
+    ["Admission income", formatMoney(i.admissionIncome)],
+    ["Smart-card income", formatMoney(i.smartCardIncome)],
   ];
-  if (i.otherIncome) lines.push(["Other income", i.otherIncome]);
-  if (i.extraPayments) lines.push(["Extra payments", i.extraPayments]);
-  lines.push(["Xenon expenses", i.xenonExpenses === "0.00" ? "0.00" : `-${i.xenonExpenses}`]);
+  if (i.otherIncome) lines.push(["Other income", formatMoney(i.otherIncome)]);
+  if (i.extraPayments) lines.push(["Extra payments", formatMoney(i.extraPayments)]);
+  lines.push(["Xenon expenses", formatDeduction(i.xenonExpenses)]);
   if (i.adjustments)
     lines.push(
-      ["Recovered from teachers and staff (salary adjustments)", i.adjustments.recovered],
-      ["Bonuses paid (salary adjustments)", `-${i.adjustments.bonuses}`],
+      ["Recovered from teachers and staff (salary adjustments)", formatMoney(i.adjustments.recovered)],
+      ["Bonuses paid (salary adjustments)", formatDeduction(i.adjustments.bonuses)],
     );
-  lines.push(["Institute profit", i.instituteProfit]);
+  lines.push(["Institute profit", formatMoney(i.instituteProfit)]);
   return lines;
 }
 
@@ -65,10 +66,10 @@ export function incomeSegments(report: MonthlyIncome, meta: PrintMeta): PrintBlo
   return [[
     bandBlock("Month-end roll-up", report.label),
     kpiBlock([
-      { label: "Course collections", value: i.totalCollected },
-      { label: "Teacher share", value: i.totalTeacherShare },
-      { label: "Institute share", value: i.totalInstituteShare },
-      { label: "Institute profit", value: i.instituteProfit },
+      { label: "Course collections", value: formatMoney(i.totalCollected) },
+      { label: "Teacher share", value: formatMoney(i.totalTeacherShare) },
+      { label: "Institute share", value: formatMoney(i.totalInstituteShare) },
+      { label: "Institute profit", value: formatMoney(i.instituteProfit) },
     ]),
     noteBlock("note", `By the date money was received; cancelled payments are not counted.${rounding}`, meta, warning),
     tableBlock({
@@ -76,25 +77,25 @@ export function incomeSegments(report: MonthlyIncome, meta: PrintMeta): PrintBlo
       title: "Per teacher",
       columns: TEACHER_COLS,
       rows: report.byTeacher.map((t) => [
-        t.teacher, t.students, t.collected, t.instituteShare, t.teacherShare, Number(t.advances) > 0 ? `-${t.advances}` : "—", t.finalSalary,
+        t.teacher, t.students, formatMoney(t.collected), formatMoney(t.instituteShare), formatMoney(t.teacherShare), Number(t.advances) > 0 ? formatDeduction(t.advances) : "—", formatMoney(t.finalSalary),
       ]),
-      foot: ["Totals", "", i.totalCollected, i.totalInstituteShare, i.totalTeacherShare, report.advancesTotal, ""],
+      foot: ["Totals", "", formatMoney(i.totalCollected), formatMoney(i.totalInstituteShare), formatMoney(i.totalTeacherShare), formatMoney(report.advancesTotal), ""],
       empty: "No collections this month.",
     }),
     tableBlock({ id: "institute", title: "Institute", columns: LINE_COLS, rows: instituteLines(report) }),
     tableBlock({
       id: "advances",
-      title: `Teacher advances — ${report.advancesTotal}`,
+      title: `Teacher advances — ${formatMoney(report.advancesTotal)}`,
       columns: ADVANCE_COLS,
-      rows: report.advances.map((a) => [a.date, a.teacher, a.reason, a.authorizedBy, a.amount]),
+      rows: report.advances.map((a) => [a.date, a.teacher, a.reason, a.authorizedBy, formatMoney(a.amount)]),
       empty: "No advances this month.",
     }),
     tableBlock({
       id: "expenses",
-      title: `Xenon expenses — ${report.expensesTotal}`,
+      title: `Xenon expenses — ${formatMoney(report.expensesTotal)}`,
       // The staff-advance column exists only when there is one to show (a non-admin never has one).
       columns: hasAdvance ? EXPENSE_COLS : EXPENSE_COLS.filter((c) => c.label !== "Staff advance"),
-      rows: report.expenses.map((e) => [e.date, e.reason, e.authorizedBy, ...(hasAdvance ? [e.isStaffAdvance ? (e.staff ?? "yes") : "—"] : []), e.amount]),
+      rows: report.expenses.map((e) => [e.date, e.reason, e.authorizedBy, ...(hasAdvance ? [e.isStaffAdvance ? (e.staff ?? "yes") : "—"] : []), formatMoney(e.amount)]),
       empty: "No expenses this month.",
     }),
   ]];

@@ -130,13 +130,16 @@ describe("the redesigned report pages against a real database", { skip: dbSkip }
     const { buildMonthlyIncome } = await import("@/lib/report-monthly-income");
     const r = await buildMonthlyIncome(2026, 11);
     const i = r.institute;
+    const { formatMoney } = await import("@/lib/cents");
     for (const page of ["income", "incomePrint"] as const) {
       const out = await html(page, { month: "2026-11" });
+      // The paper writes money with thousands commas (9,000.00); the screen keeps the plain figure.
+      const seen = (v: string) => out.includes(page === "incomePrint" && /^\d+\.\d\d$/.test(v) ? formatMoney(v) : v);
       for (const v of [i.totalCollected, i.totalTeacherShare, i.totalInstituteShare, i.admissionIncome, i.smartCardIncome, i.xenonExpenses, i.instituteProfit, r.advancesTotal, r.expensesTotal])
-        assert.ok(out.includes(v), `${page} ${v}`);
-      for (const t of r.byTeacher) for (const v of [t.teacher, t.collected, t.instituteShare, t.teacherShare, t.finalSalary]) assert.ok(out.includes(v), `${page} ${v}`);
-      for (const e of r.expenses) assert.ok(out.includes(e.reason) && out.includes(e.amount), `${page} ${e.reason}`);
-      for (const a of r.advances) assert.ok(out.includes(a.reason) && out.includes(a.amount), `${page} ${a.reason}`);
+        assert.ok(seen(v), `${page} ${v}`);
+      for (const t of r.byTeacher) for (const v of [t.teacher, t.collected, t.instituteShare, t.teacherShare, t.finalSalary]) assert.ok(seen(v), `${page} ${v}`);
+      for (const e of r.expenses) assert.ok(out.includes(e.reason) && seen(e.amount), `${page} ${e.reason}`);
+      for (const a of r.advances) assert.ok(out.includes(a.reason) && seen(a.amount), `${page} ${a.reason}`);
       assert.ok(out.includes("Teacher advances") && out.includes("Xenon expenses"));
     }
     for (const junk of ["0999-05", "9999-12", "garbage"]) assert.ok((await html("income", { month: junk })).includes('data-month="2026-11"'), junk);
