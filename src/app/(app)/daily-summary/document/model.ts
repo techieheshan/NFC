@@ -1,5 +1,6 @@
 import { decimalToCents, formatCents, formatDeduction, formatMoney } from "@/lib/cents";
 import { computeCashFlow, type BankLine } from "@/lib/cash-flow";
+import { classPriceLines, type CourseBreakdown } from "@/lib/collection-breakdown";
 import { dayLabelLong, dayLabelShort, documentNumber } from "@/lib/daily-summary-dates";
 import type { DayFigures, CancelledSummary, StaffCollected } from "@/lib/daily-summary-extras";
 import { friendlyDate } from "@/lib/friendly-date";
@@ -19,7 +20,7 @@ import { includedMonthsNote, ofWhichLines, reconcileWarning, type OfWhichLine } 
  * data object's own string with thousands separators added.
  */
 
-export type DocCourseRow = { course: string; teacher: string; paid: number; full: number; half: number; quarter: number; free: number; amount: string };
+export type DocCourseRow = { course: string; teacher: string; paid: number; full: number; half: number; quarter: number; free: number; amount: string; lines?: string[] };
 
 export type DocModel = {
   kind: "day" | "range";
@@ -109,6 +110,8 @@ export function generatedStamp(now: { date: string; time: string }): string {
 
 export function buildDocModel(input: {
   report: DailySummary;
+  /** Who paid what, for the price lines under each class. */
+  breakdown?: readonly CourseBreakdown[];
   cancelled: CancelledSummary;
   generated: { date: string; time: string };
   generatedBy: string;
@@ -135,10 +138,14 @@ export function buildDocModel(input: {
   const sv = input.day?.saved;
 
   const hasPayments = (c: DailySummary["courses"][number]) => c.paidFull + c.paidHalf + c.paidQuarter > 0 || decimalToCents(c.amount) > 0;
-  const courses: DocCourseRow[] = report.courses.filter(hasPayments).map((c) => ({
-    course: c.course, teacher: c.teacher, paid: c.paidFull + c.paidHalf + c.paidQuarter,
-    full: c.paidFull, half: c.paidHalf, quarter: c.paidQuarter, free: c.free, amount: formatMoney(c.amount),
-  }));
+  const courses: DocCourseRow[] = report.courses.filter(hasPayments).map((c) => {
+    const lines = classPriceLines(input.breakdown ?? [], c.courseId).map((l) => `${l.month} · ${l.text}`);
+    return {
+      course: c.course, teacher: c.teacher, paid: c.paidFull + c.paidHalf + c.paidQuarter,
+      full: c.paidFull, half: c.paidHalf, quarter: c.paidQuarter, free: c.free, amount: formatMoney(c.amount),
+      ...(lines.length > 0 ? { lines } : {}),
+    };
+  });
 
   const bank = input.day?.bank ?? [];
   const flow = input.day

@@ -6,6 +6,7 @@ import { otherCashCents } from "@/lib/other-in-snap";
 import { decimalToCents } from "@/lib/cents";
 import { colomboNow } from "@/lib/colombo-time";
 import { resolveRange } from "@/lib/daily-summary-dates";
+import { savedDayBreakdown } from "@/lib/saved-day/lines";
 import { loadSavedDayAs } from "@/lib/saved-day/store";
 
 import { loadDayBundle, loadRangeBundle } from "../bundle";
@@ -52,7 +53,7 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
 
   if (isRange) {
     const b = await loadRangeBundle(range.from, range.to);
-    const model = buildDocModel({ report: b.report, cancelled: b.cancelled, generated: now, generatedBy: b.generatedBy, byDay: b.byDay, noAttendance: b.noAttendance, otherIn: b.otherIn, otherByDay: b.otherByDay });
+    const model = buildDocModel({ report: b.report, cancelled: b.cancelled, generated: now, generatedBy: b.generatedBy, byDay: b.byDay, breakdown: b.breakdown, noAttendance: b.noAttendance, otherIn: b.otherIn, otherByDay: b.otherByDay });
     return (
       <div className={sinhala.variable}>
         <DocumentView
@@ -80,6 +81,7 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
     const first1 = sv.log[0];
     const model = buildDocModel({
       report: sv.snapshot.report,
+      breakdown: await savedDayBreakdown(sv),
       cancelled: sv.snapshot.cancelled,
       generated: now,
       generatedBy: b.generatedBy,
@@ -131,6 +133,7 @@ export default async function DocumentPage({ searchParams }: PageProps<"/daily-s
 
   const model = buildDocModel({
     report: b.report,
+    breakdown: b.breakdown,
     cancelled: b.cancelled,
     generated: now,
     generatedBy: b.generatedBy,

@@ -192,6 +192,28 @@ export function buildCollectionBreakdown(payments: readonly BreakdownPayment[]):
 export const breakdownLineText = (l: BreakdownLine) =>
   `${l.label} ×${l.count} @ ${formatCents(l.unitCents)} = ${formatCents(l.totalCents)}`;
 
+const MONTH_SHORT = MONTH_NAMES.map((m) => m.slice(0, 3));
+
+/**
+ * One class's price lines as the Daily Summary writes them, on the screen AND on the printed sheet:
+ * `Dec` + `Full ×6 @ 1,500.00 = 9,000.00`. The year is added only when the class has months of two years.
+ */
+export function classPriceLines(breakdown: readonly CourseBreakdown[], courseId: number): { key: string; month: string; text: string }[] {
+  const months = breakdown.filter((b) => b.courseId === courseId).flatMap((b) => b.months);
+  const manyYears = new Set(months.map((m) => m.year)).size > 1;
+  return months.flatMap((m) =>
+    m.lines.map((l) => ({
+      key: `${m.year}-${m.month}-${l.key}`,
+      month: m.month ? `${MONTH_SHORT[m.month - 1]}${manyYears && m.year ? ` ${String(m.year).slice(2)}` : ""}` : "No month",
+      text: breakdownLineText(l),
+    })),
+  );
+}
+
+/** Only the classes whose lines add up to the figure shown beside them: a sum that disagrees with its class is left off, never shown. */
+export const breakdownMatching = (breakdown: readonly CourseBreakdown[], courses: readonly { courseId: number; amount: string }[]) =>
+  breakdown.filter((b) => courses.some((c) => c.courseId === b.courseId && decimalToCents(c.amount) === b.totalCents));
+
 /** `ICT 2027 Theory — December 2026 — 55,000.00` */
 export const breakdownSubtotalText = (course: string, m: BreakdownMonth) =>
   `${course} — ${m.label} — ${formatCents(m.totalCents)}`;

@@ -7,6 +7,7 @@ import { Download, Landmark, Pencil, Printer, ShieldCheck } from "lucide-react";
 import { SelectBox } from "@/components/form-boxes";
 import { amountErrorText, formatCents, parseTypedAmount } from "@/lib/cents";
 import { MAX_BANK_LINES, computeCashFlow, type BankLine } from "@/lib/cash-flow";
+import type { CourseBreakdown } from "@/lib/collection-breakdown";
 import type { FigureDiff } from "@/lib/saved-day/diff";
 import { changeLogNewestFirst, formatClock, formatWhen } from "@/lib/saved-day/log-rows";
 import { overBankedBanner } from "@/lib/saved-day/over-bank";
@@ -38,9 +39,11 @@ type Refusal = Extract<SaveOutcome, { ok: false }>;
  * version remounts it (rule 17): nothing here syncs props into state.
  */
 export function SavedDayScreen({
-  date, today, dateText, saved, liveDiffs, liveUnreadable, live, doners, admins, noAttendance,
+  date, today, dateText, saved, liveDiffs, liveUnreadable, live, doners, admins, noAttendance, breakdown,
 }: {
   noAttendance?: number;
+  /** The price lines as they stood when this version's figures were taken. */
+  breakdown?: CourseBreakdown[];
   date: string;
   today: string;
   dateText: string;
@@ -242,7 +245,7 @@ export function SavedDayScreen({
       )}
 
       <ReconcileNotice text={unreconciled} />
-      <DetailSections report={report} staff={saved.snapshot.staff} />
+      <DetailSections report={report} staff={saved.snapshot.staff} breakdown={breakdown} />
 
       <div className="bg-background fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto max-w-[720px] space-y-2">

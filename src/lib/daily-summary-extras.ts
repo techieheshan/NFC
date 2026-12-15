@@ -105,10 +105,16 @@ export async function dayByDay(from: string, to: string): Promise<{ days: DayFig
  * cancelled excluded, CLASS rows with a course), grouped by `buildCollectionBreakdown`. One query however long the
  * range. A No-charge month (0.00) is left out of the lines, so every course's breakdown total equals its `amount`
  * (`daily-summary-breakdown.test.ts` proves it). Display only: `dailySummary()` and its data object are untouched.
+ *
+ * `asOf` answers "what was there at that moment" for a saved day: a payment taken later is not counted, and one cancelled later
+ * still is (amounts are never changed, so this is exact).
  */
-export async function collectionBreakdownFor(from: string, to: string): Promise<CourseBreakdown[]> {
+export async function collectionBreakdownFor(from: string, to: string, asOf?: Date): Promise<CourseBreakdown[]> {
   const rows = await db.payment.findMany({
-    where: { kind: "CLASS", cancelled: false, courseId: { not: null }, paidAt: colomboRangeUtc(from, to) },
+    where: {
+      kind: "CLASS", courseId: { not: null }, paidAt: colomboRangeUtc(from, to),
+      ...(asOf ? { AND: [{ paidAt: { lte: asOf } }, { OR: [{ cancelled: false }, { cancelledAt: { gt: asOf } }] }] } : { cancelled: false }),
+    },
     select: {
       courseId: true, studentId: true, billingYear: true, billingMonth: true, amount: true, chargeMode: true,
       comboApplied: true, combo: { select: { id: true, name: true } },

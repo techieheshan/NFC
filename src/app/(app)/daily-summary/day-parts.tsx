@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import type { BankLine } from "@/lib/cash-flow";
 import { decimalToCents, formatCents, formatMoney } from "@/lib/cents";
-import { breakdownLineText, type CourseBreakdown } from "@/lib/collection-breakdown";
+import { classPriceLines, type CourseBreakdown } from "@/lib/collection-breakdown";
 import { to12Hour } from "@/lib/colombo-time";
 import type { CancelledSummary, StaffCollected } from "@/lib/daily-summary-extras";
 import type { OtherInSnap } from "@/lib/other-in-snap";
@@ -252,8 +252,6 @@ export function DetailSections({ report, staff, breakdown }: { report: DailySumm
   );
 }
 
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 /** The four count tiles of a class: grey Registered, green Paid, orange Not paid, blue Free. Solid hex colours (Chrome 102), and each carries its word. */
 const COUNT_TILES = [
   { key: "registered", word: "Registered", cls: "border-[#CFC6E6] bg-[#F1EFF6] text-[#1A1530]" },
@@ -265,14 +263,12 @@ const COUNT_TILES = [
 /**
  * One class, once (the Daily Summary clean-up): the class name bold with its day total at the right, the teacher once and small, four big
  * count tiles, and under them one line per price with a small month word (`Dec · Full ×6 @ 1,500.00 = 9,000.00`). It draws what the data
- * object and the breakdown already say and computes nothing: Paid is the data object's own paidFull + paidHalf + paidQuarter. A saved
- * day carries no breakdown (its snapshot predates it), so it shows the tiles only. Shared by the day screen, the saved day and the range.
+ * object and the breakdown already say and computes nothing: Paid is the data object's own paidFull + paidHalf + paidQuarter. Shared by
+ * the day screen, the saved day and the range.
  */
 export function ClassBlock({ c, breakdown }: { c: DailySummary["courses"][number]; breakdown?: readonly CourseBreakdown[] }) {
-  const mine = (breakdown ?? []).filter((b) => b.courseId === c.courseId);
+  const lines = classPriceLines(breakdown ?? [], c.courseId);
   const counts = { registered: c.registered, paid: c.paidFull + c.paidHalf + c.paidQuarter, notPaid: c.notPaid, free: c.free };
-  const months = mine.flatMap((b) => b.months);
-  const manyYears = new Set(months.map((m) => m.year)).size > 1;
   return (
     <div data-class-block>
       <div className="flex items-start justify-between gap-3">
@@ -290,19 +286,15 @@ export function ClassBlock({ c, breakdown }: { c: DailySummary["courses"][number
           </div>
         ))}
       </div>
-      {months.length > 0 && (
+      {lines.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-xs">
-          {months.flatMap((m) =>
-            m.lines.map((l) => (
-              <li key={`${m.year}-${m.month}-${l.key}`} className="break-words tabular-nums">
-                <span className="text-muted-foreground font-semibold">
-                  {m.month ? `${MONTH_SHORT[m.month - 1]}${manyYears && m.year ? ` ${String(m.year).slice(2)}` : ""}` : "No month"}
-                </span>
-                {" · "}
-                {breakdownLineText(l)}
-              </li>
-            )),
-          )}
+          {lines.map((l) => (
+            <li key={l.key} className="break-words tabular-nums">
+              <span className="text-muted-foreground font-semibold">{l.month}</span>
+              {" · "}
+              {l.text}
+            </li>
+          ))}
         </ul>
       )}
     </div>
