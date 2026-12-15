@@ -19,6 +19,18 @@ import { SettleSignOut } from "./settle-sign-out";
 
 export const metadata = { title: "Sign in" };
 
+/** Small bubbles rising behind the form: where they start across the width, how big, how long one rise takes, and how far into it they begin. */
+const BUBBLES = [
+  { left: "8%", size: 10, seconds: 8, delay: 1 },
+  { left: "20%", size: 16, seconds: 11, delay: 6 },
+  { left: "33%", size: 8, seconds: 9, delay: 3 },
+  { left: "47%", size: 14, seconds: 12, delay: 8 },
+  { left: "58%", size: 9, seconds: 8, delay: 5 },
+  { left: "70%", size: 18, seconds: 13, delay: 2 },
+  { left: "82%", size: 11, seconds: 10, delay: 7 },
+  { left: "92%", size: 7, seconds: 9, delay: 4 },
+];
+
 /** The username of a refused sign-in, so the box is not emptied. A short-lived cookie, not the URL: a password typed into the wrong box must not reach a log. */
 const NAME_COOKIE = "xenon-sign-in-name";
 
@@ -107,9 +119,18 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12"
       style={{ background: "linear-gradient(#6b21b8, #a45be6)" }}
     >
-      {/* Two still glows behind the card (plain rgba, so an old Chrome draws them). Nothing on this page may move for ever except the card-reader rings. */}
-      <div aria-hidden className="pointer-events-none absolute -top-16 -left-16 size-64 rounded-full" style={{ background: "rgba(255,255,255,0.12)" }} />
-      <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-20 size-72 rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} />
+      {/* Two big glows drifting and a few small bubbles rising, behind the card: plain rgba and transform, so an old Chrome draws them too.
+          They always move; the card-reader rings round the logo are what mean "a card works" (see globals.css). */}
+      <div aria-hidden className="xenon-drift pointer-events-none absolute -top-16 -left-16 size-64 rounded-full" style={{ background: "rgba(255,255,255,0.12)" }} />
+      <div aria-hidden className="xenon-drift pointer-events-none absolute -right-20 -bottom-20 size-72 rounded-full" style={{ background: "rgba(255,255,255,0.1)", animationDelay: "-4s" }} />
+      {BUBBLES.map((b, i) => (
+        <span
+          key={i}
+          aria-hidden
+          className="xenon-bubble pointer-events-none absolute rounded-full"
+          style={{ left: b.left, bottom: -24, width: b.size, height: b.size, background: "rgba(255,255,255,0.28)", animationDuration: `${b.seconds}s`, animationDelay: `-${b.delay}s` }}
+        />
+      ))}
       <div className="relative w-full max-w-sm">
         <LoginHeader armed={armed} />
 

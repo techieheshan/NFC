@@ -48,7 +48,10 @@ describe("staff quick login is off by default (source)", () => {
     assert.match(header, /const listening = armed && nfc\.scanning/);
     for (const src of [page, header]) assert.equal(/Tap card|tap your card|card sign-in/i.test(src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "")), false, "no words about cards on the sign-in page");
     const css = read("src/app/globals.css");
-    assert.equal(/xenon-float|xenon-drift/.test(css + page), false, "nothing else on the page moves for ever");
+    assert.equal(/xenon-float/.test(css + page), false, "the logo itself never floats: only the rings move round it");
+    assert.match(css, /\.xenon-bubble \{\s*animation: xenon-bubble/, "the bubbles always move (decided 15 Dec 2026)");
+    assert.match(page, /xenon-drift/);
+    assert.equal(/animation[^;]*infinite/.test(header), false, "the header itself has no looping motion; its rings are the CSS classes");
   });
 
   test("Switch user is offered only to STAFF and only while the feature is on", () => {
