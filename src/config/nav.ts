@@ -169,7 +169,8 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/students",
     icon: Users,
     roles: OPERATIONAL,
-    surfaces: ["desktop"],
+    // In no menu: Search's "Find a student" is the student list. The entry stays because it guards /students/[id].
+    surfaces: [],
   },
   {
     key: "staff",
