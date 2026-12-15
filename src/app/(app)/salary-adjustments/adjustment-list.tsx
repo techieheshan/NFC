@@ -54,6 +54,12 @@ export function AdjustmentList({ rows, label }: { rows: AdjustmentRow[]; label: 
                       <dd className="shrink-0 tabular-nums">{formatCents(l.cents)}</dd>
                     </div>
                   ))}
+                  {s.people !== s.total && (
+                    <div className="flex justify-between gap-3 border-b px-3 py-2 font-semibold">
+                      <dt>{s.peopleLabel}</dt>
+                      <dd className="tabular-nums">{formatCents(s.people)}</dd>
+                    </div>
+                  )}
                   <div className="flex justify-between gap-3 border-b px-3 py-2 font-bold">
                     <dt>{s.totalLabel}</dt>
                     <dd className="tabular-nums">{formatCents(s.total)}</dd>

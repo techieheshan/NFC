@@ -38,5 +38,15 @@ export function adjustmentStory(r: ReportAdjustment) {
   const lines = r.people.map((p) => ({ label: `${p.name} ${verb}`, cents: decimalToCents(p.amount) }));
   const xenon = decimalToCents(r.institute);
   if (xenon !== 0) lines.push({ label: bonus ? "Xenon kept" : "Xenon paid", cents: xenon });
-  return { kind: bonus ? ("Bonus" as const) : ("Cost" as const), title: r.title, lines, totalLabel: bonus ? "Money received" : "Full cost", total: decimalToCents(r.total) };
+  const people = r.people.reduce((sum, p) => sum + decimalToCents(p.amount), 0);
+  return {
+    kind: bonus ? ("Bonus" as const) : ("Cost" as const),
+    title: r.title,
+    lines,
+    /** What the people themselves pay / get, before Xenon's own part: the old "People pay" / "People get" figure. */
+    peopleLabel: bonus ? "People get" : "People pay",
+    people,
+    totalLabel: bonus ? "Money received" : "Full cost",
+    total: decimalToCents(r.total),
+  };
 }
