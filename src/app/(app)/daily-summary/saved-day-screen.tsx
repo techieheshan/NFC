@@ -237,19 +237,17 @@ export function SavedDayScreen({
       )}
 
       {saved.version >= 2 && (
-        <section className="rounded-xl border px-4">
-          <Expander label="Change log" sub={`${log.length} entr${log.length === 1 ? "y" : "ies"}, newest first`}>
-            <ul className="space-y-3 pt-1">
-              {log.map((r, i) => (
-                <li key={i} className="text-sm">
-                  <span className="block break-words font-medium">Version {r.version} · {r.by}</span>
-                  <span className="text-muted-foreground block text-xs">{r.when}</span>
-                  <span className="block break-words">{r.what}</span>
-                </li>
-              ))}
-            </ul>
-          </Expander>
-        </section>
+        <Expander label="Change log" sub={`${log.length} entr${log.length === 1 ? "y" : "ies"}, newest first`} tone="grey">
+          <ul className="space-y-3 pt-1">
+            {log.map((r, i) => (
+              <li key={i} className="text-sm">
+                <span className="block break-words font-medium">Version {r.version} · {r.by}</span>
+                <span className="text-muted-foreground block text-xs">{r.when}</span>
+                <span className="block break-words">{r.what}</span>
+              </li>
+            ))}
+          </ul>
+        </Expander>
       )}
 
       <ReconcileNotice text={unreconciled} />
