@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, Loader2, Nfc, QrCode, Wallet, type LucideIcon } from "lucide-react";
 
@@ -8,7 +8,7 @@ import { useNfcScan } from "@/components/scan/use-nfc-scan";
 import { formatCardUid, normalizeCardUid } from "@/lib/card-uid";
 import { SubjectIcon } from "@/lib/subject-icons";
 
-import { Face, PRIMARY_BUTTON, PinnedBar } from "./parts";
+import { Face, PRIMARY_BUTTON } from "./parts";
 
 /** How long the confirmation stays before the screen is ready for the next card by itself. */
 const SHOWN_FOR_MS = 3000;
@@ -31,6 +31,11 @@ export function SavedScreen({ summary, onDone, onTap, busy }: { summary: SavedSu
   const taken = useRef(false);
   const stopClock = useCallback(() => window.clearTimeout(timer.current), []);
 
+  // The long form before this one leaves the page scrolled down, which would hide the photo.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   useEffect(() => {
     timer.current = window.setTimeout(onDone, SHOWN_FOR_MS);
     return stopClock;
@@ -48,7 +53,7 @@ export function SavedScreen({ summary, onDone, onTap, busy }: { summary: SavedSu
   );
 
   return (
-    <div className="-mx-4 -mt-3 -mb-6 min-h-[calc(100vh-4rem)] bg-white pb-36 sm:-mt-6 lg:-mx-8 lg:-mt-8 lg:-mb-8">
+    <div className="-mx-4 -mt-3 -mb-6 bg-white pb-6 sm:-mt-6 lg:-mx-8 lg:-mt-8 lg:-mb-8">
       <div className="bg-[linear-gradient(180deg,#dff5e8,#fff)] pt-4 text-center">
         <div className="relative mx-auto size-[92px]">
           <Face name={summary.name} photo={summary.photo} className="size-[92px] text-3xl" />
@@ -75,9 +80,10 @@ export function SavedScreen({ summary, onDone, onTap, busy }: { summary: SavedSu
         </Line>
       </dl>
 
-      <PinnedBar>
-        <div className="-mx-3 -mt-2 mb-2 h-1">
-          <div className="h-1 bg-[#7c2fd6]" style={{ animation: `xenon-countdown ${SHOWN_FOR_MS}ms linear forwards` }} />
+      {/* Right under the details, not pinned to the bottom: a tall phone would leave a gap between them. */}
+      <div className="mx-auto max-w-lg px-4 pt-4">
+        <div className="mb-3 h-1">
+          <div className="xenon-countdown h-1 origin-left bg-[#7c2fd6]" style={{ animationDuration: `${SHOWN_FOR_MS}ms` }} />
         </div>
         {summary.studentId && (
           <Link href={`/payment-new/${summary.studentId}`} onClick={stopClock} className={PRIMARY_BUTTON}>
@@ -92,7 +98,7 @@ export function SavedScreen({ summary, onDone, onTap, busy }: { summary: SavedSu
             <><Nfc className="size-4" aria-hidden /> Or tap the next card</>
           ) : null}
         </p>
-      </PinnedBar>
+      </div>
     </div>
   );
 }

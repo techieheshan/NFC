@@ -269,9 +269,3 @@
     transform: scaleX(1);
   }
 }
-
-/* Registration's "saved" screen: how much of its few seconds is left. */
-@keyframes xenon-countdown {
-  from { width: 100%; }
-  to { width: 0%; }
-}
