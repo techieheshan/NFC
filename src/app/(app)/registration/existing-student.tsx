@@ -1,68 +1,55 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  CreditCard,
-  Link as LinkIcon,
-  Pencil,
-  Plus,
-  UserRound,
-  X,
-} from "lucide-react";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { GraduationCap, IdCard, Link as LinkIcon, Loader2, Lock, MapPin, Nfc, Pencil, Phone, Plus, QrCode, Trash2, User, Wallet } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Picker } from "@/components/ui/picker";
-import { formatCardUid } from "@/lib/card-uid";
+import { useNfcScan } from "@/components/scan/use-nfc-scan";
+import { formatCardUid, normalizeCardUid } from "@/lib/card-uid";
 
-import type {
-  ActionState,
-  ChangeFeeResult,
-  EnrolmentView,
-  CoursePick,
-  Identifier,
-  StudentView,
-  SubjectPick,
-} from "./actions";
-import { CardFields } from "./card-fields";
+import type { ActionState, ChangeFeeResult, CoursePick, EnrolmentView, Identifier, StudentView, SubjectPick } from "./actions";
+import { BottomSheet } from "./bottom-sheet";
+import { CardSheet } from "./card-sheet";
 import { ChangeFeeDialog, isChargeableTier } from "./change-fee-dialog";
-import { type FeeTierOption } from "./enrolment-picker";
-import { CourseCascade, type StreamPick } from "./course-cascade";
-import { PhotoCapture } from "./photo-capture";
+import { ClassSheet } from "./class-sheet";
+import { CARD_BOX, ClassIcon, Face, Field, LINK_BUTTON, PRIMARY_BUTTON, PinnedBar, SOFT_BUTTON, Screen, TierSwitch, classTitle, type FeeTierOption, type StreamPick } from "./parts";
+import { PhotoSheet, type Photo } from "./photo";
 
-const EMPTY: ActionState = { ok: false };
+type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 type Actions = {
-  removeEnrolment: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  addEnrolment: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  updateStudent: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  updatePhoto: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  attachIdentifier: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  removeEnrolment: Action;
+  addEnrolment: Action;
+  updateStudent: Action;
+  updatePhoto: Action;
+  attachIdentifier: Action;
 };
 
-export function ExistingStudent({
-  student,
-  captured,
-  streams,
-  loadSubjects,
-  loadCourses,
-  feeTiers,
-  actions,
-  changeFee,
-  onChanged,
-  onBack,
-}: {
+/** One server action from a button: waiting, the refusal in its own words, and what to do when it worked. */
+function useSend(action: Action, done: () => void) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const send = (fields: Record<string, string | Blob>) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    start(async () => {
+      try {
+        const result = await action({ ok: false }, form);
+        if (result.ok) {
+          setError(null);
+          done();
+        } else {
+          setError(result.error ?? "That didn't work. Try again.");
+        }
+      } catch {
+        setError("That didn't go through. Check the connection and try again.");
+      }
+    });
+  };
+  return { pending, error, send, clear: () => setError(null) };
+}
+
+export function ExistingStudent({ student, captured, streams, loadSubjects, loadCourses, feeTiers, actions, changeFee, onChanged, onBack }: {
   student: StudentView;
   /** What this visit's scan captured, so a missing identifier can be filled. */
   captured: Identifier;
@@ -77,21 +64,14 @@ export function ExistingStudent({
   onBack: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  // The enrolment whose fee is being changed, if any.
-  const [feeFor, setFeeFor] = useState<EnrolmentView | null>(null);
-  const [enrolling, setEnrolling] = useState(false);
-  // The two pickers are controlled, so the dialog keeps what was chosen while
-  // the action runs — and is keyed on `enrolling`, which resets them on reopen.
-  const [addCourseId, setAddCourseId] = useState("");
-  const [addTierId, setAddTierId] = useState(() => String(feeTiers[0]?.id ?? ""));
-  const [changingPhoto, setChangingPhoto] = useState(false);
-  const [attaching, setAttaching] = useState<"cardUid" | "cardNumber" | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [adding, setAdding] = useState<"class" | CoursePick | null>(null);
+  const [tierId, setTierId] = useState("");
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [attaching, setAttaching] = useState<string | null>(null);
 
-  /**
-   * The student was found by one identifier but is missing the other, and this
-   * visit captured it — e.g. registered by QR, now tapped. Offer to fill it in
-   * rather than making staff re-register the card elsewhere.
-   */
+  /** The student was found by one identifier but is missing the other, and this visit captured it. */
   const missing: { kind: "cardUid" | "cardNumber"; value: string } | null =
     !student.cardUid && captured.cardUid
       ? { kind: "cardUid", value: captured.cardUid }
@@ -99,423 +79,329 @@ export function ExistingStudent({
         ? { kind: "cardNumber", value: captured.cardNumber }
         : null;
 
-  const activeCourseIds = student.enrolments
-    .filter((e) => e.status === "ACTIVE")
-    .map((e) => e.courseId);
+  const adder = useSend(actions.addEnrolment, () => { setAdding(null); onChanged(); });
+  const uploader = useSend(actions.updatePhoto, () => { setPhotoOpen(false); setPhoto(null); onChanged(); });
+  const linker = useSend(actions.attachIdentifier, () => { setAttaching(null); onChanged(); });
+
+  const activeCourseIds = student.enrolments.filter((e) => e.status === "ACTIVE").map((e) => e.courseId);
+  const open = student.enrolments.find((e) => e.id === openId) ?? null;
+  const changeable = (e: EnrolmentView) => e.status === "ACTIVE" && isChangeable(e, feeTiers);
+  const closeOpen = () => setOpenId(null);
+
+  const photoSheet = photoOpen && (
+    <PhotoSheet title={student.photoUrl ? "Replace photo" : "Add photo"} onPick={(next) => { setPhoto(next); uploader.clear(); }} onClose={() => { setPhotoOpen(false); setPhoto(null); uploader.clear(); }}>
+      {photo && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.preview} alt="New photo" className="mx-auto size-24 rounded-full object-cover" />
+          <button type="button" disabled={uploader.pending} onClick={() => uploader.send({ studentId: String(student.id), photo: photo.file })} className={PRIMARY_BUTTON}>
+            {uploader.pending ? "Saving…" : "Use this photo"}
+          </button>
+        </>
+      )}
+      <Refusal>{uploader.error}</Refusal>
+    </PhotoSheet>
+  );
+
+  if (editing) {
+    return (
+      <>
+        <EditStudent student={student} action={actions.updateStudent} onPhoto={() => setPhotoOpen(true)} onDone={() => { setEditing(false); onChanged(); }} onBack={() => setEditing(false)} />
+        {photoSheet}
+      </>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{student.name}</h1>
-          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <CreditCard className="size-4" aria-hidden />
-            <span className="font-mono">{student.cardNumber ?? "no card number"}</span>
-            <span className="font-mono">
-              {student.cardUid ? formatCardUid(student.cardUid) : "no UID"}
+    <Screen
+      title="Student"
+      onBack={onBack}
+      backLabel="Scan another"
+      band={
+        <div className="mt-1 flex items-center gap-3">
+          <button type="button" onClick={() => setPhotoOpen(true)} aria-label={student.photoUrl ? "Replace photo" : "Add photo"} className="shrink-0 rounded-full ring-2 ring-white">
+            <Face name={student.name} photo={student.photoUrl} className="size-16 text-xl" />
+          </button>
+          <div className="min-w-0 flex-1 leading-snug">
+            <p className="text-[19px] font-bold break-words">{student.name}</p>
+            <p className="truncate font-mono text-[13px] text-white/85">{student.cardNumber ?? (student.cardUid ? formatCardUid(student.cardUid) : "no card")}</p>
+            <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${student.admissionPaid ? "bg-[#e4f6ec] text-[#147a45]" : "bg-[#fff1d6] text-[#8a5200]"}`}>
+              {student.admissionPaid ? "Admission paid" : "Admission not paid"}
             </span>
-          </p>
+          </div>
         </div>
-        <Button type="button" variant="ghost" onClick={onBack} className="gap-1.5">
-          <ArrowLeft className="size-4" aria-hidden />
-          Scan another
-        </Button>
-      </div>
-
+      }
+    >
       {missing && (
-        <div className="border-primary-line bg-muted flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-          <p className="text-sm">
-            This student has no{" "}
-            {missing.kind === "cardUid" ? "card UID" : "card number"} on file.
-            Add the one just scanned:{" "}
-            <span className="font-mono font-medium">
-              {missing.kind === "cardUid" ? formatCardUid(missing.value) : missing.value}
-            </span>
+        <div className={`${CARD_BOX} flex items-center gap-2 px-3`}>
+          <p className="min-w-0 flex-1 text-sm">
+            No {missing.kind === "cardUid" ? "card chip" : "card number"} saved yet:{" "}
+            <span className="font-mono font-semibold break-all">{missing.kind === "cardUid" ? formatCardUid(missing.value) : missing.value}</span>
           </p>
-          <Button size="sm" onClick={() => setAttaching(missing.kind)}>
-            <LinkIcon className="size-3.5" aria-hidden />
-            Add to student
-          </Button>
+          <button type="button" onClick={() => setAttaching(missing.value)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#7c2fd6] px-3 text-sm font-bold text-white">
+            <LinkIcon className="size-4" aria-hidden />
+            Add
+          </button>
         </div>
       )}
 
-      <div className="flex flex-wrap items-start gap-5 rounded-xl border p-4">
-        <div className="bg-muted relative size-28 shrink-0 overflow-hidden rounded-lg border">
-          {student.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={student.photoUrl}
-              alt={student.name}
-              className="size-full object-cover"
-            />
-          ) : (
-            <div className="text-muted-foreground grid size-full place-items-center">
-              <UserRound className="size-8" aria-hidden />
-            </div>
-          )}
-        </div>
-
-        <dl className="min-w-48 flex-1 space-y-1.5 text-sm">
-          <Field label="Phone" value={student.phone} />
-          <Field label="School" value={student.school} />
-          <Field label="NIC" value={student.nic} />
-          <Field label="Address" value={student.address} />
-          <div className="flex gap-2 pt-1">
-            <Badge variant={student.admissionPaid ? "default" : "secondary"}>
-              {student.admissionPaid ? "Admission paid" : "Admission unpaid"}
-            </Badge>
-          </div>
-        </dl>
-
-        <div className="flex flex-col gap-2">
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-            <Pencil className="size-3.5" aria-hidden />
+      <div className={`${CARD_BOX} px-3`}>
+        <Detail icon={Phone} value={student.phone} />
+        <Detail icon={GraduationCap} value={student.school} />
+        {student.nic && <Detail icon={IdCard} value={student.nic} />}
+        {student.address && <Detail icon={MapPin} value={student.address} />}
+        <div className="text-right">
+          <button type="button" onClick={() => setEditing(true)} className={LINK_BUTTON}>
+            <Pencil className="size-4" aria-hidden />
             Edit details
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setChangingPhoto(true)}>
-            {student.photoUrl ? "Replace photo" : "Add photo"}
-          </Button>
+          </button>
         </div>
       </div>
 
-      <div className="space-y-3 rounded-xl border p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-medium">Enrolments</h2>
-          <Button size="sm" className="gap-1.5" onClick={() => setEnrolling(true)}>
-            <Plus className="size-3.5" aria-hidden />
-            Add enrolment
-          </Button>
-        </div>
-
-        {student.enrolments.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No enrolments yet.</p>
-        ) : (
-          <ul className="divide-y">
-            {student.enrolments.map((e) => (
-              <EnrolmentRow
-                key={e.id}
-                enrolment={e}
-                onRemoved={onChanged}
-                action={actions.removeEnrolment}
-                onChangeFee={
-                  changeFee && e.status === "ACTIVE" && isChangeable(e, feeTiers) ? () => setFeeFor(e) : undefined
-                }
-                // Not an admin: the tier is shown, and the row says why it cannot be changed (no hidden control).
-                adminOnlyNote={!changeFee && e.status === "ACTIVE" && isChangeable(e, feeTiers)}
-              />
-            ))}
-          </ul>
-        )}
+      <div className={CARD_BOX}>
+        <h2 className="px-1 pb-1.5 text-[13px] font-bold">Classes</h2>
+        {student.enrolments.length === 0 && <p className="px-1 text-sm text-[#6b6485]">No classes yet.</p>}
+        <ul className="space-y-1.5">
+          {student.enrolments.map((e) => (
+            <EnrolmentRow key={e.id} enrolment={e} canChangeFee={changeFee !== undefined && changeable(e)} onOpen={() => setOpenId(e.id)} />
+          ))}
+        </ul>
+        <button type="button" onClick={() => { adder.clear(); setAdding("class"); }} className={LINK_BUTTON}>
+          <Plus className="size-4" aria-hidden />
+          Add class
+        </button>
       </div>
 
-      {feeFor && changeFee && (
+      <PinnedBar>
+        <Link href={`/payment-new/${student.id}`} className={PRIMARY_BUTTON}>
+          <Wallet className="size-5" aria-hidden />
+          Take payment
+        </Link>
+      </PinnedBar>
+
+      {open && changeFee && changeable(open) && (
         <ChangeFeeDialog
-          key={`${feeFor.id}:${feeFor.feeTierId}`}
-          enrolment={feeFor}
+          key={`${open.id}:${open.feeTierId}`}
+          enrolment={open}
           feeTiers={feeTiers}
           changeFeeTier={changeFee}
           onChanged={onChanged}
-          onClose={() => setFeeFor(null)}
-        />
+          onClose={closeOpen}
+        >
+          <RemoveClass enrolment={open} action={actions.removeEnrolment} onRemoved={() => { closeOpen(); onChanged(); }} />
+        </ChangeFeeDialog>
+      )}
+      {open && !(changeFee && changeable(open)) && (
+        <BottomSheet key={open.id} title={classTitle(open.course, open.teacher)} onClose={closeOpen}>
+          <ClassDetails enrolment={open} adminOnlyNote={!changeFee && changeable(open)}>
+            <RemoveClass enrolment={open} action={actions.removeEnrolment} onRemoved={() => { closeOpen(); onChanged(); }} />
+          </ClassDetails>
+        </BottomSheet>
       )}
 
-      <ActionDialog
-        key={enrolling ? "enrol" : "enrol-closed"}
-        open={enrolling}
-        onOpenChange={setEnrolling}
-        onDone={onChanged}
-        action={actions.addEnrolment}
-        title="Add enrolment"
-        description={`Enrol ${student.name} in another course.`}
-        submitLabel="Enrol"
-      >
-        <input type="hidden" name="studentId" value={student.id} />
-        <div className="space-y-2">
-          <Label className="text-base">Course</Label>
-          <CourseCascade
-            streams={streams}
-            value={addCourseId}
-            onChange={setAddCourseId}
-            loadSubjects={loadSubjects}
-            loadCourses={loadCourses}
-            unavailable={(id) => (activeCourseIds.includes(id) ? "already enrolled" : null)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label className="text-base">Fee tier</Label>
-          <Picker
-            name="feeTierId"
-            title="Fee tier"
-            required
-            value={addTierId}
-            onChange={setAddTierId}
-            options={feeTiers.map((t) => ({ value: String(t.id), label: t.label }))}
-          />
-        </div>
-      </ActionDialog>
-
-      <ActionDialog
-        key={editing ? "edit" : "edit-closed"}
-        open={editing}
-        onOpenChange={setEditing}
-        onDone={onChanged}
-        action={actions.updateStudent}
-        title="Edit details"
-        description="Update this student's details, including their card."
-        submitLabel="Save"
-      >
-        {/*
-          `v` is the echoed submission. A card clash keeps this dialog open, and
-          React 19 has already reset the form by then — without these defaults
-          every other edit in the dialog would be wiped. See AGENTS.md rule 14.
-        */}
-        {(v) => (
-          <>
-            <input type="hidden" name="studentId" value={student.id} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="edit-name">Name</Label>
-                <Input id="edit-name" name="name" defaultValue={v?.name ?? student.name} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-phone">Phone</Label>
-                <Input id="edit-phone" name="phone" defaultValue={v?.phone ?? student.phone ?? ""} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-school">School</Label>
-                <Input id="edit-school" name="school" defaultValue={v?.school ?? student.school ?? ""} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-nic">NIC</Label>
-                <Input id="edit-nic" name="nic" defaultValue={v?.nic ?? student.nic ?? ""} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-address">Address</Label>
-                <Input id="edit-address" name="address" defaultValue={v?.address ?? student.address ?? ""} />
-              </div>
-            </div>
-
-            {/* Overwrite in place: a typo gets corrected, and a lost card is
-                reissued by writing the new UID over the old one. */}
-            <div className="space-y-3 rounded-lg border p-3">
-              <p className="text-sm font-medium">Card</p>
-              <CardFields
-                idPrefix="edit"
-                defaultCardNumber={student.cardNumber ?? ""}
-                defaultCardUid={student.cardUid ?? ""}
-              />
-            </div>
-          </>
-        )}
-      </ActionDialog>
-
-      <ActionDialog
-        key={attaching ? `attach-${attaching}` : "attach-closed"}
-        open={attaching !== null}
-        onOpenChange={(o) => !o && setAttaching(null)}
-        onDone={onChanged}
-        action={actions.attachIdentifier}
-        title={attaching === "cardUid" ? "Add card UID" : "Add card number"}
-        description={`Link this identifier to ${student.name}.`}
-        submitLabel="Add"
-      >
-        <input type="hidden" name="studentId" value={student.id} />
-        <input type="hidden" name="kind" value={attaching ?? ""} />
-        <div className="space-y-2">
-          <Label htmlFor="attach-value">
-            {attaching === "cardUid" ? "Card UID" : "Card number"}
-          </Label>
-          <Input
-            id="attach-value"
-            name="value"
-            defaultValue={missing?.value ?? ""}
-            autoComplete="off"
-            spellCheck={false}
-            required
-          />
-        </div>
-      </ActionDialog>
-
-      <ActionDialog
-        key={changingPhoto ? "photo" : "photo-closed"}
-        open={changingPhoto}
-        onOpenChange={setChangingPhoto}
-        onDone={onChanged}
-        action={actions.updatePhoto}
-        title={student.photoUrl ? "Replace photo" : "Add photo"}
-        description="Replaces the stored image in place."
-        submitLabel="Upload"
-      >
-        <input type="hidden" name="studentId" value={student.id} />
-        <PhotoCapture label="Photo" currentUrl={student.photoUrl} />
-      </ActionDialog>
-    </div>
-  );
-}
-
-function Field({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div className="flex gap-2">
-      <dt className="text-muted-foreground w-16 shrink-0">{label}</dt>
-      <dd>{value ?? "—"}</dd>
-    </div>
-  );
-}
-
-function ActionDialog({
-  open,
-  onOpenChange,
-  onDone,
-  action,
-  title,
-  description,
-  submitLabel,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onDone: () => void;
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  title: string;
-  description: string;
-  submitLabel: string;
-  /** A render function receives the echoed values of a rejected submission. */
-  children: React.ReactNode | ((values?: Record<string, string>) => React.ReactNode);
-}) {
-  const [state, formAction, pending] = useActionState(action, EMPTY);
-
-  useEffect(() => {
-    if (state.ok) {
-      onOpenChange(false);
-      onDone();
-    }
-  }, [state.ok, onOpenChange, onDone]);
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <form action={formAction}>
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            {typeof children === "function" ? children(state.values) : children}
-            {state.error && (
-              <p role="alert" className="text-destructive text-sm">
-                {state.error}
-              </p>
-            )}
+      {adding === "class" && (
+        <ClassSheet
+          streams={streams}
+          loadSubjects={loadSubjects}
+          loadCourses={loadCourses}
+          unavailable={(id) => (activeCourseIds.includes(id) ? "Already enrolled" : null)}
+          onPick={(course) => { setTierId(String(feeTiers[0]?.id ?? "")); setAdding(course); }}
+          onClose={() => setAdding(null)}
+        />
+      )}
+      {adding !== null && adding !== "class" && (
+        <BottomSheet title="Add class" onClose={() => !adder.pending && setAdding(null)}>
+          <div className="flex items-center gap-3 pb-3">
+            <ClassIcon icon={adding.icon} />
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block text-[15px] font-semibold break-words">{classTitle(adding.label, adding.hint)}</span>
+              <span className="block text-[13px] text-[#6b6485]">{adding.hint}</span>
+            </span>
           </div>
+          <TierSwitch label="Fee" tiers={feeTiers} value={tierId} onChange={setTierId} />
+          <div className="space-y-2 pt-3">
+            <Refusal>{adder.error}</Refusal>
+            <button type="button" disabled={adder.pending} onClick={() => adder.send({ studentId: String(student.id), courseId: String(adding.id), feeTierId: tierId })} className={PRIMARY_BUTTON}>
+              {adder.pending ? "Saving…" : "Add class"}
+            </button>
+          </div>
+        </BottomSheet>
+      )}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : submitLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      {photoSheet}
+
+      {attaching !== null && missing && (
+        <BottomSheet title={missing.kind === "cardUid" ? "Add card chip" : "Add card number"} onClose={() => { setAttaching(null); linker.clear(); }}>
+          <Field icon={missing.kind === "cardUid" ? Nfc : QrCode} label={`Link to ${student.name}`} value={attaching} onChange={setAttaching} />
+          <div className="space-y-2 pt-3">
+            <Refusal>{linker.error}</Refusal>
+            <button type="button" disabled={linker.pending || !attaching.trim()} onClick={() => linker.send({ studentId: String(student.id), kind: missing.kind, value: attaching })} className={PRIMARY_BUTTON}>
+              {linker.pending ? "Saving…" : "Add to student"}
+            </button>
+          </div>
+        </BottomSheet>
+      )}
+    </Screen>
   );
 }
 
-/**
- * One enrolment, with the way out of a mis-tap.
- *
- * Remove is offered only while the enrolment has no history — no payment, no
- * attendance mark. With history the button is gone and the row says why, so
- * staff learn the rule from the screen instead of from a refusal; the server
- * re-checks it anyway, because this copy of the counts was fetched before
- * someone else's payment may have landed.
- */
-/** The "Change fee" button is drawn only on a course that charges something (never on a Free one). */
+function EditStudent({ student, action, onPhoto, onDone, onBack }: { student: StudentView; action: Action; onPhoto: () => void; onDone: () => void; onBack: () => void }) {
+  // Held here and sent from here, so a refused save keeps every edit (AGENTS.md rule 14).
+  const [name, setName] = useState(student.name);
+  const [phone, setPhone] = useState(student.phone ?? "");
+  const [school, setSchool] = useState(student.school ?? "");
+  const [nic, setNic] = useState(student.nic ?? "");
+  const [address, setAddress] = useState(student.address ?? "");
+  const [number, setNumber] = useState(student.cardNumber ?? "");
+  const [uid, setUid] = useState(student.cardUid ?? "");
+  const [cardOpen, setCardOpen] = useState(false);
+  const chip = useNfcScan((value) => setUid(normalizeCardUid(value)));
+  const saver = useSend(action, onDone);
+
+  return (
+    <Screen title="Edit details" onBack={onBack}>
+      <div className={`${CARD_BOX} space-y-1.5`}>
+        <div className="flex items-start gap-2">
+          <button type="button" onClick={onPhoto} aria-label={student.photoUrl ? "Replace photo" : "Add photo"} className="shrink-0">
+            <Face name={student.name} photo={student.photoUrl} />
+          </button>
+          <Field icon={User} label="Name" value={name} onChange={setName} className="flex-1" />
+        </div>
+        <Field icon={Phone} label="Phone" value={phone} onChange={setPhone} inputMode="tel" />
+        <Field icon={GraduationCap} label="School" value={school} onChange={setSchool} />
+        <Field icon={IdCard} label="NIC (optional)" value={nic} onChange={setNic} />
+        <Field icon={MapPin} label="Address (optional)" value={address} onChange={setAddress} />
+        <button type="button" onClick={() => setCardOpen(true)} className="flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border-[1.5px] border-[#c9b5ee] px-3 text-left">
+          <QrCode className="size-[18px] shrink-0 text-[#7c2fd6]" aria-hidden />
+          <span className="min-w-0 leading-tight">
+            <span className="block text-[11px] text-[#6b6485]">Card (number and chip)</span>
+            <span className="block truncate font-mono text-[15px]">{[number, uid && formatCardUid(uid)].filter(Boolean).join(" · ") || "no card"}</span>
+          </span>
+        </button>
+      </div>
+
+      <PinnedBar>
+        <div className="space-y-2">
+          <Refusal>{saver.error}</Refusal>
+          <button type="button" disabled={saver.pending} onClick={() => saver.send({ studentId: String(student.id), name, phone, school, nic, address, cardNumber: number, cardUid: uid })} className={PRIMARY_BUTTON}>
+            {saver.pending && <Loader2 className="size-5 animate-spin" aria-hidden />}
+            {saver.pending ? "Saving…" : "Save changes"}
+          </button>
+        </div>
+      </PinnedBar>
+
+      {cardOpen && <CardSheet number={number} uid={uid} onNumber={setNumber} onUid={setUid} chip={chip} onClose={() => { chip.stop(); setCardOpen(false); }} />}
+    </Screen>
+  );
+}
+
+function Detail({ icon: Icon, value }: { icon: typeof Phone; value: string | null }) {
+  return (
+    <p className="flex items-center gap-2.5 py-1 text-sm">
+      <Icon className="size-[18px] shrink-0 text-[#7c2fd6]" aria-hidden />
+      <span className="min-w-0 break-words">{value ?? "—"}</span>
+    </p>
+  );
+}
+
+function Refusal({ children }: { children: string | null }) {
+  return children ? (
+    <p role="alert" className="rounded-xl bg-[#fdeceb] px-3 py-2 text-sm text-[#b42318]">
+      {children}
+    </p>
+  ) : null;
+}
+
+/** "3 payments · 12 attendance": why a class can no longer be removed. */
+function historyOf(e: EnrolmentView): string {
+  return [e.payments > 0 ? `${e.payments} payment${e.payments === 1 ? "" : "s"}` : null, e.attendance > 0 ? `${e.attendance} attendance` : null].filter(Boolean).join(" · ");
+}
+
+/** "Change fee" is offered only on a course that charges something (never on a Free one). */
 function isChangeable(e: EnrolmentView, feeTiers: FeeTierOption[]): boolean {
   const tier = feeTiers.find((t) => t.id === e.feeTierId);
   return tier !== undefined && isChargeableTier(tier);
 }
 
-export function EnrolmentRow({
-  enrolment,
-  action,
-  onRemoved,
-  onChangeFee,
-  adminOnlyNote = false,
-}: {
-  enrolment: EnrolmentView;
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  onRemoved: () => void;
-  /** Set only for an ADMIN, on an active course that is not Free. */
-  onChangeFee?: () => void;
-  /** A STAFF login: say that only an admin can change the fee tier. */
-  adminOnlyNote?: boolean;
-}) {
-  const [state, formAction, pending] = useActionState(action, EMPTY);
-  const used = enrolment.payments > 0 || enrolment.attendance > 0;
+/** One class on the student's page. Tapping it opens its own sheet (fee, remove). */
+export function EnrolmentRow({ enrolment, onOpen, canChangeFee = false }: { enrolment: EnrolmentView; onOpen: () => void; canChangeFee?: boolean }) {
+  const title = classTitle(enrolment.course, enrolment.teacher);
+  const history = historyOf(enrolment);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#e7e0f6] p-1.5 text-left"
+        aria-label={canChangeFee ? `Change fee for ${title}` : undefined}
+      >
+        <ClassIcon icon={enrolment.subjectIcon} className="size-9" />
+        <span className="min-w-0 flex-1 leading-snug">
+          <span className="block text-sm font-semibold break-words">{title}</span>
+          <span className="block text-[13px]">{enrolment.teacher}</span>
+          {history && <span className="block text-[11.5px] text-[#6b6485]">{history}</span>}
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="rounded-lg bg-[#f1eafd] px-2 py-0.5 text-xs font-bold text-[#43187f]">{enrolment.feeTier}</span>
+          {enrolment.status === "DROPPED" && <span className="rounded-lg bg-[#f4f2f8] px-2 py-0.5 text-xs font-semibold text-[#6b6485]">Dropped</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
 
-  useEffect(() => {
-    if (state.ok) onRemoved();
-  }, [state.ok, onRemoved]);
+/** A class sheet where the fee cannot be changed: who teaches it, what it is on, and (for staff) why there is no fee control. */
+export function ClassDetails({ enrolment, adminOnlyNote = false, children }: { enrolment: EnrolmentView; adminOnlyNote?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <p className="-mt-1 text-sm">{enrolment.teacher}</p>
+      <p className="text-sm">
+        Fee: <strong>{enrolment.feeTier}</strong>
+        {enrolment.status === "DROPPED" && " · Dropped"}
+      </p>
+      {adminOnlyNote && <p className="text-[13px] text-[#6b6485]">Only an admin can change the fee tier.</p>}
+      {children}
+    </div>
+  );
+}
 
-  const history = [
-    enrolment.payments > 0
-      ? `${enrolment.payments} payment${enrolment.payments === 1 ? "" : "s"}`
-      : null,
-    enrolment.attendance > 0
-      ? `${enrolment.attendance} mark${enrolment.attendance === 1 ? "" : "s"}`
-      : null,
-  ].filter(Boolean);
+/**
+ * Removing is offered only while the class has no history — no payment, no attendance mark — and asks once first. With history the
+ * sheet says why, so staff learn the rule from the screen; the server re-checks it either way.
+ */
+function RemoveClass({ enrolment, action, onRemoved }: { enrolment: EnrolmentView; action: Action; onRemoved: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const remover = useSend(action, onRemoved);
+
+  if (enrolment.payments > 0 || enrolment.attendance > 0) {
+    return (
+      <p className="flex items-center gap-2 rounded-xl bg-[#f4f2f8] px-3 py-2.5 text-[13px] text-[#6b6485]">
+        <Lock className="size-[18px] shrink-0" aria-hidden />
+        Cannot be removed: {historyOf(enrolment)}.
+      </p>
+    );
+  }
 
   return (
-    <li className="flex items-center justify-between gap-3 py-2">
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm">{enrolment.course}</span>
-        {used && (
-          <span className="text-muted-foreground block text-xs">
-            {history.join(" · ")} — cannot be removed
-          </span>
-        )}
-        {adminOnlyNote && (
-          <span className="text-muted-foreground block text-xs">Only an admin can change the fee tier</span>
-        )}
-        {state.error && (
-          <span className="text-destructive block text-xs">{state.error}</span>
-        )}
-      </span>
-      <span className="flex shrink-0 items-center gap-2">
-        <Badge variant="outline">{enrolment.feeTier}</Badge>
-        {enrolment.status === "DROPPED" && <Badge variant="secondary">Dropped</Badge>}
-        {onChangeFee && (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={onChangeFee}
-            aria-label={`Change fee for ${enrolment.course}`}
-          >
-            Change fee
-          </Button>
-        )}
-        {!used && (
-          <form action={formAction}>
-            <input type="hidden" name="enrolmentId" value={enrolment.id} />
-            <Button
-              type="submit"
-              variant="outline"
-              size="icon"
-              className="size-10"
-              disabled={pending}
-              aria-label={`Remove ${enrolment.course}`}
-              title="Remove — added by mistake"
-            >
-              <X className="size-4" aria-hidden />
-            </Button>
-          </form>
-        )}
-      </span>
-    </li>
+    <>
+      <Refusal>{remover.error}</Refusal>
+      {asking ? (
+        <div className="space-y-2 rounded-2xl border border-[#f3c0bb] p-2">
+          <p className="px-1 text-sm">Remove this class? It has no payments or attendance yet.</p>
+          <button type="button" disabled={remover.pending} onClick={() => remover.send({ enrolmentId: String(enrolment.id) })} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#b42318] text-base font-bold text-white disabled:opacity-50">
+            <Trash2 className="size-5" aria-hidden />
+            {remover.pending ? "Removing…" : "Remove class"}
+          </button>
+          <button type="button" onClick={() => setAsking(false)} className={SOFT_BUTTON}>
+            Keep it
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className="flex h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-[#b42318]">
+          <Trash2 className="size-4" aria-hidden />
+          Remove class
+        </button>
+      )}
+    </>
   );
 }

@@ -2,11 +2,9 @@
 
 import { useState, useTransition } from "react";
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Picker } from "@/components/ui/picker";
-
 import type { ChangeFeeResult, EnrolmentView } from "./actions";
-import type { FeeTierOption } from "./enrolment-picker";
+import { BottomSheet } from "./bottom-sheet";
+import { TierSwitch, classTitle, type FeeTierOption } from "./parts";
 
 /**
  * "Change fee": move one enrolment between Full, Half and 25%. ADMIN only (the button is only
@@ -24,12 +22,15 @@ export function ChangeFeeDialog({
   changeFeeTier,
   onChanged,
   onClose,
+  children,
 }: {
   enrolment: EnrolmentView;
   feeTiers: FeeTierOption[];
   changeFeeTier: (enrolmentId: number, feeTierId: number) => Promise<ChangeFeeResult>;
   onChanged: () => void;
   onClose: () => void;
+  /** The rest of the class sheet (removing the class). */
+  children?: React.ReactNode;
 }) {
   const options = feeTiers.filter(isChargeableTier);
   const [tierId, setTierId] = useState(String(enrolment.feeTierId));
@@ -53,56 +54,50 @@ export function ChangeFeeDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent showCloseButton={false} className="gap-4 p-5 sm:max-w-md">
-        <div>
-          <DialogTitle className="text-lg leading-tight font-bold">Change fee</DialogTitle>
-          <DialogDescription className="mt-1 text-sm break-words">
-            {enrolment.course} is on <strong>{enrolment.feeTier}</strong>.
-          </DialogDescription>
-        </div>
+    <BottomSheet title={classTitle(enrolment.course, enrolment.teacher)} onClose={() => !pending && onClose()}>
+      <p className="-mt-1 pb-2 text-sm">{enrolment.teacher}</p>
+      <p className="pb-1.5 text-[13px] font-bold">Fee (admin only)</p>
+      <TierSwitch
+        label="Fee"
+        tiers={options}
+        value={tierId}
+        onChange={(v) => {
+          setTierId(v);
+          setError(null);
+        }}
+      />
 
-        <Picker
-          title="Fee"
-          value={tierId}
-          onChange={(v) => {
-            setTierId(v);
-            setError(null);
-          }}
-          options={options.map((t) => ({ value: String(t.id), label: t.label }))}
-        />
+      <p className="py-2 text-[13px] text-[#6b6485]">
+        {chosen && !unchanged
+          ? <>New months will be charged at {chosen.label}. Months already paid keep their amount.</>
+          : "Paid months keep their amount."}
+      </p>
 
-        {chosen && !unchanged && (
-          <p className="text-sm">
-            New months will be charged at {chosen.label}. Months already paid keep their amount.
-          </p>
-        )}
+      {error && (
+        <p role="alert" className="pb-2 text-sm text-[#b42318]">
+          {error}
+        </p>
+      )}
 
-        {error && (
-          <p role="alert" className="text-destructive text-sm">
-            {error}
-          </p>
-        )}
-
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={submit}
-            disabled={pending || unchanged || !chosen}
-            className="h-12 w-full rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {pending ? "Saving…" : "Change fee"}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="h-12 w-full rounded-xl border border-border bg-white text-base font-semibold disabled:opacity-50"
-          >
-            Cancel
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={pending || unchanged || !chosen}
+          className="h-12 w-full rounded-2xl bg-[#7c2fd6] text-base font-bold text-white disabled:opacity-50"
+        >
+          {pending ? "Saving…" : "Change fee"}
+        </button>
+        {children}
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={pending}
+          className="h-12 w-full rounded-2xl border border-[#e7e0f6] bg-white text-base font-semibold disabled:opacity-50"
+        >
+          Cancel
+        </button>
+      </div>
+    </BottomSheet>
   );
 }

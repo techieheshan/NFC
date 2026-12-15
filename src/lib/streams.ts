@@ -15,13 +15,13 @@ import { db } from "@/lib/db";
  * says a stream contains.
  */
 
-export type SubjectOption = { id: number; label: string };
+export type SubjectOption = { id: number; label: string; icon: string | null };
 
 /** The subjects a stream offers. Active only — a retired subject is not offered. */
 export function subjectsForStream(streamId: number): Promise<SubjectOption[]> {
   return db.subject.findMany({
     where: { active: true, streams: { some: { id: streamId } } },
-    select: { id: true, label: true },
+    select: { id: true, label: true, icon: true },
     orderBy: { label: "asc" },
   });
 }
@@ -40,7 +40,7 @@ export function coursesForSubject(subjectId: number, streamId?: number) {
       id: true, name: true, defaultFee: true,
       teacher: { select: { name: true } },
       grade: { select: { label: true } },
-      subject: { select: { label: true } },
+      subject: { select: { label: true, icon: true } },
       classType: { select: { label: true } },
     },
     orderBy: { id: "asc" },
