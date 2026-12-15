@@ -38,12 +38,9 @@ describe("staff quick login is off by default (source)", () => {
     }
   });
 
-  test("the sign-in screen renders the card panel only while the feature is on", () => {
+  test("the sign-in screen is username and password only: no card panel, no card hint (decided 15 Dec 2026)", () => {
     const page = read("src/app/login/page.tsx");
-    assert.match(page, /const quickOn = await getToggle\("quick_login_enabled"\)/);
-    assert.match(page, /const registered = quickOn && /);
-    assert.match(page, /\{registered && !passwordNeeded && <QuickLoginPanel \/>\}/);
-    assert.equal((page.match(/<QuickLoginPanel/g) ?? []).length, 1, "the panel is rendered in one place, behind that gate");
+    assert.equal(/QuickLoginPanel|quick-panel|Tap card|card sign-in/i.test(page.replace(/\/\/[^\n]*/g, "")), false);
   });
 
   test("Switch user is offered only to STAFF and only while the feature is on", () => {

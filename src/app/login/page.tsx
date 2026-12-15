@@ -10,11 +10,9 @@ import { Label } from "@/components/ui/label";
 import { db } from "@/lib/db";
 import { registerTerminalOnPasswordLogin } from "@/lib/quick-login";
 import { firstHop, PASSWORD_NEEDED_TEXT, TERMINAL_COOKIE } from "@/lib/quick-login-rules";
-import { getToggle } from "@/lib/settings";
 
 import { MAX_SIGN_OUTS, switchedCount } from "@/components/shell/switch-user-rules";
 
-import { QuickLoginPanel } from "./quick-panel";
 import { SettleSignOut } from "./settle-sign-out";
 
 export const metadata = { title: "Sign in" };
@@ -93,9 +91,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const failed = "error" in params;
   const lockedUntil = typeof params.locked === "string" ? params.locked : null;
   const revoked = "revoked" in params;
-  // Staff card sign-in: the panel shows only while the feature is on AND this device is already a registered terminal (a password sign-in made it one).
-  const quickOn = await getToggle("quick_login_enabled");
-  const registered = quickOn && Boolean((await cookies()).get(TERMINAL_COOKIE)?.value);
   const passwordNeeded = "pw" in params;
   const prefill = typeof params.u === "string" ? params.u.slice(0, 64) : "";
   const refusedName = failed || lockedUntil ? ((await cookies()).get(NAME_COOKIE)?.value ?? "") : "";
@@ -115,10 +110,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
 
         {(switchedCount(params.switched) !== null || passwordNeeded) && <SettleSignOut attempt={switchedCount(params.switched) ?? 0} active={false} passwordFor={passwordNeeded ? prefill : undefined} />}
-        {registered && !passwordNeeded && <QuickLoginPanel />}
-        {quickOn && !registered && (
-          <p className="text-muted-foreground mb-4 text-center text-xs">Staff: sign in with your password once on this device to turn on card sign-in here.</p>
-        )}
 
         <form action={login} className="bg-card space-y-4 rounded-xl border p-6 shadow-sm">
           {lockedUntil ? (
