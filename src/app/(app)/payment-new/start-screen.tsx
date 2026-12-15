@@ -82,7 +82,8 @@ export function StartScreen({
     [router],
   );
 
-  const nfc = useNfcScan((cardUid) => void open({ cardUid }), { autoStart: true });
+  // Stays on after every card, so an unknown card or a lost connection does not stop the next tap.
+  const nfc = useNfcScan((cardUid) => void open({ cardUid }), { continuous: true, autoStart: true });
 
   const live = nfc.scanning && nfc.support === "supported";
   const hint =
@@ -104,7 +105,8 @@ export function StartScreen({
       <div className="relative">
         <button
           type="button"
-          onClick={() => void nfc.start()}
+          // Never a second scan beside a live one: each card would then be read twice.
+          onClick={() => void (live || nfc.start())}
           aria-label={live ? "Reader listening for cards" : "Turn the card reader on"}
           className={`relative isolate flex h-[min(22rem,46vh)] w-full items-center justify-center overflow-hidden rounded-3xl transition-colors ${
             live

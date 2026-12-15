@@ -21,4 +21,10 @@ describe("payment reject sound", () => {
     assert.match(src, /charged twice\.",\s+\);\s+playReject\(\);/);
     assert.equal(src.split("playReject()").length - 1, 2);
   });
+
+  test("start screen: the card reader stays on, and only one scan is ever started", () => {
+    const src = read("start-screen.tsx");
+    assert.match(src, /useNfcScan\(.*\{ continuous: true, autoStart: true \}\)/);
+    assert.match(src, /onClick=\{\(\) => void \(live \|\| nfc\.start\(\)\)\}/);
+  });
 });
