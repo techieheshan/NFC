@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth, signIn } from "@/auth";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +14,6 @@ import { getToggle } from "@/lib/settings";
 
 import { MAX_SIGN_OUTS, switchedCount } from "@/components/shell/switch-user-rules";
 
-import { PasswordField } from "./password-field";
 import { QuickLoginPanel } from "./quick-panel";
 import { SettleSignOut } from "./settle-sign-out";
 

@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { KeyRound } from "lucide-react";
 
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { changeOwnPassword, type ActionState } from "./actions";
@@ -28,37 +28,19 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
       {!forced && (
         <div className="space-y-2">
           <Label htmlFor="current">Current password</Label>
-          <Input
-            id="current"
-            name="current"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
+          <PasswordField id="current" autoComplete="current-password" />
         </div>
       )}
 
       <div className="space-y-2">
         <Label htmlFor="password">New password</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-        />
+        <PasswordField id="password" autoComplete="new-password" />
         <p className="text-muted-foreground text-xs">At least 8 characters.</p>
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="confirm">Confirm new password</Label>
-        <Input
-          id="confirm"
-          name="confirm"
-          type="password"
-          autoComplete="new-password"
-          required
-        />
+        <PasswordField id="confirm" autoComplete="new-password" />
       </div>
 
       {state.error && (
