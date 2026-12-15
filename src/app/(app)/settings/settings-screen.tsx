@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
-import { Check, ChevronDown, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/cents";
+import { zeroFeeWarning } from "@/lib/fee-warning";
 import type { SettingSpec } from "@/lib/settings";
 
 import { saveSetting, setToggle, type ActionState } from "./actions";
@@ -29,9 +30,11 @@ export function SettingsScreen({ rows, open }: { rows: Row[]; open?: string }) {
   const isOn = (key: string) => (rows.find((r) => r.key === key)?.value === "on" ? "on" : "off");
   const hidden = payslip.filter((r) => r.value !== "on").length;
 
+  const feeWarnings = values.map((r) => zeroFeeWarning(r.key, r.value)).filter((w): w is string => w !== null);
+
   return (
     <div className="space-y-2">
-      <Group id="fees" title="Fees and prices" now={`Admission ${money("admission_fee")} · Smart card ${money("smart_card_fee")}`} open={open}>
+      <Group id="fees" title="Fees and prices" now={`Admission ${money("admission_fee")} · Smart card ${money("smart_card_fee")}`} open={open} warnings={feeWarnings}>
         <p className="text-muted-foreground px-3 py-2 text-xs">A change applies from now on. Receipts already taken keep their amounts.</p>
         <ul className="divide-y">
           {values.map((row) => (
@@ -69,13 +72,16 @@ export function SettingsScreen({ rows, open }: { rows: Row[]; open?: string }) {
 }
 
 /** One folded group: its name and what is set now, in two short lines. */
-function Group({ id, title, now, open, children }: { id: string; title: string; now: string; open?: string; children: React.ReactNode }) {
+function Group({ id, title, now, open, warnings = [], children }: { id: string; title: string; now: string; open?: string; warnings?: string[]; children: React.ReactNode }) {
   return (
     <details id={id} open={open === id} className="group scroll-mt-20 rounded-xl border">
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{title}</span>
           <span className="text-muted-foreground block text-xs">{now}</span>
+          {warnings.map((w) => (
+            <FeeWarning key={w}>{w}</FeeWarning>
+          ))}
         </span>
         <ChevronDown className="text-muted-foreground size-4 shrink-0 group-open:[transform:rotate(180deg)]" aria-hidden />
       </summary>
@@ -89,6 +95,7 @@ function ValueRow({ row }: { row: Row }) {
   // React 19 resets the form once the action resolves; on a rejected value the
   // echoed input is what keeps the admin's typing on screen.
   const shown = state.values?.[row.key] ?? row.value;
+  const warning = zeroFeeWarning(row.key, row.value);
 
   return (
     <li className="px-3 py-3">
@@ -110,6 +117,7 @@ function ValueRow({ row }: { row: Row }) {
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : "Save"}
           </Button>
         </div>
+        {warning && <FeeWarning>{warning}</FeeWarning>}
         <p className="text-muted-foreground text-xs">{row.help}</p>
       </form>
       {state.error && (
@@ -124,6 +132,15 @@ function ValueRow({ row }: { row: Row }) {
         </p>
       )}
     </li>
+  );
+}
+
+function FeeWarning({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="mt-1 flex items-start gap-1.5 text-xs font-medium text-amber-700">
+      <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+      {children}
+    </span>
   );
 }
 
